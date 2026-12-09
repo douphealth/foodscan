@@ -24,7 +24,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { shardSeeds, unshard } from '../../tools/lib/shard-seeds.mjs';
-import { shopBlocked } from '../../tools/source-alerts.mjs';   // 107: a captcha page in place of the shop's page
+import { shopBlocked, robotsVerdict } from '../../tools/source-alerts.mjs';   // 107: a captcha page in place of the shop's page
 import { estimatorProblem, carryEstimates } from '../../tools/lib/estimator-gate.mjs';   // 107: a failed estimator no longer stops the prices
 import { priceLinks } from '../src/pricelink.mjs';
 import { newestSnapshotDay, MAX_BACK_DAYS, feedPublishedSince } from '../src/snapshot-day.mjs';
@@ -76,9 +76,13 @@ fs.writeFileSync(path.join(seeds, 'ekatanalotis-latest.json'), JSON.stringify(ek
 const crawl = { bazaar: { date: today, status: 'skipped' }, lidl: { date: today, status: 'skipped' } };
 const bz = base('bazaar-eshop-latest.json'), li = base('lidl-eshop-latest.json'), nBz0 = Object.keys(bz.products).length, nLi0 = Object.keys(li.products).length;
 async function robotsUnchanged(url, saved, what) {
-  const res = await fetch(url, { headers: { 'User-Agent': UA }, redirect: 'follow' }); const text = (await res.text()).replace(/\r\n/g, '\n').trim();
-  if (shopBlocked(text)) { if (crawl[what]) crawl[what] = { date: today, status: 'blocked', reason: 'bot_verification' }; log(`${what}: the shop answered robots.txt with a bot-verification page; not crawled`); return false; }
-  if (text !== fs.readFileSync(path.join(repo, saved), 'utf8').replace(/\r\n/g, '\n').trim()) { if (crawl[what]) crawl[what] = { date: today, status: 'robots_changed' }; log(`${what}: robots.txt CHANGED since it was reviewed (${saved}); the crawl is skipped until a person reads it`); return false; } return true;
+  const res = await fetch(url, { headers: { 'User-Agent': UA }, redirect: 'follow' }); const text = await res.text();
+  // 107.1: a block or error page in place of robots.txt is the shop refusing the runner, not a changed robots file (see robotsVerdict)
+  const v = robotsVerdict(res.status, text, fs.readFileSync(path.join(repo, saved), 'utf8'));
+  if (v.ok) return true;
+  if (crawl[what]) crawl[what] = { date: today, ...v };
+  if (v.status === 'blocked') { log(`${what}: robots.txt request refused (${v.reason}, HTTP ${v.http}); not crawled. Received: ${JSON.stringify(v.seen)}`); return false; }
+  { log(`${what}: received ${JSON.stringify(v.seen)}`); log(`${what}: robots.txt CHANGED since it was reviewed (${saved}); the crawl is skipped until a person reads it`); return false; } return true;
 }
 if (!flag('skip-crawl')) {
   try {
