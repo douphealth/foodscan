@@ -30,7 +30,7 @@
 `d1-schema/*.sql` define the three optional D1 databases; `SETUP.md` is the click-by-click guide. `qa/d1-schema.test.mjs` runs them on real SQLite with the worker's own statements.
 
 ## Data and tools
-- `assets/gr-prices-v72/`, `gr-obs-v82/`, `gr-est-v80/`, `greece-r20261030/`: price seeds, observatory products, saved catalogue.
+- `assets/gr-prices-v72/`, `gr-obs-v82/`, `gr-est-v80/`, `greece-r20261208/`: price seeds, observatory products, saved catalogue.
 - `price-refresh/`: the daily price refresh (GitHub Actions publishes `prices-data`), `price-refresh/tools/verify-deploy.mjs` checks a deployed site.
 - `qa/`: `node --test qa/*.test.mjs`.
 
