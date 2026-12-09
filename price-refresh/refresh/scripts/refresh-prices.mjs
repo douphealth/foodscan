@@ -14,8 +14,9 @@
  *   3. Open Food Facts export (names, brands, pack sizes, categories of the Greek market): re-downloaded when older than 7 days.
  *   4. tools/build-price-data.mjs: calibrated estimates (leave-one-out) for barcodes with no recorded price.
  *   5. seeds are published SHARDED (tools/lib/shard-seeds.mjs) so the site's worker parses ~11 KB per lookup, not 1.8 MB.
- *   6. gate: nothing is written to --out when the new data lost more than 10 % of the previous barcodes, the estimator is not calibrated,
- *      or a source file is incomplete. e-katanalotis is a frozen historical file and is carried forward unchanged. */
+ *   6. gate: nothing is written to --out when the new data lost more than 10 % of the previous barcodes or a source file is incomplete.
+ *      107: an estimator that cannot be calibrated keeps the previous estimates (and says so) instead of stopping the prices; only with no
+ *      previous estimates to keep does it still stop the run. e-katanalotis is a frozen historical file and is carried forward unchanged. */
 import fs from 'node:fs';
 import path from 'node:path';
 import { spawnSync } from 'node:child_process';
@@ -24,6 +25,7 @@ import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { shardSeeds, unshard } from '../../tools/lib/shard-seeds.mjs';
 import { shopBlocked } from '../../tools/source-alerts.mjs';   // 107: a captcha page in place of the shop's page
+import { estimatorProblem, carryEstimates } from '../../tools/lib/estimator-gate.mjs';   // 107: a failed estimator no longer stops the prices
 import { priceLinks } from '../src/pricelink.mjs';
 import { newestSnapshotDay, MAX_BACK_DAYS, feedPublishedSince } from '../src/snapshot-day.mjs';
 import { FEED_URL as EK_FEED } from '../src/ekatanalotis.mjs';
@@ -136,13 +138,24 @@ const nm = readJSON(path.join(stage, 'manifest.json')), newPk = readJSON(path.jo
 const counts = { posokanei: Object.keys(newPk.products).length, bazaar: Object.keys(bz.products).length, lidl: Object.keys(li.products).length };
 if (counts.posokanei < Object.keys(oldPk.products).length * 0.9) throw new Error(`gate: ${counts.posokanei} observatory links read, previous ${Object.keys(oldPk.products).length}`);
 if (counts.bazaar < nBz0 * 0.9 || counts.lidl < nLi0 * 0.9) throw new Error(`gate: web-shop seeds shrank (bazaar ${nBz0} -> ${counts.bazaar}, lidl ${nLi0} -> ${counts.lidl})`);
-if (prev && fs.existsSync(path.join(prev, 'manifest.json'))) { const pm = readJSON(path.join(prev, 'manifest.json')); if (nm.withEstimate < pm.withEstimate * 0.8) throw new Error(`gate: ${nm.withEstimate} estimates, previous ${pm.withEstimate}`); }
-for (const c of ['A', 'B', 'C', 'D', 'E']) if (!nm.estimator.classes[c]?.usable) throw new Error('gate: estimator class ' + c + ' is not usable');
-for (const [c, h] of Object.entries(nm.estimator.holdout)) if (h.coverage80 < 65 || h.coverage80 > 95) throw new Error(`gate: class ${c} held-out coverage ${h.coverage80}%`);
+// 107: the estimator gate no longer stops the PRICES from publishing. It calibrates on prices of the last 14 days; on 9 Dec 2026 the
+// observatory (frozen 18 Nov) and Bazaar (frozen 24 Nov, captcha) had both left that window, leaving 1,344 Lidl prices instead of ~7,400,
+// so every class failed and nothing was published: not even that day's Lidl prices. Now a failed estimator keeps the previous published
+// estimate files (e-NN.json: estimates and observatory candidates only, never a recorded price) and their calibration, says so in the
+// manifest (estimatorCarried) and the log, and the day's prices publish. With no previous estimates to keep, the gate still stops the run.
+const pmFile = prev ? path.join(prev, 'manifest.json') : null, pm = pmFile && fs.existsSync(pmFile) ? readJSON(pmFile) : null;
+const prevEst = prev && fs.existsSync(prev) ? fs.readdirSync(prev).filter(f => /^e-\d\d\.json$/.test(f)) : [];
+const estFail = estimatorProblem(nm, pm), carryEst = carryEstimates(estFail, pm, prevEst.length);
+if (estFail && !carryEst) throw new Error('gate: ' + estFail);
+if (carryEst) { log(`estimator not calibrated today (${estFail}); the previous estimates of ${pm.estimator.builtAt || pm.built} are kept, the prices publish`);
+  console.log(`::warning title=Price estimates carried forward::${estFail}. The previous estimate files and their calibration (built ${pm.built}) were kept; today's recorded prices were still published.`); }
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(path.join(out, 'seeds'), { recursive: true });
-for (const f of fs.readdirSync(stage)) if (f !== 'validation.json') fs.copyFileSync(path.join(stage, f), path.join(out, f));
+for (const f of fs.readdirSync(stage)) if (f !== 'validation.json' && !(carryEst && /^e-\d\d\.json$/.test(f))) fs.copyFileSync(path.join(stage, f), path.join(out, f));
+if (carryEst) for (const f of prevEst) fs.copyFileSync(path.join(prev, f), path.join(out, f));
 { const mf = path.join(out, 'manifest.json'), m = readJSON(mf); m.sources.posokanei = { ...m.sources.posokanei, ageDays: pkPick.ageDays, stale: pkPick.stale };
-  for (const id of ['bazaar', 'lidl']) if (m.sources[id]) m.sources[id] = { ...m.sources[id], lastCrawl: crawl[id] }; fs.writeFileSync(mf, JSON.stringify(m, null, 1)); }   // 98.1: say so when the observatory archive paused
+  for (const id of ['bazaar', 'lidl']) if (m.sources[id]) m.sources[id] = { ...m.sources[id], lastCrawl: crawl[id] };
+  if (carryEst) { for (const k of ['estimator', 'withEstimate', 'estimatesByClass']) if (k in pm) m[k] = pm[k]; m.estimatorCarried = { from: pm.estimatorCarried?.from || pm.built, reason: estFail, date: today }; }
+  fs.writeFileSync(mf, JSON.stringify(m, null, 1)); }   // 98.1: say so when the observatory archive paused
 const shardSummary = shardSeeds(seeds, path.join(out, 'seeds')); // manifest + 100 small shards per source: a lookup parses ~11 KB instead of 1.8 MB
 for (const f of [autoLinkFile, quarantineFile]) if (fs.existsSync(f)) fs.copyFileSync(f, path.join(out, path.basename(f)));   // audit trail, not read by the site
 fs.writeFileSync(path.join(out, 'README.txt'), 'FoodScan price data (generated). Observations are copied from public sources with their dates; estimates are labelled and calibrated (see manifest.json). https://food-scan.gearuptofit.com/how/\n');
