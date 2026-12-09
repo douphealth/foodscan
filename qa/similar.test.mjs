@@ -8,9 +8,9 @@ import path from 'node:path';
 import { ROOT } from './helpers.mjs';
 
 const imp = f => import(pathToFileURL(path.join(ROOT, f)).href);
-const D = await imp('assets/domain-v106.mjs'), Q = await imp('prices/quick-grade-v85.mjs'), S = await imp('prices/similar-v86.mjs'), U = await imp('prices/grade-ui-v85.mjs');
+const D = await imp('assets/domain-v108.mjs'), Q = await imp('prices/quick-grade-v85.mjs'), S = await imp('prices/similar-v86.mjs'), U = await imp('prices/grade-ui-v85.mjs');
 const V = await imp('tools/similar-validate.mjs'), B = await imp('tools/build-peers.mjs');
-const peersFile = path.join(ROOT, 'assets/peers-off-csv-2026-10-30.json');
+const peersFile = path.join(ROOT, 'assets/peers-off-csv-2026-12-08.json');
 const prep = S.prepare(JSON.parse(fs.readFileSync(peersFile, 'utf8')));
 const prod = (name, brand, nutriments = {}, extra = {}) => D.parseProduct({ status: 1, product: { code: '3017620422003', product_name: name, brands: brand, nutriments, ...extra } }, '3017620422003');
 const BRIOCHE = { 'energy-kj_100g': 1038.4, 'energy-kcal_100g': 245, fat_100g: 6.7, 'saturated-fat_100g': 2.1, carbohydrates_100g: 39.6, proteins_100g: 6.9 };

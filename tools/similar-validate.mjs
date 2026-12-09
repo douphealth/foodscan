@@ -9,13 +9,13 @@ import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
-const D = await import(pathToFileURL(path.join(here, '../assets/domain-v106.mjs')).href);
+const D = await import(pathToFileURL(path.join(here, '../assets/domain-v108.mjs')).href);
 const S = await import(pathToFileURL(path.join(here, '../prices/similar-v86.mjs')).href);
 const B = await import(pathToFileURL(path.join(here, 'build-peers.mjs')).href);
 const QG = await import(pathToFileURL(path.join(here, '../prices/quick-grade-v85.mjs')).href);
 
 export function validate({ limit = Infinity, opts = {}, only = null } = {}) {
-  const dir = path.join(here, '../assets/greece-r20261030'), items = [];
+  const dir = path.join(here, '../assets/greece-r20261208'), items = [];
   for (const f of fs.readdirSync(dir).filter(f => f.startsWith('part-')).sort()) for (const raw of JSON.parse(fs.readFileSync(path.join(dir, f))).products) items.push({ raw, p: Object.assign(D.parseProduct({ status: 1, product: raw }, raw.code), { family: /^part-([a-z-]+)-\d+\.json$/.exec(f)[1] }) });
   const prep = S.prepare(JSON.parse(fs.readFileSync(B.fileFor(JSON.parse(fs.readFileSync(path.join(dir, 'index.json'))).revision), 'utf8')));
   const graded = items.filter(x => /^[A-E]$/.test(x.p.nutriScore || '') && D.ns23Inputs(x.p) && Number.isFinite(x.p.nutriScoreValue) && x.p.name);
@@ -37,7 +37,7 @@ export function validate({ limit = Infinity, opts = {}, only = null } = {}) {
  *  the quick grade (which bounds one missing number but gives up when the band is wider than three letters), then the table from similar products, then the missing
  *  number borrowed from similar products. Only the products that end on the last step are counted, leave-one-out with twins removed. */
 export function validateOneMissing() {
-  const Q = QG, dir = path.join(here, '../assets/greece-r20261030'), items = [];
+  const Q = QG, dir = path.join(here, '../assets/greece-r20261208'), items = [];
   for (const f of fs.readdirSync(dir).filter(f => f.startsWith('part-')).sort()) for (const raw of JSON.parse(fs.readFileSync(path.join(dir, f))).products) items.push({ raw, p: Object.assign(D.parseProduct({ status: 1, product: raw }, raw.code), { family: /^part-([a-z-]+)-\d+\.json$/.exec(f)[1] }) });
   const prep = S.prepare(JSON.parse(fs.readFileSync(B.fileFor(JSON.parse(fs.readFileSync(path.join(dir, 'index.json'))).revision), 'utf8')));
   const graded = items.filter(x => /^[A-E]$/.test(x.p.nutriScore || '') && D.ns23Inputs(x.p) && Number.isFinite(x.p.nutriScoreValue) && x.p.name);
@@ -59,7 +59,7 @@ export function validateOneMissing() {
 /** 89: how close the BORROWED values are to the real ones: sugars, saturates and salt hidden on graded products, leave-one-out with twins removed.
  *  For each: the share of products whose real value lies inside the range the card shows (middle 80 % of the similar products) and the median absolute error. */
 export function validateBorrowed() {
-  const dir = path.join(here, '../assets/greece-r20261030'), prep = S.prepare(JSON.parse(fs.readFileSync(B.fileFor(JSON.parse(fs.readFileSync(path.join(dir, 'index.json'))).revision), 'utf8'))), out = {};
+  const dir = path.join(here, '../assets/greece-r20261208'), prep = S.prepare(JSON.parse(fs.readFileSync(B.fileFor(JSON.parse(fs.readFileSync(path.join(dir, 'index.json'))).revision), 'utf8'))), out = {};
   for (const f of fs.readdirSync(dir).filter(f => f.startsWith('part-')).sort()) for (const raw of JSON.parse(fs.readFileSync(path.join(dir, f))).products) {
     const p = D.parseProduct({ status: 1, product: raw }, raw.code); if (!/^[A-E]$/.test(p.nutriScore || '') || !D.ns23Inputs(p) || !p.name) continue;
     const sm = S.similarGrade({ ...p, nutrition: { ...p.nutrition, sugars: null, salt: null, saturatedFat: null, sodium: null }, categories: [], pnns: 'unknown' }, prep, { exclude: raw.code, noTwins: true });

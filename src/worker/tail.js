@@ -47,7 +47,7 @@ async function fs63Sync(request, env) {
 
 /* v60.1: static source catalogue, isolated from upstream availability. */
 const fs60Files=new Map(),fs61AssetText=new WeakMap(),fs61AssetChecks=new WeakMap();
-const FS61_ROOT='/assets/greece-r20261030/';
+const FS61_ROOT='/assets/greece-r20261208/';
 async function fs60ReadAsset(request,env,name){
  if(!/^(index|categories|search|codes-\d{2}|part-[a-z0-9-]+)\.json$/.test(name))throw new Error('catalogue_path');
  const key=new URL(request.url).origin+'|'+name;

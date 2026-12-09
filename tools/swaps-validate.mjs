@@ -10,13 +10,13 @@ import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
-const D = await import(pathToFileURL(path.join(here, '../assets/domain-v106.mjs')).href);
+const D = await import(pathToFileURL(path.join(here, '../assets/domain-v108.mjs')).href);
 const Q = await import(pathToFileURL(path.join(here, '../prices/quick-grade-v85.mjs')).href);
 const W = await import(pathToFileURL(path.join(here, '../prices/swaps-v88.mjs')).href);
 const B = await import(pathToFileURL(path.join(here, 'build-swaps.mjs')).href);
 
 export function load() {
-  const dir = path.join(here, '../assets/greece-r20261030'), items = [];
+  const dir = path.join(here, '../assets/greece-r20261208'), items = [];
   for (const f of fs.readdirSync(dir).filter(f => f.startsWith('part-')).sort()) {
     const family = /^part-([a-z-]+)-\d+\.json$/.exec(f)[1];
     for (const raw of JSON.parse(fs.readFileSync(path.join(dir, f))).products) items.push({ raw, family, p: D.parseProduct({ status: 1, product: raw }, raw.code) });

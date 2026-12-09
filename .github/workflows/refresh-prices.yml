@@ -70,7 +70,7 @@ jobs:
         env:
           WEBCLAW_API_KEY: ${{ secrets.WEBCLAW_API_KEY }}
           WEBCLAW_DAILY_LOOKUPS: ${{ vars.WEBCLAW_DAILY_LOOKUPS || '1500' }}
-        run: node tools/webclaw-prefill.mjs --catalogue ../assets/greece-r20261030 --seeds out/seeds --prev prev/web --out out/web --parallel 3
+        run: node tools/webclaw-prefill.mjs --catalogue ../assets/greece-r20261208 --seeds out/seeds --prev prev/web --out out/web --parallel 3
         continue-on-error: true
         timeout-minutes: 150
 

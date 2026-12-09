@@ -5,7 +5,7 @@
  * current price in FoodScan's own sources (observatory links, Bazaar, Lidl), and publishes the verified prices as small shards the worker reads.
  * A price counts only from a page of a Greek shop that prints THIS barcode, with one price attached to the product, then checked by the 84 verifier.
  *
- *   node tools/webclaw-prefill.mjs --catalogue ../assets/greece-r20261030 --seeds out/seeds --prev prev/web --out out/web [--max 600] [--parallel 4]
+ *   node tools/webclaw-prefill.mjs --catalogue ../assets/greece-r20261208 --seeds out/seeds --prev prev/web --out out/web [--max 600] [--parallel 4]
  * Needs WEBCLAW_API_KEY in the environment; without it the previous shards are copied unchanged. Re-checks a found price after 6 days (so it stays
  * "current"), a product with nothing found after 45 days. Stops before the credits run low (GET /v1/usage) and on 401/402/403/429.
  * Writes <out>/NN.json (100 shards by the last two digits of the 14-digit barcode, like the seeds) and <out>/manifest.json. */
@@ -64,7 +64,7 @@ async function usage(key) {
 }
 
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const out = arg('--out', 'out/web'), prevDir = arg('--prev', null), seeds = arg('--seeds', 'out/seeds'), catDir = arg('--catalogue', path.join(here, '../../assets/greece-r20261030'));
+  const out = arg('--out', 'out/web'), prevDir = arg('--prev', null), seeds = arg('--seeds', 'out/seeds'), catDir = arg('--catalogue', path.join(here, '../../assets/greece-r20261208'));
   const key = process.env.WEBCLAW_API_KEY || '', max = Math.max(0, Number(arg('--max', process.env.WEBCLAW_DAILY_LOOKUPS || 600))), parallel = Math.max(1, Math.min(8, Number(arg('--parallel', 2))));
   const state = readShards(prevDir); readShards(out).forEach((v, k) => { if (!state.has(k) || Date.parse(v.t) > Date.parse(state.get(k).t)) state.set(k, v); }); // resume a partial run
   const catalogue = []; for (const f of fs.readdirSync(catDir).filter(f => f.startsWith('part-')).sort()) catalogue.push(...JSON.parse(fs.readFileSync(path.join(catDir, f), 'utf8')).products);

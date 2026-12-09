@@ -6,7 +6,7 @@ import fs from 'node:fs';
 import { execFileSync } from 'node:child_process';
 const imp = p => import(new URL('../' + p, import.meta.url));
 const F = await imp('prices/fill-v89.js'), E = await imp('tools/build-estimates.mjs'), P = await imp('tools/build-photos.mjs');
-const est = JSON.parse(fs.readFileSync(new URL('../assets/estimates-off-csv-2026-10-30.json', import.meta.url))).e;
+const est = JSON.parse(fs.readFileSync(new URL('../assets/estimates-off-csv-2026-12-08.json', import.meta.url))).e;
 
 test('the estimate index is exactly what the catalogue and the page steps produce', () => {
   execFileSync(process.execPath, [fileURLToPath(new URL('../tools/build-estimates.mjs', import.meta.url)), '--check'], { stdio: 'pipe' });

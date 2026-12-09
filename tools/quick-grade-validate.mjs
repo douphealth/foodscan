@@ -10,12 +10,12 @@ import { pathToFileURL } from 'node:url';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url));
-const D = await import(pathToFileURL(path.join(here, '../assets/domain-v106.mjs')).href);
+const D = await import(pathToFileURL(path.join(here, '../assets/domain-v108.mjs')).href);
 const Q = await import(pathToFileURL(path.join(here, '../prices/quick-grade-v85.mjs')).href);
 const blank = () => ({ n: 0, inside: 0, likely: 0, likelyN: 0 });
 const add = (b, q, truth) => { b.n++; if (q.letters.includes(truth)) b.inside++; if (q.likely) { b.likelyN++; if (q.likely === truth) b.likely++; } };
 
-export function validate(dir = path.join(here, '../assets/greece-r20261030')) {
+export function validate(dir = path.join(here, '../assets/greece-r20261208')) {
   const items = [];
   for (const f of fs.readdirSync(dir).filter(f => f.startsWith('part-'))) for (const raw of JSON.parse(fs.readFileSync(path.join(dir, f))).products) items.push({ raw, p: D.parseProduct({ status: 1, product: raw }, raw.code) });
   // 103: a drink Open Food Facts graded with the table for solid foods (a soda at B) is not a valid reference letter; those are counted apart

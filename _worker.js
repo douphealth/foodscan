@@ -1896,7 +1896,7 @@ var INDEXABLE = [
 
 // worker/_worker.js
 /* FoodScan 79.0.0: ONE release number for the HTML, /api/health, /api/prices/health, the price files, the service worker and the release notes. */
-var VERSION = "107.1.0";
+var VERSION = "108.0.0";
 var BUILD = "9900-daily-portions";
 var CACHE_SCHEMA = "p23-greece-catalogue";
 var SITE = "https://food-scan.gearuptofit.com".startsWith("__") ? "" : "https://food-scan.gearuptofit.com";
@@ -3649,8 +3649,10 @@ async function fsPriceHealthV79(request, env, now=Date.now()) {
       const young = !first?.first_run || now - Date.parse(first.first_run) < 26*3600000;
       const by = (r, k='source_id') => Object.fromEntries((r?.results || []).map(x => [x[k], x]));
       const R = by(runs), O = by(okRuns), C = by(counts), S = by(crawl), X = by(changes);
-      out.mode = 'live';
-      for (const id of Object.keys(out.sources)) {
+      // 108: the database is also bound for shared confirmations; with no ingest run ever recorded no cron Worker feeds it, so the
+      // prices come from the dated files (signed daily data or the bundled copy) and the seed states below are the true ones.
+      if (first?.first_run) out.mode = 'live'; else out.database = 'bound_no_ingest';
+      if (out.mode === 'live') for (const id of Object.keys(out.sources)) {
         if (out.sources[id].state === 'disabled') continue;
         const lastOk = O[id]?.last_ok || null, hours = lastOk ? (now - Date.parse(lastOk)) / 3600000 : null, lim = FS_PRICE_HEALTH_LIMITS[id]?.hours ?? 48;
         out.sources[id].live = {lastRun:R[id] ? {status:R[id].status, at:R[id].run_at, snapshot:R[id].snapshot_date, rows:R[id].rows} : null, lastOk,
@@ -3987,6 +3989,10 @@ async function fsPriceHealth(request, env, now=Date.now()) {
   const res = await fsPriceHealthV79(request, env, now); let body; try { body = await res.clone().json(); } catch { return res; }
   body.estimator = {status:'removed', note:'101: no price is estimated; estimates are neither shipped nor shown.'};
   await fsRemoteManifest(env).catch(() => null);
+  // 108: name the real origin when no ingest Worker runs (the old note sent readers to a deploy script that is not in use)
+  if (body.mode === 'seed') body.note = fsRemoteState?.status === 'ok'
+    ? `Prices come from the signed daily refresh (prices-data, built ${fsRemoteState.built || 'unknown'}), each source with its own date; a source older than ${FS_PRICE_CURRENT_DAYS} days is shown as older, never as current.`
+    : 'Prices come from the dated files bundled with this release; the signed daily refresh is not in use right now.';
   body.remote = {url:fsV80Base(env) || null, integrity:{...fsRemoteState, maxAgeDays:FS_REMOTE_MAX_AGE_DAYS, keyConfigured:Boolean(String(env?.FOODSCAN_PRICE_DATA_PUBKEY || '').trim())},
     note:'101: a remote file replaces the bundled copy only when the signed manifest (integrity.json, Ed25519) lists it with a matching SHA-256 and it is newer; otherwise the bundled copy is used.'};
   return fsPriceJson(body, res.status);
@@ -6266,7 +6272,7 @@ async function fs63Sync(request, env) {
 
 /* v60.1: static source catalogue, isolated from upstream availability. */
 const fs60Files=new Map(),fs61AssetText=new WeakMap(),fs61AssetChecks=new WeakMap();
-const FS61_ROOT='/assets/greece-r20261030/';
+const FS61_ROOT='/assets/greece-r20261208/';
 async function fs60ReadAsset(request,env,name){
  if(!/^(index|categories|search|codes-\d{2}|part-[a-z0-9-]+)\.json$/.test(name))throw new Error('catalogue_path');
  const key=new URL(request.url).origin+'|'+name;

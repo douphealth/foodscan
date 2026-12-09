@@ -11,9 +11,9 @@
  *     and it then shows in every app that uses the database. A failed or offline lookup shows nothing (unknown is not "no photo").
  *   - Tapping the product photo opens it large (the 400 px file; the full-size file on sharp screens for a photo chosen as the front), with its credit. */
 import { pageLang } from './price-core-v83.mjs';
-import { photoSet, bestPhotoFile } from '../assets/domain-v106.mjs';
+import { photoSet, bestPhotoFile } from '../assets/domain-v108.mjs';
 
-const REV = 'off-csv-2026-10-30', EST_URL = `/assets/estimates-${REV}.json?v=106`, /* 103: rebuilt under the same name; /assets/ is cached for a year, so the address changes */ PHOTO_URL = `/assets/photos-${REV}.json?v=106`; // 106: four photos added; same name, so the address changes
+const REV = 'off-csv-2026-12-08', EST_URL = `/assets/estimates-${REV}.json?v=108`, /* 103: rebuilt under the same name; /assets/ is cached for a year, so the address changes */ PHOTO_URL = `/assets/photos-${REV}.json?v=108`; // 106: four photos added; same name, so the address changes
 const TXT = {
   en: { est: (g, band) => `Estimated Nutri-Score ${g}${band ? ` (${band})` : ''}: FoodScan's estimate, not a published grade`, nr: 'Not rated: the Nutri-Score method does not cover this product', photo: 'Photo from Open Food Facts', zoom: 'Enlarge the photo', close: 'Close', credit: 'Photo: Open Food Facts contributors (CC BY-SA)', none: 'Open Food Facts has no photo of this product yet.', add: 'Add one there' },
   el: { est: (g, band) => `Εκτιμώμενο Nutri-Score ${g}${band ? ` (${band})` : ''}: εκτίμηση του FoodScan, όχι δημοσιευμένος βαθμός`, nr: 'Χωρίς βαθμό: η μέθοδος Nutri-Score δεν καλύπτει αυτό το προϊόν', photo: 'Φωτογραφία από το Open Food Facts', zoom: 'Μεγέθυνση φωτογραφίας', close: 'Κλείσιμο', credit: 'Φωτογραφία: συνεισφέροντες του Open Food Facts (CC BY-SA)', none: 'Το Open Food Facts δεν έχει ακόμη φωτογραφία αυτού του προϊόντος.', add: 'Πρόσθεσε μία εκεί' },
