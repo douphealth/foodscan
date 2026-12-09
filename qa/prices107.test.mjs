@@ -70,7 +70,8 @@ test('the captcha page Bazaar serves is recognised; a real shop page is not', ()
 
 test('the refresh records each crawl and stops at a captcha; the workflow reports after publishing', () => {
   const r = read('price-refresh/refresh/scripts/refresh-prices.mjs');
-  assert.match(r, /import \{ shopBlocked \} from '\.\.\/\.\.\/tools\/source-alerts\.mjs'/);
+  assert.match(r, /import \{ shopBlocked, robotsVerdict \} from '\.\.\/\.\.\/tools\/source-alerts\.mjs'/);
+  assert.match(r, /const v = robotsVerdict\(res\.status, text, fs\.readFileSync\(path\.join\(repo, saved\), 'utf8'\)\);/, 'robots.txt goes through the verdict');
   assert.match(r, /crawl\.bazaar = \{ date: today, status: 'blocked', reason: 'bot_verification' \}; throw/);
   assert.match(r, /m\.sources\[id\] = \{ \.\.\.m\.sources\[id\], lastCrawl: crawl\[id\] \}/);
   const w = read('.github/workflows/refresh-prices.yml');
@@ -99,4 +100,21 @@ test('an estimator that cannot calibrate keeps the previous estimates; the price
   assert.ok(r.includes("f !== 'validation.json' && !(carryEst && /^e-\\d\\d\\.json$/.test(f))"), "today's estimate files are not copied when the previous ones are kept");
   assert.ok(r.includes('if (carryEst) for (const f of prevEst) fs.copyFileSync(path.join(prev, f), path.join(out, f));'), 'the previous ones are');
   assert.match(r, /m\.estimatorCarried = \{ from: pm\.estimatorCarried\?\.from \|\| pm\.built, reason: estFail, date: today \}/);
+});
+
+test('107.1: a block page in place of robots.txt is "blocked", not "robots changed"', async () => {
+  const { robotsVerdict } = await import('../price-refresh/tools/source-alerts.mjs');
+  const reviewed = 'User-agent: *\nDisallow: /checkout/\nSitemap: https://shop.example/sitemap.xml\n';
+  assert.deepEqual(robotsVerdict(200, reviewed.replace(/\n/g, '\r\n') + '\n', reviewed), { ok: true }, 'same file, other line endings');
+  const changed = robotsVerdict(200, reviewed + 'Disallow: /\n', reviewed);
+  assert.equal(changed.status, 'robots_changed');
+  const html = robotsVerdict(200, '<!DOCTYPE html><html><head><title>Access denied</title></head><body>Request blocked</body></html>', reviewed);
+  assert.equal(html.status, 'blocked'); assert.equal(html.reason, 'not_a_robots_file'); assert.match(html.seen, /Access denied/);
+  assert.equal(robotsVerdict(403, reviewed, reviewed).reason, 'not_a_robots_file', 'an error status is a refusal even with robots text');
+  assert.equal(robotsVerdict(200, '<html><title>Bot Verification</title></html>', reviewed).reason, 'bot_verification');
+  assert.equal(robotsVerdict(200, '', reviewed).status, 'blocked', 'an empty answer is not a robots file');
+  const [s] = sourceStatus({ sources: { bazaar: { snapshot: '2026-11-24', lastCrawl: { date: '2026-12-10', status: 'blocked', reason: 'not_a_robots_file', http: 200, seen: 'Access denied' } } } }, { now: new Date('2026-12-10T12:00:00Z') }).filter(x => x.id === 'bazaar');
+  assert.equal(s.cause, 'not_a_robots_file');
+  const body = issueBody(s);
+  assert.match(body, /not a robots file/); assert.match(body, /HTTP 200\): `Access denied`/); assert.doesNotMatch(body, /person must read it/);
 });

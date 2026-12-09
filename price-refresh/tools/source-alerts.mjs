@@ -21,9 +21,24 @@ import { fileURLToPath } from 'node:url';
 export const LABEL = 'price-source-stale';
 /** A shop's bot-verification / captcha page in place of the page asked for (seen on bazaar-online.gr from 25 Nov 2026). */
 export const shopBlocked = html => /<title>\s*Bot Verification\s*<\/title>|grecaptcha\.render|lsrecaptcha/i.test(String(html).slice(0, 20000));
+
+/** 107.1: what a robots.txt answer means for the crawl. On 9 Dec 2026 the runner got a Bazaar robots.txt "different" from the reviewed
+ *  copy while the real file, read from elsewhere, was byte-identical: the runner was shown something that is not a robots file at all.
+ *  Only a real robots file (HTTP 200, plain rules) that differs counts as "changed"; anything else is the shop refusing the request.
+ *  Returns {ok:true}, {status:'blocked', reason, http, seen} or {status:'robots_changed', seen}. `seen`: a short plain-text excerpt. */
+export function robotsVerdict(http, text, reviewed) {
+  const norm = s => String(s || '').replace(/\r\n/g, '\n').trim(), t = norm(text);
+  const seen = t.replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (shopBlocked(t)) return { status: 'blocked', reason: 'bot_verification', http, seen };
+  const isRobots = /^\s*(user-agent|disallow|allow|sitemap|crawl-delay)\s*:/im.test(t) && !/<html|<!doctype/i.test(t.slice(0, 2000));
+  if (http !== 200 || !isRobots) return { status: 'blocked', reason: 'not_a_robots_file', http, seen };
+  if (t !== norm(reviewed)) return { status: 'robots_changed', seen };
+  return { ok: true };
+}
 const NAMES = { posokanei: 'Government price observatory (posokanei)', bazaar: 'Bazaar web shop', lidl: 'Lidl web shop', ekatanalotis: 'e-katanalotis' };
 const CAUSE = {
   bot_verification: 'The shop answers the refresh with a bot-verification (reCAPTCHA) page. That is the shop\'s choice; the refresh does not try to get past it. Options: ask the shop for permission or a data feed, or stop reading it.',
+  not_a_robots_file: 'The shop answered the refresh\'s robots.txt request with something that is not a robots file (a block or error page), so it is refusing automated reading from the runner. The refresh does not try to get past it. Options: ask the shop for permission or a data feed, or stop reading it.',
   robots_changed: 'The shop\'s robots.txt changed since it was reviewed. A person must read it and update the saved copy before the crawl runs again.',
   too_small: 'The crawl ran but returned too few products, so the previous data was kept. The shop\'s pages may have changed.',
   failed: 'The crawl failed; see the run log.',
@@ -48,8 +63,9 @@ export const issueTitle = id => `Price source stale: ${NAMES[id] || id}`;
 export function issueBody(s, run = '') {
   const why = s.cause ? (CAUSE[s.cause] || CAUSE[s.crawl?.status] || `Last crawl: ${s.crawl?.status} (${s.cause}).`) :
     (s.id === 'posokanei' ? 'The public archive the refresh reads has not published a newer snapshot. Since mid-November 2026 posokanei.gov.gr itself serves a browser-only app behind reCAPTCHA and refuses scripts (HTTP 403), so there is no other official copy to read.' : 'No newer data was published.');
+  const seen = s.crawl?.seen ? `\n\nWhat the refresh received${s.crawl.http ? ` (HTTP ${s.crawl.http})` : ''}: \`${String(s.crawl.seen).replace(/`/g, "'")}\`` : '';
   return [`**${s.name}** has not updated for **${s.ageDays ?? '?'} days** (newest data: ${s.snapshot || 'unknown'}).`, '',
-    `Why: ${why}`, '',
+    `Why: ${why}${seen}`, '',
     'What users see meanwhile: these prices keep their real date. After 7 days they are shown as "last recorded" and never as current or as the cheapest; other sources are unaffected.', '',
     'This issue is kept up to date by the daily refresh and closes itself when the source is fresh again.' + (run ? `\n\nLatest run: ${run}` : ''),
     '', `<!-- foodscan-source:${s.id} -->`].join('\n');
