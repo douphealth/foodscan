@@ -16,6 +16,7 @@ on:
 
 permissions:
   contents: write
+  issues: write   # 107: one issue per stale price source (tools/source-alerts.mjs)
 
 concurrency:
   group: refresh-prices
@@ -94,3 +95,13 @@ jobs:
           git add -A
           git -c user.name="foodscan-refresh" -c user.email="refresh@users.noreply.github.com" commit -q -m "prices $(date -u +%F)"
           git push -q --force "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" prices-data
+
+      # 107: a source that stops updating must not hide behind a green run. The data above is already published; this step lists each
+      # source's age in the run summary and keeps one issue per stale source open (GitHub notifies the repository's watchers when it
+      # opens), closing it when the source is fresh again. It never fails the run and never touches the data.
+      - name: Stale price sources (summary + issues)
+        if: success()
+        continue-on-error: true
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node tools/source-alerts.mjs out/manifest.json --days 3

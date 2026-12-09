@@ -23,6 +23,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { shardSeeds, unshard } from '../../tools/lib/shard-seeds.mjs';
+import { shopBlocked } from '../../tools/source-alerts.mjs';   // 107: a captcha page in place of the shop's page
 import { priceLinks } from '../src/pricelink.mjs';
 import { newestSnapshotDay, MAX_BACK_DAYS, feedPublishedSince } from '../src/snapshot-day.mjs';
 import { FEED_URL as EK_FEED } from '../src/ekatanalotis.mjs';
@@ -69,31 +70,39 @@ try {
 fs.writeFileSync(path.join(seeds, 'ekatanalotis-latest.json'), JSON.stringify(ekSeed));
 
 /* 2. web shops: previous observations first, then the new crawl over them (new overrides old per barcode) */
+// 107: what each shop crawl did today, written into manifest.json (sources.<id>.lastCrawl) so a frozen shop is visible, not silent
+const crawl = { bazaar: { date: today, status: 'skipped' }, lidl: { date: today, status: 'skipped' } };
 const bz = base('bazaar-eshop-latest.json'), li = base('lidl-eshop-latest.json'), nBz0 = Object.keys(bz.products).length, nLi0 = Object.keys(li.products).length;
 async function robotsUnchanged(url, saved, what) {
   const res = await fetch(url, { headers: { 'User-Agent': UA }, redirect: 'follow' }); const text = (await res.text()).replace(/\r\n/g, '\n').trim();
-  if (text !== fs.readFileSync(path.join(repo, saved), 'utf8').replace(/\r\n/g, '\n').trim()) { log(`${what}: robots.txt CHANGED since it was reviewed (${saved}); the crawl is skipped until a person reads it`); return false; } return true;
+  if (shopBlocked(text)) { if (crawl[what]) crawl[what] = { date: today, status: 'blocked', reason: 'bot_verification' }; log(`${what}: the shop answered robots.txt with a bot-verification page; not crawled`); return false; }
+  if (text !== fs.readFileSync(path.join(repo, saved), 'utf8').replace(/\r\n/g, '\n').trim()) { if (crawl[what]) crawl[what] = { date: today, status: 'robots_changed' }; log(`${what}: robots.txt CHANGED since it was reviewed (${saved}); the crawl is skipped until a person reads it`); return false; } return true;
 }
 if (!flag('skip-crawl')) {
   try {
     if (await robotsUnchanged('https://www.bazaar-online.gr/robots.txt', 'refresh/data/bazaar-robots-2026-10-31.txt', 'bazaar')) {
       const w = path.join(work, 'bz'); fs.rmSync(w, { recursive: true, force: true }); fs.mkdirSync(path.join(w, 'cache'), { recursive: true });
       await download('https://www.bazaar-online.gr/', path.join(w, 'seed.html'));
+      // 107: since 25 Nov 2026 the shop answers this runner with a reCAPTCHA "Bot Verification" page. That is the shop's choice: say so and
+      // stop, never try to get past it. The site's own one-page check per scan is unaffected and still confirms today's price.
+      if (shopBlocked(fs.readFileSync(path.join(w, 'seed.html'), 'utf8'))) { crawl.bazaar = { date: today, status: 'blocked', reason: 'bot_verification' }; throw new Error('the shop answered with a bot-verification page (reCAPTCHA); not crawled'); }
       run('python3', [path.join(repo, 'refresh/scripts/bazaar_crawl.py')], { cwd: w }); fs.copyFileSync(path.join(repo, 'refresh/data/bazaar-robots-2026-10-31.txt'), path.join(w, 'robots.txt'));
       run('python3', [path.join(repo, 'refresh/scripts/bazaar.py'), path.join(w, 'cache'), path.join(work, 'bazaar-new.json'), '--robots', path.join(w, 'robots.txt')]);
       const nb = readJSON(path.join(work, 'bazaar-new.json'));
-      if (Object.keys(nb.products).length > 3000) { Object.assign(bz.products, nb.products); bz.source = { ...bz.source, ...nb.source }; log('Bazaar crawl', Object.keys(nb.products).length, 'products'); } else log('Bazaar crawl too small, previous kept');
+      if (Object.keys(nb.products).length > 3000) { Object.assign(bz.products, nb.products); bz.source = { ...bz.source, ...nb.source }; crawl.bazaar = { date: today, status: 'ok', products: Object.keys(nb.products).length }; log('Bazaar crawl', Object.keys(nb.products).length, 'products'); }
+      else { crawl.bazaar = { date: today, status: 'too_small', products: Object.keys(nb.products).length }; log('Bazaar crawl too small, previous kept'); }
     }
-  } catch (e) { log('Bazaar crawl failed, previous observations kept:', String(e).slice(0, 200)); }
+  } catch (e) { if (crawl.bazaar.status === 'skipped') crawl.bazaar = { date: today, status: 'failed', reason: String(e).slice(0, 120) }; log('Bazaar crawl failed, previous observations kept:', String(e).slice(0, 200)); }
   try {
     if (await robotsUnchanged('https://www.lidl-hellas.gr/robots.txt', 'refresh/data/chains-evidence/robots-www.lidl.gr.txt', 'lidl')) {
       const w = path.join(work, 'li'); fs.rmSync(w, { recursive: true, force: true }); fs.mkdirSync(path.join(w, 'cache'), { recursive: true });
       await download('https://www.lidl-hellas.gr/p/export/GR/el/product_sitemap.xml.gz', path.join(w, 'sitemap.xml.gz'));
       run('python3', [path.join(repo, 'refresh/scripts/lidl_crawl.py'), w]); run('node', [path.join(repo, 'refresh/scripts/lidl-seed.mjs'), w, path.join(work, 'lidl-new.json')]);
       const nl = readJSON(path.join(work, 'lidl-new.json'));
-      if (Object.keys(nl.products).length > 150) { Object.assign(li.products, nl.products); li.source = { ...li.source, ...nl.source }; log('Lidl crawl', Object.keys(nl.products).length, 'products'); } else log('Lidl crawl too small, previous kept');
+      if (Object.keys(nl.products).length > 150) { Object.assign(li.products, nl.products); li.source = { ...li.source, ...nl.source }; crawl.lidl = { date: today, status: 'ok', products: Object.keys(nl.products).length }; log('Lidl crawl', Object.keys(nl.products).length, 'products'); }
+      else { crawl.lidl = { date: today, status: 'too_small', products: Object.keys(nl.products).length }; log('Lidl crawl too small, previous kept'); }
     }
-  } catch (e) { log('Lidl crawl failed, previous observations kept:', String(e).slice(0, 200)); }
+  } catch (e) { if (crawl.lidl.status === 'skipped') crawl.lidl = { date: today, status: 'failed', reason: String(e).slice(0, 120) }; log('Lidl crawl failed, previous observations kept:', String(e).slice(0, 200)); }
 }
 fs.writeFileSync(path.join(seeds, 'bazaar-eshop-latest.json'), JSON.stringify(bz)); fs.writeFileSync(path.join(seeds, 'lidl-eshop-latest.json'), JSON.stringify(li));
 
@@ -132,7 +141,8 @@ for (const c of ['A', 'B', 'C', 'D', 'E']) if (!nm.estimator.classes[c]?.usable)
 for (const [c, h] of Object.entries(nm.estimator.holdout)) if (h.coverage80 < 65 || h.coverage80 > 95) throw new Error(`gate: class ${c} held-out coverage ${h.coverage80}%`);
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(path.join(out, 'seeds'), { recursive: true });
 for (const f of fs.readdirSync(stage)) if (f !== 'validation.json') fs.copyFileSync(path.join(stage, f), path.join(out, f));
-{ const mf = path.join(out, 'manifest.json'), m = readJSON(mf); m.sources.posokanei = { ...m.sources.posokanei, ageDays: pkPick.ageDays, stale: pkPick.stale }; fs.writeFileSync(mf, JSON.stringify(m, null, 1)); }   // 98.1: say so when the observatory archive paused
+{ const mf = path.join(out, 'manifest.json'), m = readJSON(mf); m.sources.posokanei = { ...m.sources.posokanei, ageDays: pkPick.ageDays, stale: pkPick.stale };
+  for (const id of ['bazaar', 'lidl']) if (m.sources[id]) m.sources[id] = { ...m.sources[id], lastCrawl: crawl[id] }; fs.writeFileSync(mf, JSON.stringify(m, null, 1)); }   // 98.1: say so when the observatory archive paused
 const shardSummary = shardSeeds(seeds, path.join(out, 'seeds')); // manifest + 100 small shards per source: a lookup parses ~11 KB instead of 1.8 MB
 for (const f of [autoLinkFile, quarantineFile]) if (fs.existsSync(f)) fs.copyFileSync(f, path.join(out, path.basename(f)));   // audit trail, not read by the site
 fs.writeFileSync(path.join(out, 'README.txt'), 'FoodScan price data (generated). Observations are copied from public sources with their dates; estimates are labelled and calibrated (see manifest.json). https://food-scan.gearuptofit.com/how/\n');
