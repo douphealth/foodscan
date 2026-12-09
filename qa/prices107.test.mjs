@@ -7,6 +7,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { sourceStatus, syncIssues, issueBody, issueTitle, summary, shopBlocked, LABEL } from '../price-refresh/tools/source-alerts.mjs';
+import { estimatorProblem, carryEstimates } from '../price-refresh/tools/lib/estimator-gate.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
@@ -77,4 +78,25 @@ test('the refresh records each crawl and stops at a captcha; the workflow report
   const pub = w.indexOf('- name: Publish to prices-data'), alert = w.indexOf('- name: Stale price sources');
   assert.ok(pub > 0 && alert > pub, 'the alert runs after the data is published');
   assert.match(w.slice(alert), /continue-on-error: true[\s\S]*run: node tools\/source-alerts\.mjs out\/manifest\.json --days 3/);
+});
+
+/* 107: the scheduled refresh of 9 Dec 2026 published NOTHING: the estimator calibrates on prices of the last 14 days, the observatory
+ * and Bazaar had both left that window, 1,344 truths were left of ~7,400 and the class E gate (held-out coverage 60 % < 65 %) threw. */
+const usable = { n: 900, usable: true };
+const GOOD = { withEstimate: 11990, built: '2026-12-08T13:57:01.355Z', estimator: { classes: { A: usable, B: usable, C: usable, D: usable, E: usable }, holdout: { A: { coverage80: 80 }, E: { coverage80: 82 } } } };
+test('an estimator that cannot calibrate keeps the previous estimates; the prices still publish', () => {
+  const today = { withEstimate: 11211, estimator: { classes: { ...GOOD.estimator.classes, E: { n: 104, usable: true } }, holdout: { A: { coverage80: 79 }, E: { coverage80: 60 } } } };
+  assert.equal(estimatorProblem(GOOD, GOOD), null);
+  assert.equal(estimatorProblem(today, GOOD), 'class E held-out coverage 60%');
+  assert.equal(estimatorProblem({ ...GOOD, estimator: { ...GOOD.estimator, classes: { ...GOOD.estimator.classes, A: { n: 30, usable: false } } } }, GOOD), 'estimator class A is not usable');
+  assert.equal(estimatorProblem({ ...GOOD, withEstimate: 9000 }, GOOD), '9000 estimates, previous 11990');
+  assert.equal(carryEstimates('class E held-out coverage 60%', GOOD, 64), true);
+  assert.equal(carryEstimates('class E held-out coverage 60%', GOOD, 63), false, 'an incomplete previous set is never kept');
+  assert.equal(carryEstimates('class E held-out coverage 60%', null, 64), false, 'nothing to keep: the gate still stops the run');
+  assert.equal(carryEstimates(null, GOOD, 64), false);
+  const r = read('price-refresh/refresh/scripts/refresh-prices.mjs');
+  assert.match(r, /if \(estFail && !carryEst\) throw new Error\('gate: ' \+ estFail\)/);
+  assert.ok(r.includes("f !== 'validation.json' && !(carryEst && /^e-\\d\\d\\.json$/.test(f))"), "today's estimate files are not copied when the previous ones are kept");
+  assert.ok(r.includes('if (carryEst) for (const f of prevEst) fs.copyFileSync(path.join(prev, f), path.join(out, f));'), 'the previous ones are');
+  assert.match(r, /m\.estimatorCarried = \{ from: pm\.estimatorCarried\?\.from \|\| pm\.built, reason: estFail, date: today \}/);
 });
