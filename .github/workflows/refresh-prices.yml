@@ -12,6 +12,11 @@ name: Refresh prices
 on:
   schedule:
     - cron: '37 2 * * *'      # 02:37 UTC every day (after the ministry's daily file, before Greek shops open)
+    # 109: GitHub starts this repository's scheduled runs hours late (02:37 usually ran around 10:00-13:00 UTC, once a day late),
+    # so three more triggers stand by; the gate job lets one run only when the published data is at least 10 hours old.
+    - cron: '37 8 * * *'
+    - cron: '37 14 * * *'
+    - cron: '37 20 * * *'
   workflow_dispatch: {}
 
 permissions:
@@ -23,7 +28,23 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  gate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: price-refresh/tools/refresh-gate.mjs
+          sparse-checkout-cone-mode: false
+      - id: check
+        name: Is the published data old enough to refresh?
+        run: node price-refresh/tools/refresh-gate.mjs "https://raw.githubusercontent.com/${{ github.repository }}/prices-data/manifest.json"
+
   refresh:
+    needs: gate
+    if: needs.gate.outputs.run == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 330
     defaults:

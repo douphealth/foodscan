@@ -37,7 +37,7 @@ test('105: quick=1 with a shop that answers in time is the complete, cacheable a
   assert.equal(body.providers.bazaar.live, 'confirmed');
   assert.equal(body.summary.bestOfferId, bazaar(body).id);
   assert.match(res.headers.get('cache-control'), /s-maxage=600/);
-  assert.match(res.headers.get('server-timing'), /^sources;dur=\d+$/);
+  assert.match(res.headers.get('server-timing'), /^sources;dur=\d+(, shop;desc="bazaar";dur=\d+)?$/); // 109: plus the shop's own time
 });
 
 test('105: quick=1 with a slow shop answers before the shop does, and the shop price is "last seen", never ranked', async () => {
@@ -54,7 +54,7 @@ test('105: quick=1 with a slow shop answers before the shop does, and the shop p
 });
 
 test('105: the follow-up joins the shop check already running (one request to the shop) and equals the one-step answer', async () => {
-  const two = await withShop(1200, async (ask, hits) => {
+  const two = await withShop(1600, async (ask, hits) => {
     const snap = await ask('&quick=1&fresh=1');       // fresh: skips any edge copy
     const done = await ask('');                       // what the app sends next: the same request without quick
     return { snap, done, hits: hits.n };
@@ -74,7 +74,7 @@ test('105: the follow-up joins the shop check already running (one request to th
 test('105: a snapshot never starts the paid web search (a price only still being checked is not "no current price")', async () => {
   let lookups = 0;
   const FS_WEB_PRICES = { lookup: async () => { lookups++; return { status: 'ok_empty', items: [] }; } };
-  const { body } = await withShop(1200, ask => ask('&quick=1&fresh=1'), { FS_WEB_PRICES });
+  const { body } = await withShop(1600, ask => ask('&quick=1&fresh=1'), { FS_WEB_PRICES });
   assert.deepEqual(body.livePending, ['bazaar']);
   assert.equal(body.summary.currentOffers, 0, 'the snapshot itself has no current price yet');
   assert.equal(lookups, 0, 'and the complete answer has one (the confirmed shop price), so no search ran at all');
@@ -124,7 +124,7 @@ test('105: a file fetched ahead of the manifest is still refused when its bytes 
 
 test('105: the app asks in two steps, never keeps a snapshot, and announces the complete answer', async () => {
   // real payloads from the worker: the snapshot and the complete answer of the same product
-  const two = await withShop(900, async ask => ({ snap: (await ask('&quick=1&fresh=1')).body, done: (await ask('')).body }));
+  const two = await withShop(1500, async ask => ({ snap: (await ask('&quick=1&fresh=1')).body, done: (await ask('')).body })); // 109: slower than the 1 s budget
   const asked = [], events = [], real = { fetch: globalThis.fetch, window: globalThis.window };
   globalThis.window = { dispatchEvent: e => { events.push(e.detail); return true; } };
   globalThis.fetch = async u => { asked.push(String(u)); return json(/[?&]quick=1/.test(String(u)) ? two.snap : two.done); };
