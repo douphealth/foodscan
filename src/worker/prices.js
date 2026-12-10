@@ -817,6 +817,7 @@ async function fsGrSeedOffers(request, env, code, now=Date.now(), opts={}) {
       // 79: the live checks of the shops run in parallel (each at most 2.5 s); see fsGrLiveCheck / fsGrLiveHtml.
       const liveOn = def.live && items.length && path && env?.FS_SHOP_LIVE !== '0' && !(id === 'kritikos' && env?.FS_KRITIKOS_LIVE === '0');
       const job = {id, items, done:false};
+      const liveT0 = Date.now(); // 109: how long the shop's page took, for Server-Timing (shop;dur)
       if (liveOn) { liveJobs.push(job); pending.push(fsGrLiveCheck(def, path, code, now).then(async r => {
         // 101: one retry, after a short pause, when the shop did not answer (timeout, 5xx, 429, network); never on a clear answer.
         if (r.status === 'unavailable' && !(r.http >= 400 && r.http < 429) && !r.reason) { await new Promise(ok => setTimeout(ok, 250)); r = await fsGrLiveCheck(def, path, code, now); r.retried = true; }
@@ -828,7 +829,7 @@ async function fsGrSeedOffers(request, env, code, now=Date.now(), opts={}) {
         // NEVER ranked as the cheapest (the review measured 3 of 15 stale shop prices shown as current when the check failed).
         else if (items.length && r.status === 'unavailable' && !fsShopSeedTrusted(items[0], env, now)) Object.assign(items[0], {rankingEligible:false, liveUnconfirmed:true, lastSeen:true});
         else if (r.status === 'barcode_not_on_page' || r.status === 'gone') items.length = 0; // the shop no longer sells it under this barcode
-        const pv = out.providers[id]; pv.live = r.status; if (r.retried) pv.liveRetried = true; if (r.status !== 'confirmed') pv.liveReason = r.reason || (r.http ? 'http_' + r.http : undefined);
+        const pv = out.providers[id]; pv.live = r.status; pv.liveMs = Date.now() - liveT0; if (r.retried) pv.liveRetried = true; if (r.status !== 'confirmed') pv.liveReason = r.reason || (r.http ? 'http_' + r.http : undefined);
         pv.count = items.length; pv.status = items.length ? 'ok_with_data' : 'ok_empty';
         out.items.push(...items); job.done = true;
       })); } else { if (items.length && !fsShopSeedTrusted(items[0], env, now) && items[0].rankingEligible !== false) Object.assign(items[0], {rankingEligible:false, liveUnconfirmed:true, lastSeen:true}); out.items.push(...items); }
@@ -1673,7 +1674,9 @@ async function fsPricesRoute(request,env,ctx) {
    * in this worker (fsLiveSettling) or reads the finished answer from the edge cache. A request without quick waits as before, so an
    * app tab from before 105 behaves exactly as it did. */
   const quick = url.searchParams.get('quick') === '1', started = Date.now();
-  const timing = extra => `sources;dur=${Date.now() - started}` + (extra ? ', ' + extra : '');
+  // 109: plus how long each shop's own page took (shop;desc=bazaar;dur=…), when it answered within this request
+  const shops = p => Object.entries(p?.providers || {}).filter(([, v]) => Number.isFinite(v?.liveMs)).map(([k, v]) => `shop;desc="${k}";dur=${v.liveMs}`);
+  const timing = (extra, p) => [`sources;dur=${Date.now() - started}`, ...shops(p), ...(extra ? [extra] : [])].join(', ');
   if (!quick && !forceFresh) { const running = fsLiveSettling.get(cacheKey.url);
     if (running && Date.now() - running.at > FS_LIVE_JOIN_MS) fsLiveSettling.delete(cacheKey.url);
     else if (running) { const done = await running.task.catch(() => null); if (done) return fsPriceJson(done.payload, 200, {...done.headers, 'Server-Timing':timing('live;desc="joined"')}); } }
@@ -1732,9 +1735,12 @@ async function fsPricesRoute(request,env,ctx) {
   }
   const done = await finish(first, false);
   keep(done);
-  return fsPriceJson(done.payload, 200, {...done.headers, 'Server-Timing':timing()});
+  return fsPriceJson(done.payload, 200, {...done.headers, 'Server-Timing':timing('', first)});
 }
 /** 105: complete answers still being finished after a quick snapshot left, by edge-cache key, so the app's follow-up joins the same shop checks. */
-const fsLiveSettling = new Map(), FS_LIVE_QUICK_MS = 700, FS_LIVE_JOIN_MS = 20000;
+/* 109: the quick budget was 700 ms, counted from when the shop check starts. Measured on the live site (10 Dec), Bazaar's page took
+ * about 0.7-0.9 s from Cloudflare, so nearly every quick answer ran out of time and the app had to ask twice, showing "checking the
+ * shop's page" in between. 1000 ms lets a normal answer arrive in one request; a stalled shop still leaves after 1 s with the rest. */
+const fsLiveSettling = new Map(), FS_LIVE_QUICK_MS = 1000, FS_LIVE_JOIN_MS = 20000;
 
 /* END FOODSCAN PRICES 72 */
