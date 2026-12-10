@@ -57,7 +57,8 @@ export function plan(catalogue, priced, state, now = Date.now()) {
   }
   return due.sort((a, b) => a.rank - b.rank || a.greek - b.greek || a.branded - b.branded || (a.k < b.k ? -1 : 1));
 }
-const compact = o => ({ r: o.retailer, p: o.price, u: o.url, n: o.productTitle, k: o.packSize, c: o.checkedAt });
+// 109: a: 'i' when the shop's page said the item is in stock (otherwise not known; sold-out items are never stored)
+const compact = o => ({ r: o.retailer, p: o.price, u: o.url, n: o.productTitle, k: o.packSize, c: o.checkedAt, ...(o.availability === 'in_stock' ? { a: 'i' } : {}) });
 
 async function usage(key) {
   try { const r = await fetch('https://api.webclaw.io/v1/usage', { headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' }, signal: AbortSignal.timeout(20000) }); return r.ok ? await r.json() : null; } catch { return null; }
