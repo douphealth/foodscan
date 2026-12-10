@@ -1457,7 +1457,9 @@ async function fsPriceWebOffers(env, code, scope, meta, fresh) {
       countryCode:market, market, retailer:chain ? chain[1] : o.retailer, retailerId:chain ? chain[0] : 'web:'+host,
       storeName:o.retailer, storeId:'web:'+host, storeScope:'online', city:'', discounted:false, discountType:'', offerConditions:'',
       proofType:'WEB_PAGE', source:host, sourceKind:'retailer', sourceLicense:'Shop web page (price read on '+date+')',
-      sourceURL:o.url, evidenceURL:o.url, proofURL:null, latitude:null, longitude:null, available:o.inStock !== false,
+      sourceURL:o.url, evidenceURL:o.url, proofURL:null, latitude:null, longitude:null,
+      // 109: true only when the shop's page says it is in stock; null when it says nothing (was true); false never reaches here (dropped)
+      available:o.inStock === true ? true : o.inStock === false ? false : null, availability:o.availability || (o.inStock === true ? 'in_stock' : o.inStock === false ? 'out_of_stock' : 'unknown'),
       match:o.match, webTitle:o.productTitle||'', webPack:o.packSize||'', fetchedAt:o.checkedAt||null, origin:'web',
       ...(shopPack ? {shopPack} : {}), ...(unconfirmed ? {packUnconfirmed:true} : {}),
     };
@@ -1474,7 +1476,7 @@ const fsWebPreShard = (request, env, code) => { const id = fsPriceKey(code).slic
 async function fsWebPrefill(request, env, code) {
   const shard = await fsWebPreShard(request, env, code).catch(() => null), e = shard?.products?.[fsPriceKey(code)];
   if (!e || !Array.isArray(e.o) || !e.o.length) return null;
-  const items = e.o.filter(o => o && Number(o.p) > 0 && /^https:\/\//.test(String(o.u || ''))).slice(0, 8).map(o => ({retailer:fsPriceText(o.r, 80), price:Math.round(Number(o.p) * 100) / 100, currency:'EUR', url:String(o.u), inStock:true, match:'barcode',
+  const items = e.o.filter(o => o && Number(o.p) > 0 && /^https:\/\//.test(String(o.u || ''))).slice(0, 8).map(o => ({retailer:fsPriceText(o.r, 80), price:Math.round(Number(o.p) * 100) / 100, currency:'EUR', url:String(o.u), inStock:o.a === 'i' ? true : null, availability:o.a === 'i' ? 'in_stock' : 'unknown', match:'barcode',
     productTitle:fsPriceText(o.n, 140), packSize:fsPriceText(o.k, 40), checkedAt:String(o.c || e.t || ''), countryCode:'GR', countryEvidence:'', evidenceVersion:2}));
   return items.length ? {status:'ok_with_data', items, checkedAt:String(e.t || ''), cached:true, prefilled:true} : null;
 }

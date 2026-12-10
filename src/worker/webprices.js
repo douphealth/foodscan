@@ -29,12 +29,38 @@ function fsWebDomainCountry(url) {
   if (suffix === "UK") return "GB";
   return suffix?.length === 2 ? suffix : null;
 }
-/** "200 g" -> "g:1:200000"; "2 x 100 g" -> "g:2:100000"; "6x330ml" -> "ml:6:330000". Equal keys = the same pack. */
+/* 109: one normal form for comparing shop text with the label: lower case, accents and other marks removed, final sigma folded, spaces collapsed.
+ * fsWebLatin adds a controlled Greek-to-Latin transliteration (ELOT 743 letters, plus ου, αυ, ευ, γγ and a word-initial μπ/ντ/γκ), so a brand printed
+ * "Δέλτα" on one page and "Delta" on another compares equal. It is used only to compare; nothing shown to the shopper is transliterated. */
+const FS_WEB_GR = { α: "a", β: "v", γ: "g", δ: "d", ε: "e", ζ: "z", η: "i", θ: "th", ι: "i", κ: "k", λ: "l", μ: "m", ν: "n", ξ: "x", ο: "o", π: "p", ρ: "r", σ: "s", τ: "t", υ: "y", φ: "f", χ: "ch", ψ: "ps", ω: "o" };
+function fsWebFold(s) {
+  return String(s || "").normalize("NFKD").replace(/\p{M}/gu, "").toLowerCase().replace(/ς/g, "σ").replace(/[\s ]+/g, " ").trim();
+}
+function fsWebLatin(s) {
+  return fsWebFold(s)
+    .replace(/(?<!\p{L})μπ/gu, "b").replace(/(?<!\p{L})ντ/gu, "d").replace(/(?<!\p{L})γκ/gu, "g").replace(/γγ/g, "ng")
+    .replace(/ου/g, "ou").replace(/αυ/g, "av").replace(/ευ/g, "ev")
+    .replace(/[α-ω]/g, c => FS_WEB_GR[c] || c);
+}
+/** "200 g" -> "g:1:200000"; "2 x 100 g" -> "g:2:100000"; "6x330ml" and "330 ml 6 τεμ." -> "ml:6:330000". Equal keys = the same pack.
+ *  109: spaces are no longer removed before reading (that glued "Spaghetti n.5 500g" into 5500 g), Greek units are read (λίτρο, λτ, μλ, κιλό, γρ),
+ *  and a pack count printed apart from the size ("6 τεμ.", "pack of 4", "4+2") is part of the key: a six-pack is not one can. */
 function fsWebPackKey(value) {
-  const s = String(value || "").toLowerCase().replace(/\s*℮|\s+e\s*$/g, "").replace(/γρ\.?/g, "g").replace(/κιλ[όά]/g, "kg").replace(/\s+/g, "").replace(/,/g, ".");
-  const m = s.match(/(?:(\d+)[x×*])?(\d+(?:\.\d+)?)(kg|gr|g|ml|cl|lt|l)(?![a-z])(?:[x×*](\d+))?/);
-  if (!m || !m[3]) return null;
-  const count = Number(m[1] || m[4] || 1), amount = Number(m[2]), unit = m[3];
+  const s = fsWebFold(value).replace(/℮/g, " ").replace(/\s+e$/, "").replace(/(\d),(\d)/g, "$1.$2")
+    .replace(/(\d)\s*(?:γραμμαρια|γραμμ|γρ)\.?(?!\p{L})/gu, "$1g").replace(/(\d)\s*(?:κιλα|κιλο|κιλ)\.?(?!\p{L})/gu, "$1kg")
+    .replace(/(\d)\s*(?:λιτρα|λιτρο|λιτ|λτ)\.?(?!\p{L})/gu, "$1l").replace(/(\d)\s*μλ\.?(?!\p{L})/gu, "$1ml")
+    .replace(/(\d)\s*(?:litres?|liters?|litro)(?!\p{L})/gu, "$1l");
+  const m = s.match(/(?:(?<![\d.])(\d+)\s*[x×*]\s*)?(?<![\d.])(\d+(?:\.\d+)?)\s*(kg|gr|g|ml|cl|lt|l)(?![\p{L}\d])(?:\s*[x×*]\s*(\d+)(?![\d.]))?/u);
+  if (!m) return null;
+  let count = Number(m[1] || m[4] || 0);
+  if (!count) {
+    const rest = s.slice(0, m.index) + " " + s.slice(m.index + m[0].length);
+    const plus = rest.match(/(?<![\d.])(\d{1,2})\s*\+\s*(\d{1,2})(?![\d.%])/);
+    const each = rest.match(/(?<![\d.])(\d{1,3})\s*(?:τεμαχια|τεμ|τμχ|pcs|pieces|pack)\.?(?!\p{L})|(?:pack of|πακετο των|συσκευασια)\s*(\d{1,3})(?![\d.])|(?<![\p{L}\d])x\s*(\d{1,3})(?![\d.])/u);
+    count = plus ? Number(plus[1]) + Number(plus[2]) : each ? Number(each[1] || each[2] || each[3]) : 1;
+  }
+  const amount = Number(m[2]), unit = m[3];
+  if (!(count >= 1 && count <= 200 && amount > 0)) return null;
   const mass = ["kg", "gr", "g"].includes(unit), factor = unit === "kg" || unit === "l" || unit === "lt" ? 1000 : unit === "cl" ? 10 : 1;
   return `${mass ? "g" : "ml"}:${count}:${Math.round(amount * factor * 1000)}`;
 }
@@ -55,7 +81,8 @@ function fsWebExcerpt(md) {
   const ordered = heading >= 0 ? [...selected.filter(i => i >= heading), ...selected.filter(i => i < heading)] : selected;
   return ordered.map(i => lines[i]).join("\n").slice(0, 5000);
 }
-/** A price the model reports must literally appear in that page's text (stops invented numbers). */
+/** A price the model reports must literally appear in that page's text (stops invented numbers). 109: kept for the per-kg check below;
+ *  an offer now needs fsWebPriceEvidence (the price printed as a selling price in the product's own part of the page). */
 function fsWebPriceOnPage(price, text) {
   const [i, d] = price.toFixed(2).split(".");
   const forms = [`${i}.${d}`, `${i},${d}`];
@@ -72,17 +99,102 @@ function fsWebSplitPriceOnPage(price, text, pack) {
   const split = new RegExp(`(?:[€£$]\\s*${whole}\\s*${cents}|${whole}\\s+${cents}\\s*[€£$])(?:[^0-9]|$)`);
   return split.test(text) && fsWebPriceOnPage(Math.round(unitPrice * 100) / 100, text) && /(?:kg|κιλ|lit|λίτρ|\/l\b)/i.test(text);
 }
+/* 109: where the product itself is on the page. Every place its title or barcode is printed, from 200 characters before to 800 after, and never
+ * anything after a "related products" heading that follows the product. A price, stock note or pack read elsewhere on the page (another product,
+ * the basket, the delivery terms) is no evidence for this product. */
+const FS_WEB_RELATED = /(?:YOU MIGHT ALSO LIKE|Σχετικά προϊόντα|Παρόμοια προϊόντα|Πελάτες αγόρασαν επίσης|Μπορεί επίσης να σας αρέσ|More from this brand|Related products|Similar products|Customers also bought|Produits similaires|Ähnliche Produkte|Prodotti correlati|Productos relacionados)/i;
+function fsWebProductBlock(text, title, code) {
+  const t = String(text || "").replace(/ /g, " ");
+  const first = title ? t.indexOf(title) : -1, rel = t.slice(Math.max(0, first)).search(FS_WEB_RELATED);
+  const main = rel >= 0 ? t.slice(0, Math.max(0, first) + rel) : t;
+  const spots = [];
+  if (title) for (let i = main.indexOf(title); i >= 0 && spots.length < 20; i = main.indexOf(title, i + 1)) spots.push(i);
+  const digits = String(code || "").replace(/^0+/, "");
+  if (digits.length >= 6) for (const m of main.matchAll(new RegExp(`(?<!\\d)0*${digits}(?!\\d)`, "g"))) spots.push(m.index);
+  if (!spots.length) return "";
+  const merged = [];
+  for (const [a, b] of spots.map(i => [Math.max(0, i - 200), Math.min(main.length, i + 800)]).sort((x, y) => x[0] - y[0])) {
+    const last = merged[merged.length - 1];
+    if (last && a <= last[1]) last[1] = Math.max(last[1], b); else merged.push([a, b]);
+  }
+  return merged.map(([a, b]) => main.slice(a, b)).join("\n\n");
+}
+/* 109: what a number next to the product is when it is NOT the price to pay now: a price per kg/litre/100 g, an old or recommended price,
+ * a delivery charge, a free-delivery threshold or a bottle deposit. Matched on folded text (no accents, final sigma folded). */
+const FS_WEB_PER_UNIT_AFTER = /^\s*(?:€|eur(?!\p{L})|\$|£)?\s*(?:\/|ανα(?!\p{L})|per(?!\p{L})|το\s+κιλ)/u;
+const FS_WEB_PER_UNIT_BEFORE = /(?:ανα|per|τιμη\s+(?:κιλου|λιτρου|μοναδασ)|prix\s+(?:au|par)\s+(?:kilo|kg|litre)|kilopreis|grundpreis|unit\s+price|price\s+per)\s*(?:κιλο|kg|λιτρο|lt|l|100\s*(?:g|γρ|ml))?\s*:?\s*[€$£]?\s*$/u;
+const FS_WEB_NOT_SELLING = /(?:αρχικη\s+τιμη|παλια\s+τιμη|προτεινομενη(?:\s+λιανικη)?(?:\s+τιμη)?|πριν|was|rrp|uvp|statt|instead\s+of|prix\s+barre|prezzo\s+consigliato|μεταφορικ\p{L}*|αποστολ\p{L}*|delivery|shipping|livraison|versand|spedizione|envio|ελαχιστη\s+παραγγελια|minimum\s+order|δωρεαν\s+(?:μεταφορικα|αποστολη)\s+(?:για|απο|ανω)|free\s+(?:delivery|shipping)\s+(?:over|from|above)|εγγυοδοσια|deposit|pfand)[^\d]{0,20}$/u;
+/** Every place `price` is printed in `text`, as {at, end}. */
+function fsWebPriceSpots(price, text) {
+  const [i, d] = price.toFixed(2).split(".");
+  const forms = [`${i}.${d}`, `${i},${d}`];
+  if (d === "00") forms.push(`${i}€`, `€${i}`, `€ ${i}`, `$${i}`, `£${i}`, `${i} €`);
+  const re = new RegExp(`(?<![0-9])(?:${forms.map(f => f.replace(/[.$€£]/g, "\\$&")).join("|")})(?![0-9])`, "g");
+  return [...String(text || "").matchAll(re)].map(m => ({ at: m.index, end: m.index + m[0].length }));
+}
+function fsWebSellingPriceSpot(block, s) {
+  const rawBefore = block.slice(Math.max(0, s.at - 40), s.at), rawAfter = block.slice(s.end, s.end + 24);
+  if (/~~[^~\d]{0,3}$/.test(rawBefore) && /^[^~\d]{0,4}~~/.test(rawAfter)) return false; // struck through
+  const before = fsWebFold(rawBefore), after = fsWebFold(rawAfter);
+  return !FS_WEB_PER_UNIT_AFTER.test(after) && !FS_WEB_PER_UNIT_BEFORE.test(before) && !FS_WEB_NOT_SELLING.test(before);
+}
+/** 109: the price must be printed as a selling price in the product's own part of the page. Before, any equal number anywhere on the page was
+ *  enough: a delivery charge, a per-kg price, an old struck-through price or another product's price passed the check. */
+function fsWebPriceEvidence(price, block, pack) {
+  if (!block || !(price > 0)) return false;
+  if (fsWebPriceSpots(price, block).some(s => fsWebSellingPriceSpot(block, s))) return true;
+  return fsWebSplitPriceOnPage(price, block, pack);
+}
+/* 109: stock is one of three states, read from the product's own part of the page: "out_of_stock" (the page says so: dropped), "in_stock" (the page
+ * says so) or "unknown" (it says neither). Before, a page that said nothing was reported as in stock. A model's own "inStock: true" is not evidence. */
+const FS_WEB_OUT_OF_STOCK = /(?:εξαντληθηκε|εξαντλημενο|μη\s+διαθεσιμ|δεν\s+(?:ειναι\s+)?διαθεσιμ|εκτοσ\s+αποθεματοσ|προσωρινα\s+(?:μη\s+διαθεσιμ|εκτοσ)|out\s+of\s+stock|sold\s+out|currently\s+unavailable|temporarily\s+unavailable|rupture\s+de\s+stock|indisponible|epuise|ausverkauft|nicht\s+(?:mehr\s+)?verfugbar|esaurito|non\s+disponibile|agotado|no\s+disponible)/u;
+const FS_WEB_IN_STOCK = /(?:σε\s+αποθεμα|αμεσα\s+διαθεσιμ|(?<!\p{L})διαθεσιμο(?!\p{L})|προσθηκη\s+στο\s+καλαθι|in\s+stock|add\s+to\s+(?:cart|basket|bag|trolley)|en\s+stock|ajouter\s+au\s+panier|auf\s+lager|in\s+den\s+warenkorb|(?<!\p{L})disponibile|aggiungi\s+al\s+carrello|anadir\s+al\s+carrito|en\s+existencia|(?<!\p{L})disponible)/u;
+function fsWebStock(block) {
+  const t = fsWebFold(block);
+  if (!t) return "unknown";
+  if (FS_WEB_OUT_OF_STOCK.test(t)) return "out_of_stock";
+  return FS_WEB_IN_STOCK.test(t) ? "in_stock" : "unknown";
+}
+/* 109: variants that make another product, in Greek and the main shop languages (matched on folded text, at a word start). A variant printed on
+ * one side and not the other is a different product: "Total" is not "Total 0%", "Spaghetti" is not "Spaghetti with wholegrain", strawberry is not vanilla. */
+const FS_WEB_VARIANTS = [
+  ["zero", "zero|μηδεν"], ["light", "light|lite|λαιτ|ελαφρ"],
+  ["sugar_free", "sugar[\\s-]*free|no\\s+added\\s+sugars?|without\\s+sugar|χωρισ\\s+(?:προσθετη\\s+)?ζαχαρ|sans\\s+sucre|ohne\\s+zucker|zuckerfrei|senza\\s+zucchero|sin\\s+azucar"],
+  ["lactose_free", "lactose[\\s-]*free|χωρισ\\s+λακτοζ|sans\\s+lactose|laktosefrei|senza\\s+lattosio|sin\\s+lactosa"],
+  ["decaf", "decaf|χωρισ\\s+καφειν|ντεκαφ|sans\\s+cafeine|entkoffeiniert"], ["vegan", "vegan|βιγκαν"],
+  ["organic", "bio(?!\\p{L})|organic|βιολογικ|biologique|okologisch"],
+  ["wholegrain", "whole\\s*(?:grain|wheat|meal)|ολικησ\\s+αλεσ|integral|vollkorn|complet"],
+  ["unsalted", "unsalted|salt[\\s-]*free|χωρισ\\s+αλατι|αναλατ|sans\\s+sel"], ["protein", "protein|πρωτειν"],
+  ["strawberry", "strawberr|φραουλ|fraise|erdbeer|fragol|fresa"], ["chocolate", "chocolat|choco|σοκολατ|cacao|cocoa|κακαο|schoko|cioccolat"],
+  ["vanilla", "vanill|βανιλ"], ["banana", "banan|μπαναν"], ["honey", "honey|μελι(?!\\p{L})|μελιου(?!\\p{L})|miel(?!\\p{L})|honig|miele"],
+  ["lemon", "lemon|λεμον|citron|zitron|limon"], ["orange", "orange|πορτοκαλ|naranj|arancia"], ["peach", "peach|ροδακιν|peche|pfirsich|pesca|melocoton"],
+  ["cherry", "cherr|κερασ|βυσσιν|cerise|kirsch|ciliegi|cereza"], ["coconut", "coconut|καρυδα|coco(?!\\p{L})|kokos|cocco"],
+  ["hazelnut", "hazelnut|φουντουκ|noisette|haselnuss|nocciol|avellana"], ["caramel", "caramel|καραμελ|karamell"],
+  ["mint", "mint(?!\\p{L})|μεντα|menthe|minze|menta"], ["apple", "apple|μηλο|μηλου|μηλα(?!\\p{L})|pomme|apfel|mela(?!\\p{L})|manzana"],
+].map(([id, p]) => [id, new RegExp(`(?<![\\p{L}\\d])(?:${p})`, "u")]);
+const FS_WEB_STOPWORDS = new Set(["with", "from", "pack", "flavour", "flavor", "taste", "gram", "grams", "litre", "liter", "piece", "pieces", "classic",
+  "original", "gevsi", "syskevasia", "temachia", "kilo", "litro"]);
+/** 109: the shop's product title names THIS product (used only where the page carries no barcode). Unicode throughout: Greek and other non-Latin
+ *  names are compared (before, only Latin words of 4+ letters counted, so a Greek name gave no words and a brand alone matched), the brand may be
+ *  printed in either script, fat/strength percentages and product numbers ("Nº5") must be equal, every variant must agree both ways, and most of
+ *  the name's own words (all of them when it has one or two) must be in the title. A name with no words of its own beyond the brand is not
+ *  enough to tell products apart: no match. */
 function fsWebIdentityMatches(title, q) {
-  const normalize = s => String(s || "").toLowerCase().replace(/φάγε|φαγε/gu, "fage").normalize("NFD").replace(/\p{M}/gu, "");
-  const t = normalize(title), name = normalize(q.name || "");
-  const brand = normalize(q.brand || "").split(/[,;]/)[0]?.trim();
+  const tF = fsWebFold(title), tL = fsWebLatin(title), nF = fsWebFold(q.name), nL = fsWebLatin(q.name);
+  const brand = fsWebLatin(String(q.brand || "").split(/[,;]/)[0]);
+  const has = (hay, needle) => new RegExp(`(?<![\\p{L}\\d])${needle.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "u").test(hay);
   // Ferrero is the manufacturer; Nutella is the retail brand commonly printed without it.
-  if (brand && !t.includes(brand) && !(brand === "ferrero" && /nutella/.test(t) && /nutella/.test(name))) return false;
-  const percentages = [...name.matchAll(/\d+(?:[.,]\d+)?\s*%/g)].map(m => m[0].replace(/\s/g, ""));
-  if (percentages.some(p => !t.replace(/\s/g, "").includes(p))) return false;
-  for (const variant of ["zero", "light", "vegan", "lactose", "decaf"]) if (new RegExp(`\\b${variant}\\b`).test(name) !== new RegExp(`\\b${variant}\\b`).test(t)) return false;
-  const tokens = name.match(/[a-z]{4,}/g) || [];
-  return !tokens.length || tokens.some(token => t.includes(token));
+  if (brand && !has(tL, brand) && !(brand === "ferrero" && /nutella/.test(tL) && /nutella/.test(nL))) return false;
+  const pct = s => [...s.matchAll(/(\d+(?:[.,]\d+)?)\s*%/g)].map(m => String(Number(m[1].replace(",", ".")))).sort().join("|");
+  if (pct(nF) !== pct(tF)) return false;
+  const nums = s => [...s.matchAll(/(?<![\p{L}\d])(?:no|nr|νο|n|ν)\s*[.°]?\s*(\d{1,3})(?![\d.,%])(?!\s*(?:g|gr|kg|ml|l|cl|lt|γρ|τεμ)(?!\p{L}))/gu)].map(m => String(Number(m[1]))).sort().join("|");
+  if (nums(nF) !== nums(tF)) return false;
+  for (const [, re] of FS_WEB_VARIANTS) if (re.test(nF) !== re.test(tF)) return false;
+  const brandWords = new Set(brand.match(/\p{L}{4,}/gu) || []);
+  const words = [...new Set(nL.match(/\p{L}{4,}/gu) || [])].filter(w => !brandWords.has(w) && !FS_WEB_STOPWORDS.has(w));
+  if (!words.length) return false;
+  const hit = words.filter(w => has(tL, w)).length;
+  return words.length <= 2 ? hit === words.length : hit * 5 >= words.length * 3;
 }
 /** Validate every model answer against the pages and the market; keep one (cheapest) offer per shop. */
 function fsWebVerifyOffers(raw, pages, q, now = new Date()) {
@@ -98,18 +210,23 @@ function fsWebVerifyOffers(raw, pages, q, now = new Date()) {
     const country = fsWebDomainCountry(url);
     if (country ? country !== q.market : o?.countryCode !== q.market || !o?.countryEvidence || !text.includes(String(o.countryEvidence))) continue;
     const title = String(o.productTitle || ""), pack = String(o.packSize || "");
-    if (!title || !text.includes(title) || !fsWebPackKey(pack) || !text.replace(/\s/g, "").includes(pack.replace(/\s/g, ""))) continue;
+    if (!title || !text.includes(title) || !fsWebPackKey(pack)) continue;
+    // 109: the pack, the barcode, the price and the stock are read in the product's own part of the page (fsWebProductBlock), not anywhere on it.
+    const block = fsWebProductBlock(text, title, q.code);
+    if (!block || !block.replace(/\s/g, "").includes(pack.replace(/\s/g, ""))) continue;
     if (o.match === "exact" && !fsWebIdentityMatches(title, q)) continue;
     if (q.quantity && (!fsWebPackKey(q.quantity) || fsWebPackKey(q.quantity) !== fsWebPackKey(pack))) continue;
-    if (o.match === "barcode" && !new RegExp(`(^|\\D)0*${q.code.replace(/^0+/, "")}(\\D|$)`).test(text)) continue;
+    if (o.match === "barcode" && !new RegExp(`(?<!\\d)0*${q.code.replace(/^0+/, "")}(?!\\d)`).test(block)) continue;
     if (!q.quantity && o.match !== "barcode") continue;
-    if (!fsWebPriceOnPage(price, text) && !fsWebSplitPriceOnPage(price, text, pack)) continue;
+    if (!fsWebPriceEvidence(price, block, pack)) continue;
+    const availability = fsWebStock(block);
+    if (availability === "out_of_stock") continue;
     const host = new URL(url).hostname.replace(/^www\./, "");
     const offer = {
       retailer: String(o?.retailer || host).slice(0, 80), price: Math.round(price * 100) / 100, currency, url,
-      inStock: o?.inStock !== false, match: o.match, productTitle: String(o?.productTitle || "").slice(0, 140),
+      inStock: availability === "in_stock" ? true : null, availability, match: o.match, productTitle: String(o?.productTitle || "").slice(0, 140),
       packSize: String(o?.packSize || "").slice(0, 40), checkedAt: now.toISOString(),
-      countryCode: q.market, countryEvidence: String(o.countryEvidence || "").slice(0, 180), evidenceVersion: 2,
+      countryCode: q.market, countryEvidence: String(o.countryEvidence || "").slice(0, 180), evidenceVersion: 3,
     };
     const prev = out.get(host);
     if (!prev || offer.price < prev.price) out.set(host, offer);
@@ -248,18 +365,23 @@ async function fsWebclawSearch(env, q, signal) {
   else await Promise.all(chosen.map(scrape)); // a shopper waiting: in parallel
   return pages;
 }
-/** The euro amounts of a text with their positions; per-kg/litre/100 g prices and struck-through ones are left out. */
+/** The euro amounts of a text with their positions; per-kg/litre/100 g prices and struck-through ones are left out.
+ *  109: also old/recommended prices, delivery charges, free-delivery thresholds and deposits (FS_WEB_NOT_SELLING), which used to compete with the
+ *  price or be taken for it. */
 function fsWebEuroAmounts(text) {
   const out = [];
   for (const m of text.matchAll(/(?:€\s*(\d{1,3}(?:[.,]\d{3})*[.,]\d{2})|(\d{1,3}(?:[.,]\d{3})*[.,]\d{2})\s*(?:€|EUR\b))/g)) {
     const raw = m[1] || m[2], after = text.slice(m.index + m[0].length, m.index + m[0].length + 22), before = text.slice(Math.max(0, m.index - 14), m.index);
     if (/^\s*(?:\/|ανά|per\b|το\s+κιλ|\/\s*(?:kg|κιλ|lt|l\b|λίτρ|100))/i.test(after) || /(?:ανά|per)\s*(?:κιλ[όο]|kg|λίτρο|lt|100\s*g)?\s*:?\s*$/i.test(before) || (/~~\s*$/.test(before) && /^\s*~~/.test(after))) continue; // struck through: inside ~~ ~~
+    if (FS_WEB_NOT_SELLING.test(fsWebFold(text.slice(Math.max(0, m.index - 40), m.index)))) continue;
     const v = Number(raw.replace(/[.,](?=\d{3}(?:[.,]|$))/g, "").replace(",", "."));
     if (v > 0.05 && v < 1000) out.push({ v: Math.round(v * 100) / 100, at: m.index });
   }
   return out;
 }
-/** A page -> at most one offer in the model's answer format (so the same verifier checks it), or null. */
+/** A page -> at most one offer in the model's answer format (so the same verifier checks it), or null.
+ *  109: nothing after a "related products" heading that follows the product counts (another product's barcode or price), and stock is read, not
+ *  assumed: the offer carries inStock false only when the page says so; "in stock" itself is decided by the verifier from the page. */
 function fsWebFromPage(q, page, why = {}) {
   const code = q.code.replace(/^0+/, ""), text = page.text, at = text.search(new RegExp(`(^|\\D)0*${code}(\\D|$)`));
   if (at < 0) { why.reason = 'barcode_not_on_page'; return null; }
@@ -268,15 +390,17 @@ function fsWebFromPage(q, page, why = {}) {
   const packMatch = title.match(/(\d+(?:[.,]\d+)?\s*(?:x|×)\s*\d+(?:[.,]\d+)?\s*(?:kg|gr|g|ml|cl|lt|l)\b|\d+(?:[.,]\d+)?\s*(?:kg|gr|g|ml|cl|lt|l)\b)/i);
   const pack = packMatch ? packMatch[1] : "";
   if (!pack || !fsWebPackKey(pack)) { why.reason = 'no_pack_in_title'; why.title = title; return null; }
-  const amounts = fsWebEuroAmounts(text), from = head ? text.indexOf(head[0]) : at;
+  const from = head ? text.indexOf(head[0]) : at, rel = text.slice(from).search(FS_WEB_RELATED), cut = rel >= 0 ? from + rel : text.length;
+  if (at >= cut) { why.reason = 'barcode_only_in_related'; return null; }
+  const amounts = fsWebEuroAmounts(text).filter(a => a.at < cut);
   const near = amounts.filter(a => (a.at > from && a.at - from < 700) || (a.at > at && a.at - at < 300));
   const first = near.sort((x, y) => x.at - y.at)[0];
   if (!first) { why.reason = 'no_price_near_product'; return null; }
   const competing = near.filter(a => a.v !== first.v && a.at - first.at < 60 && !/χωρίς\s*φπα/i.test(text.slice(first.at, a.at)));
   if (competing.length) { why.reason = 'ambiguous_price'; why.prices = [first.v, ...competing.map(a => a.v)]; return null; } // two different prices side by side: ambiguous (unless one is the "without VAT" twin)
-  const soldOut = /(εξαντλήθηκε|μη\s+διαθέσιμο|εκτός\s+αποθέματος|out\s+of\s+stock|sold\s+out)/i.test(text.slice(Math.max(0, from), from + 1500));
+  const stock = fsWebStock(text.slice(Math.max(0, from), Math.min(cut, from + 1500)));
   const host = new URL(page.url).hostname.replace(/^www\./, "");
-  return { url: page.url, retailer: page.site || host, price: first.v, currency: "EUR", inStock: !soldOut, match: "barcode", productTitle: title, packSize: pack, countryCode: q.market, countryEvidence: "" };
+  return { url: page.url, retailer: page.site || host, price: first.v, currency: "EUR", ...(stock === "out_of_stock" ? { inStock: false } : {}), match: "barcode", productTitle: title, packSize: pack, countryCode: q.market, countryEvidence: "" };
 }
 async function fsWebEnsureSchema(db) {
   await db.prepare("CREATE TABLE IF NOT EXISTS foodscan_web_prices(barcode TEXT NOT NULL, market TEXT NOT NULL, status TEXT NOT NULL, payload TEXT NOT NULL, checked_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, PRIMARY KEY(barcode, market))").bind().run();
@@ -322,7 +446,7 @@ async function fsWebLookup(env, ctx, q, opts) {
   if (row && Date.now() < Number(row.expires_at) && (!opts.fresh || tooRecent)) {
     let payload = []; try { payload = JSON.parse(row.payload || "[]"); } catch {}
     const stored = Array.isArray(payload) ? payload : payload.items || [];
-    const items = stored.filter(o => o.evidenceVersion === 2 && o.countryCode === q.market && (q.quantity ? fsWebPackKey(o.packSize) === fsWebPackKey(q.quantity) : o.match === "barcode") && (o.match === "barcode" || fsWebIdentityMatches(o.productTitle, q)));
+    const items = stored.map(o => o?.evidenceVersion === 2 ? { ...o, inStock: o.inStock === false ? false : null, availability: "unknown" } : o).filter(o => (o.evidenceVersion === 2 || o.evidenceVersion === 3) && o.countryCode === q.market && (q.quantity ? fsWebPackKey(o.packSize) === fsWebPackKey(q.quantity) : o.match === "barcode") && (o.match === "barcode" || fsWebIdentityMatches(o.productTitle, q)));
     if (items.length || (payload.version === 2 && row.status !== "ok_with_data")) return { status: row.status, items, checkedAt: new Date(Number(row.checked_at)).toISOString(), cached: true };
   }
   const key = `${q.code}|${q.market}`;
