@@ -1896,7 +1896,7 @@ var INDEXABLE = [
 
 // worker/_worker.js
 /* FoodScan 79.0.0: ONE release number for the HTML, /api/health, /api/prices/health, the price files, the service worker and the release notes. */
-var VERSION = "108.5.0";
+var VERSION = "108.6.0";
 var BUILD = "9900-daily-portions";
 var CACHE_SCHEMA = "p23-greece-catalogue";
 var SITE = "https://food-scan.gearuptofit.com".startsWith("__") ? "" : "https://food-scan.gearuptofit.com";
@@ -2036,6 +2036,8 @@ async function sharedReserve(db, kind) {
   return { code: "local_rate_limited", wait: next ? Math.min(60, Math.max(1, Math.ceil((Number(next.next_allowed_ms) - now) / 1e3))) : 30 };
 }
 var sharedBudgetDb = (env) => env?.FOODSCAN_PRICES_DB?.prepare ? env.FOODSCAN_PRICES_DB : null;
+var sharedGateDownUntil = 0;
+var sharedGateState = () => sharedGateDownUntil > Date.now() ? "unreachable: upstream reads refused until " + new Date(sharedGateDownUntil).toISOString() : "ok";
 async function reserveRead(ip, env, kind = "product") {
   if (idxEnabled(env)) return await idxReserveUpstream(env, kind);
   const now = Date.now(), list2 = budget[kind];
@@ -2055,11 +2057,17 @@ async function reserveRead(ip, env, kind = "product") {
   list2.push(now);
   const shared = kind !== "index" ? sharedBudgetDb(env) : null;
   if (shared) {
+    /* 108.6: if the shared gate cannot be read, this instance no longer falls back to its own budget (every instance doing so could add up past
+     * Open Food Facts' per-address limit). The read is refused instead, as the index path already does: the route serves the saved copy when it
+     * has one, otherwise a 429 sends the phone to Open Food Facts directly. After a failure the gate is not retried for 30 s. */
     let denied = null;
-    try {
+    if (sharedGateDownUntil > now) denied = { code: "local_rate_limited", wait: Math.max(1, Math.ceil((sharedGateDownUntil - now) / 1e3)) };
+    else try {
       denied = await sharedReserve(shared, kind);
     } catch (e) {
       console.error(JSON.stringify({ app: "FoodScan", error: "shared_upstream_budget", kind, message: String(e?.message || e).slice(0, 120) }));
+      sharedGateDownUntil = now + 3e4;
+      denied = { code: "local_rate_limited", wait: 30 };
     }
     if (denied) {
       list2.pop();
@@ -4896,7 +4904,7 @@ var worker_default = {
           recovery: d1 ? "edge-cache+d1-snapshots+saved-records+browser-read" : "edge-stale-and-saved-records+browser-read",
           serverDeadlineMs: DEADLINE_MS,
           features: ["isolated-catalogue-file-recovery", "compact-catalogue-routing", "missing-category-recovery", "same-use-comparison-guards", "complete-batch-record-reuse", "bounded-preview-enrichment", "shared-grade-decision-v59", "verified-alternatives-before-render", "country-filtered-paginated-discovery", "accurate-percentage-bars", ...FSC_ENABLED(env) ? ['approved-public-products', 'branded-social-png', 'privacy-first-battles', 'seven-discovery-challenge', 'catalog-sitemap-v2', 'queue-producer'] : [], "share-funnel-v2", "compare-pages", "server-rendered-reports", "product-sitemap", "durable-index-v5", "conflicting-grade-withholding", "negative-nutrition-guard", "verified-2023-points", "localized-ingredient-evidence", "confirmed-missing-backoff", "shared-upstream-cooldown", "price-comparison-evidence-v67", "licensed-price-feed-import-optional", "browser-product-fallback", "catalogue-live-fallback", "stale-catalogue-refresh", "cheap-head"],
-          requestBudgets: { scope: d1 ? "D1-atomic" : sharedBudgetDb(env) ? "D1-atomic (price database)" : "worker-instance", productPerMinute: d1 || sharedBudgetDb(env) ? 10 : PRODUCT_MINUTE, searchPerMinute: d1 || sharedBudgetDb(env) ? 7 : SEARCH_MINUTE, searchIndexPerMinute: d1 ? 7 : INDEX_MINUTE, globallyCoordinated: Boolean(d1 || sharedBudgetDb(env)), upstreamLimits: "Open Food Facts: 15 product reads and 10 searches per minute per IP address", overflow: "browser reads the product directly from Open Food Facts" },
+          requestBudgets: { scope: d1 ? "D1-atomic" : sharedBudgetDb(env) ? "D1-atomic (price database)" : "worker-instance", productPerMinute: d1 || sharedBudgetDb(env) ? 10 : PRODUCT_MINUTE, searchPerMinute: d1 || sharedBudgetDb(env) ? 7 : SEARCH_MINUTE, searchIndexPerMinute: d1 ? 7 : INDEX_MINUTE, globallyCoordinated: Boolean(d1 || sharedBudgetDb(env)), sharedGate: d1 ? "index" : sharedBudgetDb(env) ? sharedGateState() : "none", upstreamLimits: "Open Food Facts: 15 product reads and 10 searches per minute per IP address", overflow: "browser reads the product directly from Open Food Facts" },
           notes: [d1 ? "Index-first mode: the catalogue answers first; empty answers fall back to the live search unless FOODSCAN_REQUIRE_INDEX=1." : "The bundled Greek catalogue works without D1. Live lookup is used only when needed or explicitly requested.", "Open Food Facts records are community-reported and may be incomplete.", ...!env.CONTACT_EMAIL ? ["Set CONTACT_EMAIL to identify this app to Open Food Facts."] : []]
         });
       }
@@ -6052,7 +6060,10 @@ async function fscCatalogPage(request,env,ctx){
   const code=fscCanon(input);
   if(!code)return fscResponseError('No source-verified record is available for that barcode.',404);
   if(url.pathname!==`/products/${code}`)return Response.redirect(`${url.origin}/products/${code}`,301);
-  if(!FSC_ENABLED(env))return fscResponseError('The public food catalog is not configured.',503,120);
+  // 108.6: one canonical policy. /products/<code> is the reviewed public page; without one (catalogue off, or this barcode not approved) the
+  // working product page is /p/<code>, so send people and crawlers there (302: the public page may be approved later) instead of a lasting
+  // 503 or a dead-end 404. /p/ names /products/ as canonical only when an approved row exists, so the two never point at each other.
+  if(!FSC_ENABLED(env))return Response.redirect(`${url.origin}/p/${code}`,302);
   const edge = null; // D1 is checked on every request, so revoked or outdated records disappear promptly.
   const cacheKey = new Request(`${url.origin}${url.pathname}`);
   if(edge){try{const hit=await edge.match(cacheKey);if(hit)return request.method==='HEAD'?new Response(null,{status:hit.status,headers:hit.headers}):hit;}catch{}}
@@ -6061,7 +6072,7 @@ async function fscCatalogPage(request,env,ctx){
     row=await fscGetRow(env,code);
     if(row?.family)related=(await env.FOODSCAN_PUBLIC_DB.prepare('SELECT barcode,product_name,grade,source_json FROM foodscan_public_products WHERE family=? AND status=\'eligible\' AND publication_state=\'approved\' AND verified_at>=? AND source_modified_at>=? AND gtin14<>? ORDER BY updated_at DESC LIMIT 6').bind(row.family,Date.now()-FSC_FRESH_MS,Math.floor(Date.now()/1000-FSC_SOURCE_MAX_AGE_S),code.padStart(14,'0')).all()).results||[];
   }catch(e){console.warn('catalog read',String(e?.message).slice(0,100));return fscResponseError('The public food catalog is temporarily unavailable.',503,60);}
-  if(!row)return fscResponseError('This barcode has not yet passed our public-page evidence checks. You can still scan it in FoodScan.',404);
+  if(!row)return Response.redirect(`${url.origin}/p/${code}`,302);
   const output=await fscRenderProduct(request,env,code,row,related);
   if(edge && output.status===200 && request.method==='GET' && typeof ctx?.waitUntil==='function')
     ctx.waitUntil(edge.put(cacheKey,output.clone()).catch(()=>{}));
