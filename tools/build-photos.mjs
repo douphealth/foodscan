@@ -9,7 +9,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { bestPhotoFile } from '../assets/domain-v110.mjs';
+import { bestPhotoFile } from '../assets/domain-v111.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), dir = path.join(here, '../assets/greece-r20261208');
 const index = JSON.parse(fs.readFileSync(path.join(dir, 'index.json')));
 const arg = (n, d) => { const i = process.argv.indexOf(n); return i > -1 ? process.argv[i + 1] : d; };

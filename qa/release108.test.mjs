@@ -64,7 +64,7 @@ test('108: products whose published grade changed at the source since 30 Oct car
 
 test('108: every derived index and every page uses the new revision; nothing points at the old files', () => {
   for (const f of ['swaps', 'peers', 'estimates', 'photos']) assert.equal(JSON.parse(read(`assets/${f}-off-csv-2026-12-08.json`)).revision, 'off-csv-2026-12-08', f);
-  assert.equal(JSON.parse(read('assets/search-index-v110.json')).revision, 'off-csv-2026-12-08');
-  for (const f of ['index.html', 'sw.js', 'prices/fill-v89.js', 'prices/reader-v85.js', 'prices/swaps-ui-v88.js', 'assets/market-catalogue-v110.mjs', '_worker.js'])
+  assert.equal(JSON.parse(read('assets/search-index-v111.json')).revision, 'off-csv-2026-12-08');
+  for (const f of ['index.html', 'sw.js', 'prices/fill-v89.js', 'prices/reader-v85.js', 'prices/swaps-ui-v88.js', 'assets/market-catalogue-v111.mjs', '_worker.js'])
     assert.doesNotMatch(read(f), /greece-r20261030|off-csv-2026-10-30|-v106\./, f);
 });
