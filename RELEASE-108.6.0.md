@@ -1,6 +1,6 @@
 # FoodScan 108.6.0
 
-Base: 108.5.0 (`main` 8efbe22, live since 11 Dec 2026). Draft: measurements are added once the preview has been timed.
+Base: 108.5.0 (`main` 8efbe22, live since 11 Dec 2026). Tests: 340 of 340 (`node --test qa/*.test.mjs`), price linker 8 of 8, `node build.mjs --check` OK, deploy check passed on the extracted zip in `wrangler pages dev` and on the branch preview.
 
 ## Fixed (each with a regression test in `qa/release1086.test.mjs` that fails on 108.5.0)
 
@@ -21,6 +21,36 @@ Base: 108.5.0 (`main` 8efbe22, live since 11 Dec 2026). Draft: measurements are 
   is readable from first paint.
 - The offline copy downloads three files at a time at low priority (was six at normal priority).
 
-## Not changed by this release, needs the owner
+Measured with `tools/mobile-lab.mjs` (slow 4G, CPU x4), cold then warm visit of `/p/5201004023360`, three alternating rounds on two
+Cloudflare previews with the same settings: 108.5.0's own deployment (`f62d28f0.food-scan-c6m.pages.dev`) and this branch.
+Medians, with the three values:
 
-See the final report in the pull request.
+| | 108.5.0 | 108.6.0 |
+| --- | --- | --- |
+| Cold: first paint (server-written report readable) | 3.44 s (3.38-3.70) | 2.97 s (2.84-3.73) |
+| Cold: app grade card | 6.60 s (6.24-6.61) | 5.65 s (5.57-7.66) |
+| Cold: first price | 8.86 s (8.09-9.75) | 8.02 s (7.93-8.77) |
+| Cold: better choices | 14.4 s (11.9-15.5) | 14.1 s (11.5-15.0) |
+| Cold: main thread blocked (TBT) | 7.0 s | 6.0 s |
+| Warm: app grade card | 1.86 s | 1.74 s |
+| Warm: first paint | 0.74 s | 0.90 s |
+
+The ranges overlap; three runs each cannot rule out noise. The brief's targets (cold grade 2.5 s, price 4 s, better choices 4 s)
+are **not met**. What still limits a cold visit: about 1.3 MB over a 1.6 Mbps link (page plus offline copy) and 6-9 s of
+main-thread work, most of it laying out the product view (108.5.0 profile).
+
+## Found, not fixable in the code (needs the owner)
+
+1. **Every response on food-scan.gearuptofit.com carries `X-Robots-Tag: noindex`**, the home page and `/p/` pages included,
+   while their HTML says `index, follow`. The header tells search engines not to index the site. The app never sends a bare
+   `noindex` (it sends `noindex, follow` only on `*.pages.dev`, where the header is that), and gearuptofit.com itself does not
+   carry it, so it is added in the gearuptofit.com zone after the app answers: check **Rules → Transform Rules → Modify Response
+   Header**, Snippets and Workers Routes for `food-scan.gearuptofit.com`. Remove it only if the site is meant to be indexed now.
+2. **`FOOD_DB` is not bound** (production has only `FOODSCAN_PRICES_DB`; preview has no bindings at all, so previews are not
+   production-equivalent). Steps: `npx wrangler d1 create foodscan-food`, then
+   `npx wrangler d1 execute foodscan-food --remote --file=d1-schema/food_db.sql`, then Pages → food-scan → Settings → Bindings →
+   D1 `FOOD_DB` = foodscan-food, Preview first, Production after a preview check. No seeding is needed: it fills as products are read.
+3. **`CONTACT_EMAIL`** (support and corrections) and **analytics** are not configured; Cloudflare's injected analytics script
+   is blocked by the site's own Content-Security-Policy.
+4. **Web price search** stays off until a provider key and a spending cap are chosen (paid service).
+5. Still open from 108.3.0: 500-product evidence benchmark, real iOS/Android camera tests, load test, legal review.
