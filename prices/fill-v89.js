@@ -11,7 +11,7 @@
  *     and it then shows in every app that uses the database. A failed or offline lookup shows nothing (unknown is not "no photo").
  *   - Tapping the product photo opens it large (the 400 px file; the full-size file on sharp screens for a photo chosen as the front), with its credit. */
 import { pageLang } from './price-core-v83.mjs';
-import { photoSet, bestPhotoFile } from '../assets/domain-v109.mjs';
+import { photoSet, bestPhotoFile } from '../assets/domain-v110.mjs';
 
 const REV = 'off-csv-2026-12-08', EST_URL = `/assets/estimates-${REV}.json?v=108`, /* 103: rebuilt under the same name; /assets/ is cached for a year, so the address changes */ PHOTO_URL = `/assets/photos-${REV}.json?v=108`; // 106: four photos added; same name, so the address changes
 const TXT = {

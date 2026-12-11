@@ -60,7 +60,8 @@ test('108.3: health says the budget is globally coordinated when the price datab
 // ---------- 2. the personal-rules verdict ----------
 const LANGS = { 'chunk-BQKWV521': 'el', 'i18n-de': 'de', 'i18n-es': 'es', 'i18n-fr': 'fr', 'i18n-it': 'it' };
 const assetsNow = fs.readdirSync(path.join(ROOT, 'assets'));
-const current = stem => assetsNow.find(f => f.startsWith(stem + '-v') && f.endsWith('.js') && f.includes('-v109'));
+// the current asset generation (moved on by later releases)
+const current = stem => assetsNow.filter(f => f.startsWith(stem + '-v') && f.endsWith('.js')).sort((x, y) => Number(y.match(/-v(\d+)\./)[1]) - Number(x.match(/-v(\d+)\./)[1]))[0];
 
 test('108.3: no conflict found is shown as a neutral note that is not an allergy clearance, in all six languages', () => {
   const view = fs.readFileSync(path.join(ROOT, 'assets', current('chunk-I3TRV521')), 'utf8');
