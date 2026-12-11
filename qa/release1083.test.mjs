@@ -42,11 +42,7 @@ test('108.3: without any D1 the per-instance budget is unchanged (each instance 
   assert.equal(reads.length, 2);
 });
 
-test('108.3: a broken database never blocks product reads (the per-instance budget applies)', async () => {
-  const broken = { prepare() { throw new Error('D1 down'); } };
-  const { reads } = await twoInstances(makeEnv({ FOODSCAN_PRICES_DB: broken }));
-  assert.equal(reads.length, 2);
-});
+// 108.6 replaced '108.3: a broken database never blocks product reads': a broken shared gate now refuses the read (qa/release1086.test.mjs).
 
 test('108.3: health says the budget is globally coordinated when the price database is bound', async () => {
   const w = await instance(3);

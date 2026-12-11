@@ -291,7 +291,10 @@ async function fscCatalogPage(request,env,ctx){
   const code=fscCanon(input);
   if(!code)return fscResponseError('No source-verified record is available for that barcode.',404);
   if(url.pathname!==`/products/${code}`)return Response.redirect(`${url.origin}/products/${code}`,301);
-  if(!FSC_ENABLED(env))return fscResponseError('The public food catalog is not configured.',503,120);
+  // 108.6: one canonical policy. /products/<code> is the reviewed public page; without one (catalogue off, or this barcode not approved) the
+  // working product page is /p/<code>, so send people and crawlers there (302: the public page may be approved later) instead of a lasting
+  // 503 or a dead-end 404. /p/ names /products/ as canonical only when an approved row exists, so the two never point at each other.
+  if(!FSC_ENABLED(env))return Response.redirect(`${url.origin}/p/${code}`,302);
   const edge = null; // D1 is checked on every request, so revoked or outdated records disappear promptly.
   const cacheKey = new Request(`${url.origin}${url.pathname}`);
   if(edge){try{const hit=await edge.match(cacheKey);if(hit)return request.method==='HEAD'?new Response(null,{status:hit.status,headers:hit.headers}):hit;}catch{}}
@@ -300,7 +303,7 @@ async function fscCatalogPage(request,env,ctx){
     row=await fscGetRow(env,code);
     if(row?.family)related=(await env.FOODSCAN_PUBLIC_DB.prepare('SELECT barcode,product_name,grade,source_json FROM foodscan_public_products WHERE family=? AND status=\'eligible\' AND publication_state=\'approved\' AND verified_at>=? AND source_modified_at>=? AND gtin14<>? ORDER BY updated_at DESC LIMIT 6').bind(row.family,Date.now()-FSC_FRESH_MS,Math.floor(Date.now()/1000-FSC_SOURCE_MAX_AGE_S),code.padStart(14,'0')).all()).results||[];
   }catch(e){console.warn('catalog read',String(e?.message).slice(0,100));return fscResponseError('The public food catalog is temporarily unavailable.',503,60);}
-  if(!row)return fscResponseError('This barcode has not yet passed our public-page evidence checks. You can still scan it in FoodScan.',404);
+  if(!row)return Response.redirect(`${url.origin}/p/${code}`,302);
   const output=await fscRenderProduct(request,env,code,row,related);
   if(edge && output.status===200 && request.method==='GET' && typeof ctx?.waitUntil==='function')
     ctx.waitUntil(edge.put(cacheKey,output.clone()).catch(()=>{}));

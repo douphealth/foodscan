@@ -1,6 +1,6 @@
 // worker/_worker.js
 /* FoodScan 79.0.0: ONE release number for the HTML, /api/health, /api/prices/health, the price files, the service worker and the release notes. */
-var VERSION = "108.5.0";
+var VERSION = "108.6.0";
 var BUILD = "9900-daily-portions";
 var CACHE_SCHEMA = "p23-greece-catalogue";
 var SITE = "https://food-scan.gearuptofit.com".startsWith("__") ? "" : "https://food-scan.gearuptofit.com";
@@ -140,6 +140,8 @@ async function sharedReserve(db, kind) {
   return { code: "local_rate_limited", wait: next ? Math.min(60, Math.max(1, Math.ceil((Number(next.next_allowed_ms) - now) / 1e3))) : 30 };
 }
 var sharedBudgetDb = (env) => env?.FOODSCAN_PRICES_DB?.prepare ? env.FOODSCAN_PRICES_DB : null;
+var sharedGateDownUntil = 0;
+var sharedGateState = () => sharedGateDownUntil > Date.now() ? "unreachable: upstream reads refused until " + new Date(sharedGateDownUntil).toISOString() : "ok";
 async function reserveRead(ip, env, kind = "product") {
   if (idxEnabled(env)) return await idxReserveUpstream(env, kind);
   const now = Date.now(), list2 = budget[kind];
@@ -159,11 +161,17 @@ async function reserveRead(ip, env, kind = "product") {
   list2.push(now);
   const shared = kind !== "index" ? sharedBudgetDb(env) : null;
   if (shared) {
+    /* 108.6: if the shared gate cannot be read, this instance no longer falls back to its own budget (every instance doing so could add up past
+     * Open Food Facts' per-address limit). The read is refused instead, as the index path already does: the route serves the saved copy when it
+     * has one, otherwise a 429 sends the phone to Open Food Facts directly. After a failure the gate is not retried for 30 s. */
     let denied = null;
-    try {
+    if (sharedGateDownUntil > now) denied = { code: "local_rate_limited", wait: Math.max(1, Math.ceil((sharedGateDownUntil - now) / 1e3)) };
+    else try {
       denied = await sharedReserve(shared, kind);
     } catch (e) {
       console.error(JSON.stringify({ app: "FoodScan", error: "shared_upstream_budget", kind, message: String(e?.message || e).slice(0, 120) }));
+      sharedGateDownUntil = now + 3e4;
+      denied = { code: "local_rate_limited", wait: 30 };
     }
     if (denied) {
       list2.pop();
