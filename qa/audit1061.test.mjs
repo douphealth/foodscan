@@ -12,7 +12,7 @@ const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 const rule = (css, selector) => { const i = css.indexOf(selector + '{'); assert.ok(i >= 0, selector); return css.slice(i + selector.length + 1, css.indexOf('}', i)); };
 
 test('the bar still inverts the page colours, and the ghost button alone would repeat its background', () => {
-  const app = read('assets/app-V52SOTA1-v110.css');
+  const app = read('assets/app-V52SOTA1-v111.css');
   assert.match(rule(app, '.updatebar'), /background:var\(--ink, #0d1f16\);color:var\(--surface, #fff\)/);
   assert.match(rule(app, '.btn--ghost'), /color:var\(--ink\)/, 'the cause: if this ever changes, the override below can go');
 });
@@ -24,5 +24,5 @@ test('"Later" takes the bar’s text colour, in a stylesheet that is not cached 
   // every page that can show the bar loads this stylesheet, and the service worker keeps it
   for (const page of ['index.html', 'how/index.html', 'demo/index.html']) assert.match(read(page), /<link rel="stylesheet" href="\/prices\/native-v83\.css">/, page);
   assert.match(read('sw.js'), /'\/prices\/native-v83\.css'/);
-  assert.match(read('assets/app-V52SOTA1-v110.js'), /className="updatebar"/, 'the bar is built by the app bundle, which needed no change');
+  assert.match(read('assets/app-V52SOTA1-v111.js'), /className="updatebar"/, 'the bar is built by the app bundle, which needed no change');
 });

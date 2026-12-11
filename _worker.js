@@ -1896,7 +1896,7 @@ var INDEXABLE = [
 
 // worker/_worker.js
 /* FoodScan 79.0.0: ONE release number for the HTML, /api/health, /api/prices/health, the price files, the service worker and the release notes. */
-var VERSION = "108.4.0";
+var VERSION = "108.5.0";
 var BUILD = "9900-daily-portions";
 var CACHE_SCHEMA = "p23-greece-catalogue";
 var SITE = "https://food-scan.gearuptofit.com".startsWith("__") ? "" : "https://food-scan.gearuptofit.com";
@@ -5027,19 +5027,21 @@ function related(p, code) {
 }
 function retag(shell, { origin, path, title, description, image, robots, ld }) {
   const page = `${origin}${path}`;
-  shell = shell.replaceAll("https://food-scan.gearuptofit.com", origin).replace(/<link rel="canonical" href="[^"]*">/, `<link rel="canonical" href="${escapeHTML(page)}">`).replace(/<title>[^<]*<\/title>/, `<title>${escapeHTML(title)}</title>`).replace(/<meta name="robots" content="[^"]*">/, `<meta name="robots" content="${robots}">`);
-  for (const key of ["description", "twitter:description", "og:description"]) shell = shell.replace(new RegExp(`<meta (?:name|property)="${key}" content="[^"]*">`), `<meta ${key.startsWith("og:") ? "property" : "name"}="${key}" content="${escapeHTML(description)}">`);
-  for (const key of ["twitter:title", "og:title"]) shell = shell.replace(new RegExp(`<meta (?:name|property)="${key}" content="[^"]*">`), `<meta ${key.startsWith("og:") ? "property" : "name"}="${key}" content="${escapeHTML(title)}">`);
-  shell = shell.replace(/<meta property="og:url" content="[^"]*">/, `<meta property="og:url" content="${escapeHTML(page)}">`);
-  if (image) shell = shell.replace(/<meta property="og:image" content="[^"]*">/, `<meta property="og:image" content="${escapeHTML(image)}">`).replace(/<meta name="twitter:image" content="[^"]*">/, `<meta name="twitter:image" content="${escapeHTML(image)}">`).replace(/<meta property="og:image:(?:width|height)"[^>]*>\s*/g, "");
-  return shell.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`);
+  // 108.5: every replacement that carries record text is a function, so "$&", "$'" or "$`" in a product name or ingredient list is inserted
+  // as written. As a string, "Chips $' Dip" pasted the rest of the page into the <title>.
+  shell = shell.replaceAll("https://food-scan.gearuptofit.com", () => origin).replace(/<link rel="canonical" href="[^"]*">/, () => `<link rel="canonical" href="${escapeHTML(page)}">`).replace(/<title>[^<]*<\/title>/, () => `<title>${escapeHTML(title)}</title>`).replace(/<meta name="robots" content="[^"]*">/, () => `<meta name="robots" content="${robots}">`);
+  for (const key of ["description", "twitter:description", "og:description"]) shell = shell.replace(new RegExp(`<meta (?:name|property)="${key}" content="[^"]*">`), () => `<meta ${key.startsWith("og:") ? "property" : "name"}="${key}" content="${escapeHTML(description)}">`);
+  for (const key of ["twitter:title", "og:title"]) shell = shell.replace(new RegExp(`<meta (?:name|property)="${key}" content="[^"]*">`), () => `<meta ${key.startsWith("og:") ? "property" : "name"}="${key}" content="${escapeHTML(title)}">`);
+  shell = shell.replace(/<meta property="og:url" content="[^"]*">/, () => `<meta property="og:url" content="${escapeHTML(page)}">`);
+  if (image) shell = shell.replace(/<meta property="og:image" content="[^"]*">/, () => `<meta property="og:image" content="${escapeHTML(image)}">`).replace(/<meta name="twitter:image" content="[^"]*">/, () => `<meta name="twitter:image" content="${escapeHTML(image)}">`).replace(/<meta property="og:image:(?:width|height)"[^>]*>\s*/g, "");
+  return shell.replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>/, () => `<script type="application/ld+json">${JSON.stringify(ld).replace(/</g, "\\u003c")}</script>`);
 }
 var photo = (raw, origin) => /^https:\/\/(?:images|static)\.openfoodfacts\.org\//.test(raw?.image_front_url || "") ? raw.image_front_url : `${origin}/og.png`;
 function productDocument(shell, raw, { origin, code, indexable }) {
   const path = `/p/${code}`, p = parsed(raw, code);
   if (!p) {
     const title2 = `Product ${code} | FoodScan`;
-    return retag(shell, { origin, path, title: title2, description: "This food record could not be loaded. Search or scan again in FoodScan.", image: `${origin}/og.png`, robots: "noindex, follow", ld: { "@context": "https://schema.org", "@type": "WebPage", name: title2, url: origin + path } }).replace(/<!--boot-->[\s\S]*?<!--\/boot-->/, `<!--boot--><div class="boot"><h1>Product ${escapeHTML(code)}</h1><p>This food record could not be loaded right now. Your saved foods still open in the app.</p><p><a href="/#/scan">Scan a barcode</a> · <a href="/how/">Method and limitations</a></p><p class="boot__load">Loading FoodScan…</p></div><!--/boot-->`);
+    return retag(shell, { origin, path, title: title2, description: "This food record could not be loaded. Search or scan again in FoodScan.", image: `${origin}/og.png`, robots: "noindex, follow", ld: { "@context": "https://schema.org", "@type": "WebPage", name: title2, url: origin + path } }).replace(/<!--boot-->[\s\S]*?<!--\/boot-->/, () => `<!--boot--><div class="boot"><h1>Product ${escapeHTML(code)}</h1><p>This food record could not be loaded right now. Your saved foods still open in the app.</p><p><a href="/#/scan">Scan a barcode</a> · <a href="/how/">Method and limitations</a></p><p class="boot__load">Loading FoodScan…</p></div><!--/boot-->`);
   }
   const a = assessGrade(p), published = a.status === "reported" ? a.grade : null, image = photo(raw, origin);
   const title = `${p.name}${published ? `: source-reported Nutri-Score ${published}` : ""} | FoodScan`, description = describe(p, a);
@@ -5064,13 +5066,14 @@ ${ing.text ? `<h2>Ingredients as recorded</h2><p>${escapeHTML(ing.text)}</p>${in
 <h2>Source and checks</h2><p>Data: Open Food Facts contributors (Open Database Licence), not laboratory-verified. Record last edited: ${p.sourceModified ? new Date(p.sourceModified).toISOString().slice(0, 10) : "unknown"}. ${fieldCount(p)} of 8 label values reported. Data check: ${escapeHTML(q.short)}.</p>
 <p><a href="${ORIGIN}/product/${code}" rel="noopener noreferrer">View the source record</a> · <a href="/how/">Method and limitations</a> · <a href="/#/scan">Scan your own food</a></p>
 ${related(p, code)}${GUIDES}<p class="boot__load">Loading the interactive report…</p></div>`;
-  return retag(shell, { origin, path, title, description, image, robots: indexable ? "index, follow, max-image-preview:large" : "noindex, follow", ld }).replace(/<!--boot-->[\s\S]*?<!--\/boot-->/, `<!--boot-->${body}<!--/boot-->`);
+  return retag(shell, { origin, path, title, description, image, robots: indexable ? "index, follow, max-image-preview:large" : "noindex, follow", ld }).replace(/<!--boot-->[\s\S]*?<!--\/boot-->/, () => `<!--boot-->${body}<!--/boot-->`);
 }
 async function recordFor(request, env, ctx, code) {
   let out;
   try {
     const result = await productResponse(request, env, ctx, code), cache = result.headers.get("X-FoodScan-Cache") || "";
-    out = { status: result.status === 404 ? 404 : result.status === 200 ? 200 : 503, raw: result.ok ? (await result.json()).product : null, cache };
+    const body = result.ok ? await result.json() : null; // 108.5: the whole /api/product answer, handed to the page (handOver)
+    out = { status: result.status === 404 ? 404 : result.status === 200 ? 200 : 503, raw: body ? body.product : null, cache, body };
   } catch {
     out = { status: 503, raw: null, cache: "" };
   }
@@ -5085,11 +5088,22 @@ async function recordFor(request, env, ctx, code) {
   return out;
 }
 var shellFor = async (env, url) => (await env.ASSETS.fetch(new Request(`${url.origin}/`, { headers: { Accept: "text/html" } }))).text();
+/* 108.5: a product page carries the record its report needs first. Before, a phone opening /p/<barcode> read the catalogue's index, codes and
+ * part files one after another and then asked this server again for the record it had just read to build the page (about 2.3 s on slow 4G
+ * before the grade). #fs-record is that /api/product answer. The app checks it exactly like a live answer (fresh, complete, this barcode, no
+ * catalogue snapshot) and uses it only when it was read after the catalogue it would otherwise compare against was exported. (The report's
+ * modules are preloaded by the app when the route starts, not here: in the HTML they delayed the first paint.) */
+function handOver(html, rec, code, manifest) {
+  const b = rec.body, ok = rec.status === 200 && b?.product && !b.catalogueSnapshot && rec.cache !== "DATED-CATALOGUE" && Number.isFinite(b.fetchedAt) && b.fetchedAt > 0;
+  if (!ok) return html;
+  const record = `<script type="application/json" id="fs-record">${JSON.stringify({ ...b, handedFor: code, handedCache: rec.cache || "", catalogue: manifest ? { url: `${FS61_ROOT}index.json`, exportedAt: manifest.exportedAt } : null }).replace(/</g, "\\u003c")}</script>`;
+  return html.replace("</head>", () => `${record}</head>`); // a function: "$&" or "$'" in record text is never a replacement pattern
+}
 async function productPage(request, env, ctx, code) {
   const url = new URL(request.url), origin = siteOrigin(url, env);
-  const [shell, rec] = await Promise.all([shellFor(env, url), recordFor(request, env, ctx, code)]);
+  const [shell, rec, manifest] = await Promise.all([shellFor(env, url), recordFor(request, env, ctx, code), fs60Manifest(request, env, true).catch(() => null)]);
   const p = parsed(rec.raw, code), indexable = rec.status === 200 && env.INDEX_PRODUCT_PAGES !== "0" && !preview(url, env) && rec.cache !== "STALE" && rec.cache !== "DATED-CATALOGUE" && indexWorthy(p).index;
-  let html = productDocument(shell, rec.raw, { origin, code, indexable });
+  let html = handOver(productDocument(shell, rec.raw, { origin, code, indexable }), rec, code, manifest);
   // Preserve legacy /p/ share links while consolidating an already-approved public catalog page.
   if (indexable && FSC_ENABLED(env)) {
     try {
@@ -5107,7 +5121,7 @@ function compareDocument(shell, rawA, rawB, { origin, a, b }) {
   const path = `/compare/${a}/${b}`, pa = parsed(rawA, a), pb = parsed(rawB, b);
   if (!pa || !pb) {
     const title2 = "Product comparison | FoodScan";
-    return retag(shell, { origin, path, title: title2, description: "Two food products side by side in FoodScan.", image: `${origin}/og.png`, robots: "noindex, follow", ld: { "@context": "https://schema.org", "@type": "WebPage", name: title2, url: origin + path } }).replace(/<!--boot-->[\s\S]*?<!--\/boot-->/, `<!--boot--><div class="boot"><h1>Product comparison</h1><p>One of these records could not be loaded right now.</p><p><a href="/p/${a}">Product ${a}</a> · <a href="/p/${b}">Product ${b}</a></p><p class="boot__load">Loading FoodScan…</p></div><!--/boot-->`);
+    return retag(shell, { origin, path, title: title2, description: "Two food products side by side in FoodScan.", image: `${origin}/og.png`, robots: "noindex, follow", ld: { "@context": "https://schema.org", "@type": "WebPage", name: title2, url: origin + path } }).replace(/<!--boot-->[\s\S]*?<!--\/boot-->/, () => `<!--boot--><div class="boot"><h1>Product comparison</h1><p>One of these records could not be loaded right now.</p><p><a href="/p/${a}">Product ${a}</a> · <a href="/p/${b}">Product ${b}</a></p><p class="boot__load">Loading FoodScan…</p></div><!--/boot-->`);
   }
   const v = versus(pa, pb), line = versusLine(v, t), shown = (c) => c.status === "reported" ? c.grade : null;
   const title = `${pa.name} vs ${pb.name}${shown(v.left) && shown(v.right) ? `: Nutri-Score ${v.left.grade} vs ${v.right.grade}` : ""} | FoodScan`;
@@ -5118,7 +5132,7 @@ function compareDocument(shell, rawA, rawB, { origin, a, b }) {
   const body = `<div class="boot"><p class="eyebrow">Side by side</p><h1>${escapeHTML(pa.name)} vs ${escapeHTML(pb.name)}</h1><p>${escapeHTML(line)}</p><ul>${col(pa, v.left)}${col(pb, v.right)}</ul>
 ${parts.length ? `<h2>Measured differences</h2><ul>${parts.map((x) => `<li>${escapeHTML(x)}</li>`).join("")}</ul>` : ""}${!v.sameUnit ? "<p>The two records use different units (per 100 g and per 100 ml), so no nutrient is compared.</p>" : ""}
 <p><a href="/#/scan">Scan and compare your own</a> · <a href="/how/">Method and limitations</a></p><p class="boot__load">Loading the comparison…</p></div>`;
-  return retag(shell, { origin, path, title, description, image: photo(rawA, origin), robots: "noindex, follow", ld: { "@context": "https://schema.org", "@type": "WebPage", name: title, url: origin + path, description, about: [pa, pb].map((p) => ({ "@type": "Product", name: p.name, [gtinKey(p.barcode)]: p.barcode, url: `${origin}/p/${p.barcode}` })) } }).replace(/<!--boot-->[\s\S]*?<!--\/boot-->/, `<!--boot-->${body}<!--/boot-->`);
+  return retag(shell, { origin, path, title, description, image: photo(rawA, origin), robots: "noindex, follow", ld: { "@context": "https://schema.org", "@type": "WebPage", name: title, url: origin + path, description, about: [pa, pb].map((p) => ({ "@type": "Product", name: p.name, [gtinKey(p.barcode)]: p.barcode, url: `${origin}/p/${p.barcode}` })) } }).replace(/<!--boot-->[\s\S]*?<!--\/boot-->/, () => `<!--boot-->${body}<!--/boot-->`);
 }
 async function comparePage(request, env, ctx, a, b) {
   const url = new URL(request.url), origin = siteOrigin(url, env);

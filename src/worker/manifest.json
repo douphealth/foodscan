@@ -94,8 +94,8 @@
   },
   {
    "file": "src/worker/routes.js",
-   "lines": 926,
-   "bytes": 62699
+   "lines": 940,
+   "bytes": 64550
   },
   {
    "file": "src/worker/catalog-extension.js",
@@ -118,5 +118,5 @@
    "bytes": 12086
   }
  ],
- "sha256": "dac6749a2afe0e000a5ae46a4be8c405866836829105e3f6f4fd57c788661c16"
+ "sha256": "06da36f1437a963e21fcda0fd75e315efe07672b2e43db311adef3eebf795382"
 }
