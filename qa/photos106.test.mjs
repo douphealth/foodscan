@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const imp = f => import(pathToFileURL(path.join(ROOT, f)).href);
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
-const D = await imp('assets/domain-v108.mjs'), F = await imp('prices/fill-v89.js'), M = await imp('assets/market-catalogue-v108.mjs'), S = await imp('tools/build-search-index.mjs'), P = await imp('tools/build-photos.mjs');
+const D = await imp('assets/domain-v109.mjs'), F = await imp('prices/fill-v89.js'), M = await imp('assets/market-catalogue-v109.mjs'), S = await imp('tools/build-search-index.mjs'), P = await imp('tools/build-photos.mjs');
 const OFF = 'https://images.openfoodfacts.org/images/products/';
 
 test('one photo, several sizes: the small file by default, the 400 px file offered to the browser', () => {
@@ -56,11 +56,11 @@ test('the photo taken when no front is chosen: another language’s front, else 
   // the build tool and the browser use the same rule
   assert.equal(P.bestPhoto({ 1: big, front_fr: { rev: '7' } }), 'front_fr.7.400');
   assert.equal(P.bestPhoto({ 1: tiny }), null);
-  assert.match(read('tools/build-photos.mjs'), /import \{ bestPhotoFile \} from '\.\.\/assets\/domain-v108\.mjs'/);
+  assert.match(read('tools/build-photos.mjs'), /import \{ bestPhotoFile \} from '\.\.\/assets\/domain-v109\.mjs'/);
 });
 
 test('the worker’s model and the browser engine carry the same photo rules', () => {
-  const body = name => { const src = [read('src/domain/model.js'), read('assets/domain-v108.mjs')].map(s => { const i = s.indexOf(`function ${name}(`); assert.ok(i > 0, name); return s.slice(i, s.indexOf('\n}\n', i)); }); return src; };
+  const body = name => { const src = [read('src/domain/model.js'), read('assets/domain-v109.mjs')].map(s => { const i = s.indexOf(`function ${name}(`); assert.ok(i > 0, name); return s.slice(i, s.indexOf('\n}\n', i)); }); return src; };
   for (const name of ['photoSet', 'photoURL', 'bestPhotoFile']) { const [a, b] = body(name); assert.equal(a, b, name); }
   assert.match(read('_worker.js'), /function bestPhotoFile\(/, 'the built worker was rebuilt from the changed module');
 });
@@ -82,7 +82,7 @@ test('the live look at Open Food Facts: a photo, a confirmed "none", or "could n
 });
 
 test('the photo module: wiring pinned in the source', () => {
-  const src = read('prices/fill-v89.js'), css = read('prices/native-v83.css'), chunk = read('assets/chunk-2OB4V521-v108.js');
+  const src = read('prices/fill-v89.js'), css = read('prices/native-v83.css'), chunk = read('assets/chunk-2OB4V521-v109.js');
   assert.match(src, /photos-\$\{REV\}\.json\?v=108/, 'the photo index changed under the same name, so its address changes (assets are cached for a year)');
   assert.match(src, /if \(data\.photos\[code\]\) fillPhoto\(hero, code\); else heroFallback\(hero, code\);/, 'the index first; the live look only for a product page that still shows the drawing');
   assert.match(src, /if \(routeCode\(\) !== code \|\| file === null\) return;/, 'a late or failed answer changes nothing');
@@ -115,11 +115,11 @@ test('the photo index: every entry is a file the rule can address, and the catal
 });
 
 test('search: relevance decides first, then the complete records lead', async () => {
-  const idx = JSON.parse(read('assets/search-index-v108.json'));
+  const idx = JSON.parse(read('assets/search-index-v109.json'));
   assert.equal(idx.schema, 2); assert.equal(idx.rows.length, 12601);
   assert.ok(idx.rows.every(r => r.length === 5 && Number.isInteger(r[4]) && r[4] >= 0 && r[4] <= 7));
   assert.equal(idx.rows.filter(r => r[4] & 4).length, 9335, '9,167 front photos in the catalogue + 168 from the photo index (108)');
-  assert.equal(idx.rows.filter(r => r[4] & 2).length, 4537); assert.equal(JSON.stringify(S.build()), read('assets/search-index-v108.json'), 'the file on disk is what the tool writes');
+  assert.equal(idx.rows.filter(r => r[4] & 2).length, 4537); assert.equal(JSON.stringify(S.build()), read('assets/search-index-v109.json'), 'the file on disk is what the tool writes');
   assert.equal(S.qOf({ image_front_small_url: 'x', nutriscore_grade: 'b', brands: 'Y' }), 7); assert.equal(S.qOf({ nutriscore_grade: 'unknown', brands: ' ' }), 0); assert.equal(S.qOf({}, '1.400'), 4);
   assert.ok(!fs.existsSync(path.join(ROOT, 'assets/search-index-v101.json')), 'the old file is gone, not left to be served for a year');
 
@@ -130,7 +130,7 @@ test('search: relevance decides first, then the complete records lead', async ()
   assert.ok(yog.products.filter(p => p.image).length >= 18, 'the first page was 4 photos in 20 before');
   const milk = await cat.search('γάλα', { country: 'greece', limit: 20 }); assert.equal(milk.products.filter(p => p.image).length, 20);
   // the rule itself, on a small index: a row that starts with the query still beats a complete row that only contains it
-  const src = read('assets/market-catalogue-v108.mjs');
+  const src = read('assets/market-catalogue-v109.mjs');
   assert.match(src, /rank:\(x\.norm\.startsWith\(text\)\?20:0\)\+\(x\.norm\.includes\(text\)\?10:0\)\+\(x\.q\|\|0\)-x\.norm\.length\*\.001/);
   assert.match(src, /q:r\[4\]\|0/);
   const last = await cat.search('γιαούρτι', { country: 'greece', limit: 20, page: 8 });
