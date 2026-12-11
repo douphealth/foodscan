@@ -39,7 +39,7 @@ const route = () => (location.hash.startsWith('#/') ? location.hash.slice(1) : l
 const productCode = () => route().match(/^\/p\/(\d{8}|\d{12,14})(?:[/?]|$)/)?.[1] || null;
 
 let mods = null, prepP = null;
-const load = () => mods || (mods = Promise.all([import('../assets/domain-v108.mjs'), import('./quick-grade-v85.mjs'), import('./swaps-v88.mjs')]).then(([D, Q, W]) => ({ D, Q, W })));
+const load = () => mods || (mods = Promise.all([import('../assets/domain-v109.mjs'), import('./quick-grade-v85.mjs'), import('./swaps-v88.mjs')]).then(([D, Q, W]) => ({ D, Q, W })));
 const index = W => prepP || (prepP = fetch(INDEX_URL).then(r => (r.ok ? r.json() : null)).then(j => (j ? W.prepare(j) : null)).catch(() => null));
 const results = new Map(); // code -> { state, res, target }
 

@@ -169,7 +169,7 @@ const inputsOf = p => { const n = p?.nutrition || {}; return { kj: n.kj ?? (n.kc
 async function loadQuick(code) {
   quick.set(code, { state: 'loading' });
   try {
-    const [D, Q, S] = await Promise.all([import('../assets/domain-v108.mjs'), import('./quick-grade-v85.mjs'), import('./similar-v86.mjs'), needGrade() || Promise.resolve()]);
+    const [D, Q, S] = await Promise.all([import('../assets/domain-v109.mjs'), import('./quick-grade-v85.mjs'), import('./similar-v86.mjs'), needGrade() || Promise.resolve()]);
     const res = await fetch(`/api/product/${encodeURIComponent(code)}`, { headers: { accept: 'application/json' } });
     if (!res.ok) throw new Error('http ' + res.status);
     const body = await res.json(), p = D.parseProduct(body, code), a = D.assessGrade(p), alcohol = body?.product?.nutriments?.alcohol_100g;

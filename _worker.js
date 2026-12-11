@@ -1896,7 +1896,7 @@ var INDEXABLE = [
 
 // worker/_worker.js
 /* FoodScan 79.0.0: ONE release number for the HTML, /api/health, /api/prices/health, the price files, the service worker and the release notes. */
-var VERSION = "108.2.0";
+var VERSION = "108.3.0";
 var BUILD = "9900-daily-portions";
 var CACHE_SCHEMA = "p23-greece-catalogue";
 var SITE = "https://food-scan.gearuptofit.com".startsWith("__") ? "" : "https://food-scan.gearuptofit.com";
@@ -2016,6 +2016,26 @@ async function staleCopy(cache, staleKey) {
     return null;
   }
 }
+/* 108.3: Open Food Facts allows 15 product reads and 10 searches per minute per IP address (official API documentation, read 11 Dec 2026).
+ * Worker instances share Cloudflare's outgoing addresses, so budgets kept per instance could add up past that. When the product index (FOOD_DB)
+ * is not bound, the price database (FOODSCAN_PRICES_DB, bound on the live site for price confirmations) holds the same atomic spacing gate the
+ * index uses: one product read every 5.5 s and one search every 8 s across ALL instances (about 11 and 7.5 a minute). Over it, the browser reads
+ * the product from Open Food Facts itself, as before. If D1 cannot be reached the per-instance budget below still applies. */
+var sharedBudgetReady = /* @__PURE__ */ new WeakSet();
+async function sharedReserve(db, kind) {
+  const now = Date.now(), gap = kind === "product" ? 5500 : 8e3;
+  if (!sharedBudgetReady.has(db)) {
+    await db.prepare("CREATE TABLE IF NOT EXISTS upstream_budget(kind TEXT PRIMARY KEY, next_allowed_ms INTEGER NOT NULL DEFAULT 0)").bind().run();
+    sharedBudgetReady.add(db);
+  }
+  const allowed = await db.prepare("UPDATE upstream_budget SET next_allowed_ms=? WHERE kind=? AND next_allowed_ms<=? RETURNING next_allowed_ms").bind(now + gap, kind, now).first();
+  if (allowed) return null;
+  const seeded = await db.prepare("INSERT INTO upstream_budget(kind,next_allowed_ms) VALUES(?,?) ON CONFLICT(kind) DO NOTHING RETURNING next_allowed_ms").bind(kind, now + gap).first();
+  if (seeded) return null;
+  const next = await db.prepare("SELECT next_allowed_ms FROM upstream_budget WHERE kind=?").bind(kind).first();
+  return { code: "local_rate_limited", wait: next ? Math.min(60, Math.max(1, Math.ceil((Number(next.next_allowed_ms) - now) / 1e3))) : 30 };
+}
+var sharedBudgetDb = (env) => env?.FOODSCAN_PRICES_DB?.prepare ? env.FOODSCAN_PRICES_DB : null;
 async function reserveRead(ip, env, kind = "product") {
   if (idxEnabled(env)) return await idxReserveUpstream(env, kind);
   const now = Date.now(), list2 = budget[kind];
@@ -2033,6 +2053,20 @@ async function reserveRead(ip, env, kind = "product") {
   hits.push(now);
   fairness.set(userKey, hits);
   list2.push(now);
+  const shared = kind !== "index" ? sharedBudgetDb(env) : null;
+  if (shared) {
+    let denied = null;
+    try {
+      denied = await sharedReserve(shared, kind);
+    } catch (e) {
+      console.error(JSON.stringify({ app: "FoodScan", error: "shared_upstream_budget", kind, message: String(e?.message || e).slice(0, 120) }));
+    }
+    if (denied) {
+      list2.pop();
+      hits.pop();
+      return denied;
+    }
+  }
   if (env?.UPSTREAM_RATE_LIMITER?.limit) {
     try {
       const out = await env.UPSTREAM_RATE_LIMITER.limit({ key: `open-food-facts:${kind}` });
@@ -4862,7 +4896,7 @@ var worker_default = {
           recovery: d1 ? "edge-cache+d1-snapshots+saved-records+browser-read" : "edge-stale-and-saved-records+browser-read",
           serverDeadlineMs: DEADLINE_MS,
           features: ["isolated-catalogue-file-recovery", "compact-catalogue-routing", "missing-category-recovery", "same-use-comparison-guards", "complete-batch-record-reuse", "bounded-preview-enrichment", "shared-grade-decision-v59", "verified-alternatives-before-render", "country-filtered-paginated-discovery", "accurate-percentage-bars", ...FSC_ENABLED(env) ? ['approved-public-products', 'branded-social-png', 'privacy-first-battles', 'seven-discovery-challenge', 'catalog-sitemap-v2', 'queue-producer'] : [], "share-funnel-v2", "compare-pages", "server-rendered-reports", "product-sitemap", "durable-index-v5", "conflicting-grade-withholding", "negative-nutrition-guard", "verified-2023-points", "localized-ingredient-evidence", "confirmed-missing-backoff", "shared-upstream-cooldown", "price-comparison-evidence-v67", "licensed-price-feed-import-optional", "browser-product-fallback", "catalogue-live-fallback", "stale-catalogue-refresh", "cheap-head"],
-          requestBudgets: { scope: d1 ? "D1-atomic" : "worker-instance", productPerMinute: d1 ? 10 : PRODUCT_MINUTE, searchPerMinute: d1 ? 7 : SEARCH_MINUTE, searchIndexPerMinute: d1 ? 7 : INDEX_MINUTE, globallyCoordinated: d1, overflow: "browser reads the product directly from Open Food Facts" },
+          requestBudgets: { scope: d1 ? "D1-atomic" : sharedBudgetDb(env) ? "D1-atomic (price database)" : "worker-instance", productPerMinute: d1 || sharedBudgetDb(env) ? 10 : PRODUCT_MINUTE, searchPerMinute: d1 || sharedBudgetDb(env) ? 7 : SEARCH_MINUTE, searchIndexPerMinute: d1 ? 7 : INDEX_MINUTE, globallyCoordinated: Boolean(d1 || sharedBudgetDb(env)), upstreamLimits: "Open Food Facts: 15 product reads and 10 searches per minute per IP address", overflow: "browser reads the product directly from Open Food Facts" },
           notes: [d1 ? "Index-first mode: the catalogue answers first; empty answers fall back to the live search unless FOODSCAN_REQUIRE_INDEX=1." : "The bundled Greek catalogue works without D1. Live lookup is used only when needed or explicitly requested.", "Open Food Facts records are community-reported and may be incomplete.", ...!env.CONTACT_EMAIL ? ["Set CONTACT_EMAIL to identify this app to Open Food Facts."] : []]
         });
       }
@@ -5369,10 +5403,12 @@ async function idxReserveUpstream(env, kind) {
   }
 }
 async function idxApplyUpstreamCooldown(env, kind, seconds) {
-  if (!idxEnabled(env)) return;
+  // 108.3: the price database holds the shared gate when the index is not bound (sharedReserve), so a 429 cools every instance down there too
+  const db = idxEnabled(env) ? env.FOOD_DB : sharedBudgetDb(env);
+  if (!db) return;
   const delay = Math.min(86400, Math.max(10, Math.ceil(Number(seconds) || 60)));
   try {
-    await env.FOOD_DB.prepare("UPDATE upstream_budget SET next_allowed_ms=MAX(next_allowed_ms,?) WHERE kind=?").bind(Date.now() + delay * 1e3, kind).run();
+    await db.prepare("UPDATE upstream_budget SET next_allowed_ms=MAX(next_allowed_ms,?) WHERE kind=?").bind(Date.now() + delay * 1e3, kind).run();
   } catch (e) {
     idxLog("upstream_cooldown", e);
   }

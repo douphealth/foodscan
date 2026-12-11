@@ -53,3 +53,7 @@ CREATE TABLE IF NOT EXISTS foodscan_scan_daily (
   PRIMARY KEY (day, barcode, grade, price, photo)
 );
 CREATE INDEX IF NOT EXISTS foodscan_scan_daily_day ON foodscan_scan_daily (day);
+
+-- 108.3: the shared Open Food Facts gate (one product read every 5.5 s, one search every 8 s across all worker instances) when FOOD_DB is not bound.
+-- The worker also creates it on first use.
+CREATE TABLE IF NOT EXISTS upstream_budget(kind TEXT PRIMARY KEY, next_allowed_ms INTEGER NOT NULL DEFAULT 0);

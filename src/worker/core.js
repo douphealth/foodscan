@@ -1,6 +1,6 @@
 // worker/_worker.js
 /* FoodScan 79.0.0: ONE release number for the HTML, /api/health, /api/prices/health, the price files, the service worker and the release notes. */
-var VERSION = "108.2.0";
+var VERSION = "108.3.0";
 var BUILD = "9900-daily-portions";
 var CACHE_SCHEMA = "p23-greece-catalogue";
 var SITE = "https://food-scan.gearuptofit.com".startsWith("__") ? "" : "https://food-scan.gearuptofit.com";
@@ -120,6 +120,26 @@ async function staleCopy(cache, staleKey) {
     return null;
   }
 }
+/* 108.3: Open Food Facts allows 15 product reads and 10 searches per minute per IP address (official API documentation, read 11 Dec 2026).
+ * Worker instances share Cloudflare's outgoing addresses, so budgets kept per instance could add up past that. When the product index (FOOD_DB)
+ * is not bound, the price database (FOODSCAN_PRICES_DB, bound on the live site for price confirmations) holds the same atomic spacing gate the
+ * index uses: one product read every 5.5 s and one search every 8 s across ALL instances (about 11 and 7.5 a minute). Over it, the browser reads
+ * the product from Open Food Facts itself, as before. If D1 cannot be reached the per-instance budget below still applies. */
+var sharedBudgetReady = /* @__PURE__ */ new WeakSet();
+async function sharedReserve(db, kind) {
+  const now = Date.now(), gap = kind === "product" ? 5500 : 8e3;
+  if (!sharedBudgetReady.has(db)) {
+    await db.prepare("CREATE TABLE IF NOT EXISTS upstream_budget(kind TEXT PRIMARY KEY, next_allowed_ms INTEGER NOT NULL DEFAULT 0)").bind().run();
+    sharedBudgetReady.add(db);
+  }
+  const allowed = await db.prepare("UPDATE upstream_budget SET next_allowed_ms=? WHERE kind=? AND next_allowed_ms<=? RETURNING next_allowed_ms").bind(now + gap, kind, now).first();
+  if (allowed) return null;
+  const seeded = await db.prepare("INSERT INTO upstream_budget(kind,next_allowed_ms) VALUES(?,?) ON CONFLICT(kind) DO NOTHING RETURNING next_allowed_ms").bind(kind, now + gap).first();
+  if (seeded) return null;
+  const next = await db.prepare("SELECT next_allowed_ms FROM upstream_budget WHERE kind=?").bind(kind).first();
+  return { code: "local_rate_limited", wait: next ? Math.min(60, Math.max(1, Math.ceil((Number(next.next_allowed_ms) - now) / 1e3))) : 30 };
+}
+var sharedBudgetDb = (env) => env?.FOODSCAN_PRICES_DB?.prepare ? env.FOODSCAN_PRICES_DB : null;
 async function reserveRead(ip, env, kind = "product") {
   if (idxEnabled(env)) return await idxReserveUpstream(env, kind);
   const now = Date.now(), list2 = budget[kind];
@@ -137,6 +157,20 @@ async function reserveRead(ip, env, kind = "product") {
   hits.push(now);
   fairness.set(userKey, hits);
   list2.push(now);
+  const shared = kind !== "index" ? sharedBudgetDb(env) : null;
+  if (shared) {
+    let denied = null;
+    try {
+      denied = await sharedReserve(shared, kind);
+    } catch (e) {
+      console.error(JSON.stringify({ app: "FoodScan", error: "shared_upstream_budget", kind, message: String(e?.message || e).slice(0, 120) }));
+    }
+    if (denied) {
+      list2.pop();
+      hits.pop();
+      return denied;
+    }
+  }
   if (env?.UPSTREAM_RATE_LIMITER?.limit) {
     try {
       const out = await env.UPSTREAM_RATE_LIMITER.limit({ key: `open-food-facts:${kind}` });
