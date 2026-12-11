@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-/** Adds a "how complete is this record" number to every row of the browser's search index (assets/search-index-v109.json).
+/** Adds a "how complete is this record" number to every row of the browser's search index (assets/search-index-v110.json).
  * Why: the search ranked matches by how short their text is, so the barest records came first: a search for "γιαούρτι" opened on products called
  * just "Γιαούρτι", with no brand, no photo and no published grade, and the well-documented yogurts sat below them. Relevance still decides first
  * (the name starts with the query, then contains it); among equally relevant rows the complete ones now lead.
@@ -11,9 +11,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { skeleton } from '../assets/market-catalogue-v109.mjs';
+import { skeleton } from '../assets/market-catalogue-v110.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), assets = path.join(here, '../assets'), dir = path.join(assets, 'greece-r20261208');
-export const FILE = path.join(assets, 'search-index-v109.json');
+export const FILE = path.join(assets, 'search-index-v110.json');
 export const qOf = (rec, extraPhoto) => (rec?.image_front_small_url || rec?.image_front_url || extraPhoto ? 4 : 0) + (/^[a-e]$/i.test(String(rec?.nutriscore_grade || '')) ? 2 : 0) + (String(rec?.brands || '').trim() ? 1 : 0);
 
 export function build() {
@@ -28,6 +28,6 @@ export function build() {
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const text = JSON.stringify(build());
-  if (process.argv.includes('--check')) { if (fs.readFileSync(FILE, 'utf8') !== text) { console.error('search-index-v109.json is out of date: run node tools/build-search-index.mjs'); process.exit(1); } console.log('OK: search index matches the catalogue'); }
+  if (process.argv.includes('--check')) { if (fs.readFileSync(FILE, 'utf8') !== text) { console.error('search-index-v110.json is out of date: run node tools/build-search-index.mjs'); process.exit(1); } console.log('OK: search index matches the catalogue'); }
   else { fs.writeFileSync(FILE, text); const rows = JSON.parse(text).rows, n = b => rows.filter(r => r[4] & b).length; console.log(`${path.basename(FILE)}: ${rows.length} rows, photo ${n(4)}, published grade ${n(2)}, brand ${n(1)}`); }
 }

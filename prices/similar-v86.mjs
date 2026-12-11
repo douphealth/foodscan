@@ -6,7 +6,7 @@
  *             letters that results.
  * Neither is shown as a calculated grade: the card says what it is, lists the similar products it used, and quotes how often this kind of estimate has contained the
  * published letter (tools/similar-validate.mjs, qa/similar.test.mjs). Pure functions; the peers come from assets/peers-<revision>.json (tools/build-peers.mjs). */
-import { ns23Score, ns23Fold } from '../assets/domain-v109.mjs';
+import { ns23Score, ns23Fold } from '../assets/domain-v110.mjs';
 import { inferKinds } from './quick-grade-v85.mjs';
 
 const KIND = { g: 'general', b: 'beverage', w: 'water', c: 'cheese', f: 'fat' };
@@ -14,7 +14,9 @@ const STOP = new Set('and the with from for of in a an the με και απο γ
 // 87.2: Greek script and Greeklish written the same product in different ways ("μπισκότα", "mpiskota", "biskota"); both are reduced to one sound skeleton
 const GR = { 'ου': 'u', 'μπ': 'b', 'ντ': 'd', 'γκ': 'g', 'γγ': 'g', 'αι': 'e', 'ει': 'i', 'οι': 'i', 'υι': 'i', 'αυ': 'av', 'ευ': 'ev', 'θ': 'th', 'ψ': 'ps', 'ξ': 'x', 'χ': 'x', 'α': 'a', 'β': 'v', 'γ': 'g', 'δ': 'd', 'ε': 'e', 'ζ': 'z', 'η': 'i', 'ι': 'i', 'κ': 'k', 'λ': 'l', 'μ': 'm', 'ν': 'n', 'ο': 'o', 'π': 'p', 'ρ': 'r', 'σ': 's', 'ς': 's', 'τ': 't', 'υ': 'i', 'φ': 'f', 'ω': 'o' };
 const LAT = [['mp', 'b'], ['nt', 'd'], ['gk', 'g'], ['ou', 'u'], ['ai', 'e'], ['ei', 'i'], ['oi', 'i'], ['ch', 'x'], ['ks', 'x'], ['ph', 'f'], ['y', 'i'], ['w', 'o'], ['h', 'i'], ['c', 'k'], ['q', 'k']];
-export const skeleton = t => { let x = t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/ου|μπ|ντ|γκ|γγ|αι|ει|οι|υι|αυ|ευ|[α-ως]/g, m => GR[m] ?? m); for (const [a, b] of LAT) x = x.split(a).join(b); return x.replace(/(.)\1+/g, '$1'); };
+const skeleton0 = t => { let x = t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase().replace(/ου|μπ|ντ|γκ|γγ|αι|ει|οι|υι|αυ|ευ|[α-ως]/g, m => GR[m] ?? m); for (const [a, b] of LAT) x = x.split(a).join(b); return x.replace(/(.)\1+/g, '$1'); };
+// 108.4: the same words recur across thousands of rows; remember each word's skeleton (same answer, bounded memory)
+export const skeleton = (() => { const c = new Map(); return t => { const k = t; let v = c.get(k); if (v === void 0) { if (c.size >= 2e4) c.clear(); v = skeleton0(t); c.set(k, v); } return v; }; })();
 export const tokens = s => [...new Set(ns23Fold(s || '').split(/[^\p{L}]+/u).filter(t => t.length >= 3 && !STOP.has(t)).map(skeleton))];
 /** The maker's part of a barcode: GS1 company prefixes are 7 to 9 digits (13-digit form). In-store and restricted codes (2x, 02x, 04x) and short codes say nothing about the maker. */
 export const makerOf = code => { const c = String(code || '').replace(/\D/g, '').padStart(13, '0').slice(-13); return /^(0000|02|04|2)/.test(c) ? '' : c; };

@@ -13,5 +13,14 @@ function build() {
 /** The ISO country of an IANA time zone name ("Europe/Athens" -> "GR"), or '' (UTC, Etc/*, an unknown or empty name). */
 export function countryOfZone(zone) { if (!table) build(); return table.get(String(zone || '')) || ''; }
 /** The device's own time zone name ('' when the browser does not say). */
-export function deviceZone() { try { return Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch { return ''; } }
+// 108.4: building an Intl.DateTimeFormat costs about a millisecond and market detection asks many times per page (0.2 s of a slowed
+// phone's cold start), so the answer is kept for a minute: a phone that changes time zone is still seen within a minute.
+let zoneSeen = null;
+export function deviceZone() {
+  const now = Date.now(), DTF = Intl.DateTimeFormat;
+  if (zoneSeen && zoneSeen.DTF === DTF && now - zoneSeen.at < 60000) return zoneSeen.zone;
+  let zone = ''; try { zone = DTF().resolvedOptions().timeZone || ''; } catch { zone = ''; }
+  zoneSeen = { DTF, at: now, zone };
+  return zone;
+}
 export const TZ_COUNTRY_COUNT = 247;
