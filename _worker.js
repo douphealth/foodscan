@@ -2024,10 +2024,7 @@ async function staleCopy(cache, staleKey) {
 var sharedBudgetReady = /* @__PURE__ */ new WeakSet();
 async function sharedReserve(db, kind) {
   const now = Date.now(), gap = kind === "product" ? 5500 : 8e3;
-  if (!sharedBudgetReady.has(db)) {
-    await db.prepare("CREATE TABLE IF NOT EXISTS upstream_budget(kind TEXT PRIMARY KEY, next_allowed_ms INTEGER NOT NULL DEFAULT 0)").bind().run();
-    sharedBudgetReady.add(db);
-  }
+  // 108.6: upstream_budget comes from d1-schema/prices_db.sql (present on the live database); a missing table makes this throw and the read is refused.
   const allowed = await db.prepare("UPDATE upstream_budget SET next_allowed_ms=? WHERE kind=? AND next_allowed_ms<=? RETURNING next_allowed_ms").bind(now + gap, kind, now).first();
   if (allowed) return null;
   const seeded = await db.prepare("INSERT INTO upstream_budget(kind,next_allowed_ms) VALUES(?,?) ON CONFLICT(kind) DO NOTHING RETURNING next_allowed_ms").bind(kind, now + gap).first();
@@ -3042,7 +3039,7 @@ async function fsPriceAdminImport(request,env) {
   if(!given||x!==0)return fsPriceJson({error:'unauthorized'},401);
   if(Number(request.headers.get('Content-Length')||0)>180000)return fsPriceJson({error:'too_large'},413);
   let text;
-  try{ text=await request.text();if(text.length>180000)throw new Error('large');}catch{return fsPriceJson({error:'too_large'},413);}
+  try{ text=await boundedRequest(request,360000);if(text.length>180000)throw new Error('large');}catch{return fsPriceJson({error:'too_large'},413);} // 108.6: stops reading past the cap
   let body;try{body=JSON.parse(text);}catch{return fsPriceJson({error:'bad_json'},400);}
   if(!body||!Array.isArray(body.records)||body.records.length<1||body.records.length>100)return fsPriceJson({error:'invalid_batch'},400);
   const source={id:fsPriceText(body.source_id,60),label:fsPriceText(body.source_label,80),license:fsPriceText(body.license_ref,120)};
@@ -3115,7 +3112,7 @@ async function fsOpWithDelta(code, scope, env, request, snap) {
     try {
       const res = await fetch(`${FS_PRICE_UPSTREAM}?product_code__in=${codes.map(encodeURIComponent).join(',')}&created__gte=${encodeURIComponent(snap.cutoff)}&size=100&page=${n}&order_by=-date`, {headers, redirect:'follow', signal:AbortSignal.timeout(3500)});
       if (!res.ok) return {status:res.status === 429 ? 'rate_limited' : 'unavailable', items:[]};
-      const data = JSON.parse(await res.text());
+      const data = JSON.parse(await limitedText(res, 5000000)); // 108.6: read with a cap (same service as the 2.5 M-character page read below)
       return Array.isArray(data?.items) ? {status:'available', items:data.items, total:Number(data.total) || data.items.length} : {status:'unavailable', items:[]};
     } catch { return {status:'unavailable', items:[]}; }
   };
@@ -3137,7 +3134,7 @@ async function fsPriceOpenLive(code, scope, env, request) {
       const res = await fetch(`${FS_PRICE_UPSTREAM}?product_code=${encodeURIComponent(candidate)}&size=100&page=${n}&order_by=-date${extra}`, {headers, redirect:'follow', signal:AbortSignal.timeout(4500)});
       if (res.status === 429) return {status:'rate_limited', items:[], httpStatus:429};
       if (!res.ok) return {status:'unavailable', items:[], httpStatus:res.status};
-      const raw = await res.text();
+      let raw; try { raw = await limitedText(res, 5000000); } catch { return {status:'unavailable', items:[]}; } // 108.6: stop reading past the cap
       if (raw.length > 2500000) return {status:'unavailable', items:[]};
       const data = JSON.parse(raw);
       const list = Array.isArray(data?.items) ? data.items : null;
@@ -3267,7 +3264,7 @@ function fsGrSeedFile(request, env, key, file, check) {
     const task = (async () => {
       const res = await env.ASSETS.fetch(new Request(new URL(FS_GR_SEED_ROOT + file, request.url)));
       if (!res.ok) throw new Error('seed_missing');
-      const raw = await res.text(); if (raw.length > 3 * 1024 * 1024) throw new Error('seed_too_large');
+      const raw = await limitedText(res, 6 * 1024 * 1024).catch(() => { throw new Error('seed_too_large'); }); if (raw.length > 3 * 1024 * 1024) throw new Error('seed_too_large');
       const data = JSON.parse(raw); if (!check(data)) throw new Error('seed_invalid');
       return data;
     })();
@@ -3298,7 +3295,7 @@ function fsGrSeedLegacyV79(request, env, id) {
     const task = (async () => {
       const res = await env.ASSETS.fetch(new Request(new URL(FS_GR_SEED_ROOT + def.file, request.url)));
       if (!res.ok) throw new Error('seed_missing');
-      const raw = await res.text(); if (raw.length > 3 * 1024 * 1024) throw new Error('seed_too_large');
+      const raw = await limitedText(res, 6 * 1024 * 1024).catch(() => { throw new Error('seed_too_large'); }); if (raw.length > 3 * 1024 * 1024) throw new Error('seed_too_large');
       const data = JSON.parse(raw); if (![1, 2].includes(data?.schema) || !data.products || !fsPriceISO(data.source?.snapshot)) throw new Error('seed_invalid');
       return data;
     })();
@@ -3331,7 +3328,7 @@ async function fsGrLiveCheck(def, path, code, now=Date.now()) {
     const res = await fetch(def.url.replace(/\/$/, '') + path, {headers:{'Accept':'text/html','User-Agent':`FoodScan/${FS_PRICE_VERSION} (+https://food-scan.gearuptofit.com/how/; one product page per scan)`}, redirect:'manual', signal:AbortSignal.timeout(2500)});
     if (res.status === 404 || res.status === 410) { await res.body?.cancel(); return {status:'gone'}; }
     if (!res.ok) { await res.body?.cancel(); return {status:'unavailable', http:res.status}; }
-    const html = await res.text(); if (html.length > 3000000) return {status:'unavailable'};
+    let html; try { html = await limitedText(res, 6000000); } catch { return {status:'unavailable'}; } if (html.length > 3000000) return {status:'unavailable'};
     const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/); if (!m) return {status:'unavailable', reason:'no_product_data'};
     let pp = null; try { pp = JSON.parse(m[1])?.props?.pageProps || null; } catch { return {status:'unavailable', reason:'bad_product_data'}; }
     const list = [...['productSelected','product'].map(k => pp?.[k]).filter(x => x && typeof x === 'object'), ...Object.values(pp?.staticProducts || {}).flat()].filter(x => x && typeof x === 'object');
@@ -3366,7 +3363,7 @@ async function fsGrLiveHtml(def, path, code, now=Date.now()) {
       res = await get(to.href);
     }
     if (!res.ok) { await res.body?.cancel(); return {status:'unavailable', http:res.status}; }
-    const html = await res.text(); if (html.length > 3000000) return {status:'unavailable'};
+    let html; try { html = await limitedText(res, 6000000); } catch { return {status:'unavailable'}; } if (html.length > 3000000) return {status:'unavailable'};
     const key = fsPriceKey(code), same = b => /^\d{8,14}$/.test(String(b || '')) && fsPriceKey(String(b)) === key;
     let codes = [], prices = [], available = true;
     if (def.live === 'microdata') {
@@ -3750,7 +3747,7 @@ async function fsRemoteManifestLoad(env, base) {
   if (!pub) return fail('disabled_no_key', 'FOODSCAN_PRICE_DATA_PUBKEY is not set: only the bundled price data is used');
   let res; try { res = await fetch(base + '/integrity.json', {signal:AbortSignal.timeout(1500), headers:{'Accept':'application/json'}, cf:{cacheEverything:true, cacheTtlByStatus:{'200-299':300, '404':60, '500-599':0}}}); } catch { return fail('unreachable'); }
   if (!res.ok) return fail(res.status === 404 ? 'no_manifest' : 'unreachable', 'http_' + res.status);
-  let m; try { const raw = await res.text(); if (raw.length > 512 * 1024) return fail('invalid', 'too_large'); m = JSON.parse(raw); } catch { return fail('invalid', 'json'); }
+  let m; try { let raw; try { raw = await limitedText(res, 1024 * 1024); } catch { return fail('invalid', 'too_large'); } if (raw.length > 512 * 1024) return fail('invalid', 'too_large'); m = JSON.parse(raw); } catch { return fail('invalid', 'json'); }
   if (typeof m?.signed !== 'string' || typeof m?.sig !== 'string') return fail('invalid', 'unsigned');
   let ok = false;
   try {
@@ -3790,7 +3787,7 @@ async function fsRemoteJSON(env, name, maxBytes = 4 * 1024 * 1024, ttl = 1800) {
   const want = m.files[name]; if (!want) return drop(early);
   const res = (early && m.base === base ? await early : null) || await get(m.base);
   if (!res.ok) { await res.body?.cancel(); return null; }
-  const buf = await res.arrayBuffer(); if (buf.byteLength > maxBytes) return null;
+  const buf = await fsLimitedBytes(res, maxBytes); if (!buf) return null; // 108.6: stops reading past maxBytes
   if (fsHex(await crypto.subtle.digest('SHA-256', buf)) !== want) { fsRemoteState.mismatches++; return null; }
   return JSON.parse(new TextDecoder().decode(buf));
 }
@@ -3811,7 +3808,7 @@ async function fsV80Read(request, env, bundledPath, remoteName, validate, stamp,
   const own = async () => {
     const res = await env.ASSETS.fetch(new Request(new URL(bundledPath, request.url)));
     if (!res.ok) throw new Error('missing');
-    const raw = await res.text(); if (raw.length > 4 * 1024 * 1024) throw new Error('too_large');
+    const raw = await limitedText(res, 8 * 1024 * 1024).catch(() => { throw new Error('too_large'); }); if (raw.length > 4 * 1024 * 1024) throw new Error('too_large');
     const data = JSON.parse(raw); if (!validate(data)) throw new Error('invalid'); return data;
   };
   const remote = async () => { // 101: signed manifest + SHA-256 per file (fsRemoteJSON)
@@ -3919,7 +3916,7 @@ async function fsPriceLinkReview(request, env) {
     if (request.method === 'GET') { const r = await db.prepare("SELECT ean, pk_id, confirmations, disputes, updated_at FROM foodscan_obs_links WHERE status='pending_review' ORDER BY updated_at DESC LIMIT 200").all();
       return fsPriceJson({pending:r.results || [], min:fsConfirmMin(env)}); }
     if (request.method !== 'POST') return fsPriceJson({error:'method_not_allowed'}, 405, {Allow:'GET, POST'});
-    let body = null; try { body = await request.json(); } catch {}
+    let body = null; try { body = JSON.parse(await boundedRequest(request, 4096)); } catch {} // 108.6: capped read
     const code = String(body?.barcode || ''); if (!fsPriceValidBarcode(code) || typeof body?.approve !== 'boolean') return fsPriceJson({error:'invalid_query', message:'Send {barcode, approve: true | false}.'}, 400);
     const key = fsPriceKey(code), cur = await db.prepare('SELECT status, confirmations FROM foodscan_obs_links WHERE ean=?').bind(key).first();
     if (!cur || cur.status !== 'pending_review') return fsPriceJson({error:'not_pending', status:cur?.status || null}, 409);
@@ -3933,7 +3930,7 @@ async function fsPriceConfirm(request, env) {
   if (request.method !== 'POST') return fsPriceJson({error:'method_not_allowed'}, 405, {Allow:'POST'});
   const db = env?.FOODSCAN_PRICES_DB;
   if (!db) return fsPriceJson({error:'not_configured', message:'Shared confirmations need the FOODSCAN_PRICES_DB database (see SETUP.md). Your choice still works on this device.'}, 503);
-  let body = null; try { body = await request.json(); } catch {}
+  let body = null; try { body = JSON.parse(await boundedRequest(request, 4096)); } catch {} // 108.6: capped read
   const code = String(body?.barcode || ''), pk = fsObsId(body?.pk), vote = [1, 0, -1].includes(body?.vote) ? body.vote : null;
   if (!fsPriceValidBarcode(code) || !pk || vote === null) return fsPriceJson({error:'invalid_query', message:'Send {barcode, pk, vote: 1 | 0 | -1}.'}, 400);
   const key = fsPriceKey(code), voter = await fsVoter(request, env), now = Date.now();
@@ -3984,7 +3981,7 @@ function fsGrSeedLegacy(request, env, id) {
     const own = async () => {
       const res = await env.ASSETS.fetch(new Request(new URL(FS_GR_SEED_ROOT + def.file, request.url)));
       if (!res.ok) throw new Error('seed_missing');
-      const raw = await res.text(); if (raw.length > 4 * 1024 * 1024) throw new Error('seed_too_large');
+      const raw = await limitedText(res, 8 * 1024 * 1024).catch(() => { throw new Error('seed_too_large'); }); if (raw.length > 4 * 1024 * 1024) throw new Error('seed_too_large');
       const data = JSON.parse(raw); if (!valid(data)) throw new Error('seed_invalid'); return data;
     };
     const remote = async () => { // 101: signed manifest + SHA-256 per file
@@ -4017,7 +4014,7 @@ async function fsGrSeed(request, env, id, code=null) {
         const res = await env.ASSETS.fetch(new Request(new URL(FS_GR_SEED_ROOT + name, request.url)));
         if (res.status === 404) return {products:{}, rows:[]};
         if (!res.ok) throw new Error('seed_missing');
-        const raw = await res.text(); if (raw.length > 1024 * 1024) throw new Error('shard_too_large');
+        const raw = await limitedText(res, 2 * 1024 * 1024).catch(() => { throw new Error('shard_too_large'); }); if (raw.length > 1024 * 1024) throw new Error('shard_too_large');
         const d = JSON.parse(raw); if (!ok(d)) throw new Error('seed_invalid'); return d;
       }).catch(() => null);
     };
@@ -4153,17 +4150,7 @@ async function fsPricePeek(request, env, ctx, url) {
  * requests from other sites. GET (Bearer FOODSCAN_PRICES_ADMIN_TOKEN) lists the most-opened products with what each was missing. */
 const FS_OUTCOME_GRADE = new Set(['source', 'estimated', 'exempt', 'none']), FS_OUTCOME_PRICE = new Set(['current', 'older', 'estimate', 'none']);
 const fsOutcomeBudget = new Map(), fsOutcomeReady = new WeakMap();
-async function fsOutcomeEnsureSchema(db) {
-  if (!db) return;
-  if (!fsOutcomeReady.has(db)) {
-    const p = db.prepare(`CREATE TABLE IF NOT EXISTS foodscan_scan_daily (
-      day TEXT NOT NULL, barcode TEXT NOT NULL, grade TEXT NOT NULL, price TEXT NOT NULL, photo INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 0,
-      PRIMARY KEY (day, barcode, grade, price, photo)
-    )`).run().catch(() => { fsOutcomeReady.delete(db); });
-    fsOutcomeReady.set(db, p);
-  }
-  await fsOutcomeReady.get(db);
-}
+async function fsOutcomeEnsureSchema(db) { /* 108.6: foodscan_scan_daily is created by d1-schema/prices_db.sql (a migration), not at request time */ }
 async function fsPriceOutcome(request, env, url) {
   const db = env?.FOODSCAN_PRICES_DB, done = (extra = {}) => fsPriceJson({ok:true, ...extra}, 202);
   if (request.method === 'GET') {
@@ -4187,7 +4174,7 @@ async function fsPriceOutcome(request, env, url) {
   if (request.headers.get('Sec-GPC') === '1' || /^(?:1|yes)$/i.test(request.headers.get('DNT') || '')) return done({recorded:false, reason:'do_not_track'});
   try { const from = request.headers.get('Origin') || request.headers.get('Referer') || ''; if (!from || new URL(from).origin !== url.origin) return done({recorded:false, reason:'other_site'}); } catch { return done({recorded:false, reason:'other_site'}); }
   if (!db) return done({recorded:false, reason:'not_configured'});
-  let body = null; try { const text = await request.text(); if (text.length > 600) throw 0; body = JSON.parse(text); } catch { return fsPriceJson({error:'invalid_json'}, 400); }
+  let body = null; try { const text = await boundedRequest(request, 1200); if (text.length > 600) throw 0; body = JSON.parse(text); } catch { return fsPriceJson({error:'invalid_json'}, 400); } // 108.6: capped read
   const code = String(body?.barcode || ''), grade = String(body?.grade || ''), price = String(body?.price || ''), photo = body?.photo === true ? 1 : body?.photo === false ? 0 : null;
   if (!fsPriceValidBarcode(code) || !FS_OUTCOME_GRADE.has(grade) || !FS_OUTCOME_PRICE.has(price) || photo === null) return fsPriceJson({error:'invalid_query', message:'Send {barcode, grade: source|estimated|exempt|none, price: current|older|estimate|none, photo: true|false}.'}, 400);
   const now = Date.now(), ip = request.headers.get('CF-Connecting-IP') || '', recent = (fsOutcomeBudget.get(ip) || []).filter(t => t > now - 6e4);
@@ -4254,7 +4241,14 @@ async function fsPricesRoute(request,env,ctx) {
   if(publicPath==='links/review')return fsPriceLinkReview(request,env); // 101: admin review of shopper links (token-protected)
   const canPost=publicPath==='compare'||publicPath==='confirm'||publicPath==='outcome';
   if(!['GET','HEAD',...(canPost?['POST']:[])].includes(request.method))return fsPriceJson({error:'method_not_allowed'},405,{Allow:canPost?'GET, HEAD, POST':'GET, HEAD'});
-  if(request.method==='HEAD')return new Response(null,{status:200,headers:{'Cache-Control':'no-store','X-FoodScan-Version':FS_PRICE_VERSION}});
+  if(request.method==='HEAD'){ // 108.6: HEAD gives the status GET would give (unknown path 404, bad barcode 400, POST-only 405), with no upstream work
+    const h={'Cache-Control':'no-store','X-FoodScan-Version':FS_PRICE_VERSION,'Content-Type':'application/json; charset=utf-8'};
+    if(publicPath==='confirm')return new Response(null,{status:405,headers:{...h,Allow:'POST'}});
+    if(publicPath==='outcome')return new Response(null,{status:405,headers:{...h,Allow:'GET, POST'}});
+    if(!['health','status','peek','sources','compare'].includes(publicPath))return new Response(null,{status:404,headers:h});
+    if(publicPath==='compare'&&(!fsPriceValidBarcode(url.searchParams.get('barcode')||'')||!fsPriceScope(url,request)))return new Response(null,{status:400,headers:h});
+    return new Response(null,{status:200,headers:h});
+  }
   if(publicPath==='health')return fsPriceHealth(request,env);
   if(publicPath==='status'){
     let probe='not_run';
@@ -4328,7 +4322,7 @@ async function fsPricesRoute(request,env,ctx) {
     // 84: the web search costs money, so it runs only when the cheap sources left this barcode without a CURRENT price in the shopper's market (or the shopper
     // asked again). deep=1 is the app's follow-up to a search that was still running: it waits for the whole search inside its own request.
     // 105: never for a snapshot: a shop price that is only still being checked must not start a paid search.
-    const webSvc = snapshot || url.searchParams.get('web') === '0' ? null : fsWebService(env, ctx, url.searchParams.get('deep') === '1'); // web=0: a chip, never the paid search
+    const webSvc = snapshot || url.searchParams.get('web') === '0' ? null : fsWebService(env, ctx, url.searchParams.get('deep') === '1', request.headers.get('CF-Connecting-IP') || ''); // web=0: a chip, never the paid search
     if (webSvc && payload.summary.currentOffers === 0) {
       web = await fsPriceWebOffers({FS_WEB_PRICES:webSvc}, code, scope, meta, forceFresh).catch(()=>({status:'unavailable',items:[]}));
       if (preWeb && !(web.items||[]).length) web = preWeb; // 93: a live search that finds nothing never hides the prices found ahead
@@ -4362,6 +4356,15 @@ async function fsPricesRoute(request,env,ctx) {
 const fsLiveSettling = new Map(), FS_LIVE_QUICK_MS = 1000, FS_LIVE_JOIN_MS = 20000;
 
 /* END FOODSCAN PRICES 72 */
+
+/* 108.6: like limitedText, for bytes: null once the body passes `maximum` (it stops reading there). */
+async function fsLimitedBytes(response, maximum) {
+  if (Number(response.headers.get('Content-Length')) > maximum) { try { await response.body?.cancel(); } catch {} return null; }
+  if (!response.body?.getReader) { const b = await response.arrayBuffer(); return b.byteLength > maximum ? null : b; }
+  const reader = response.body.getReader(), parts = []; let size = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; size += value.byteLength; if (size > maximum) { try { await reader.cancel(); } catch {} return null; } parts.push(value); }
+  const all = new Uint8Array(size); let at = 0; for (const v of parts) { all.set(v, at); at += v.byteLength; } return all.buffer;
+}
 /* ===== FoodScan 84: web price search =====
  * Finds the CURRENT online price of one barcode in the shopper's country when the cheap sources (Open Prices, the official Greek sources) have no current
  * price for it. Shops' own product pages are found and read by Firecrawl (search + scrape); Claude reads the page text; then EVERY price is checked by plain
@@ -4603,7 +4606,7 @@ async function fsWebFirecrawl(env, path, body, signal) {
     method: "POST", signal, headers: { Authorization: `Bearer ${env.FIRECRAWL_API_KEY}`, "Content-Type": "application/json" }, body: JSON.stringify(body),
   });
   if (!r.ok) throw new Error(`firecrawl_${r.status}`);
-  return r.json();
+  return JSON.parse(await limitedText(r, 8e6)); // 108.6: capped read
 }
 async function fsWebSearch(env, q, signal) {
   const lang = FS_WEB_LANG[q.market] || "en", country = fsWebCountryName(q.market);
@@ -4673,7 +4676,7 @@ Answer with ONE JSON object and nothing else: {"offers":[{"url":string,"retailer
   let res = await call(true);
   if (res.status === 400) res = await call(false); // a model that does not take output_config
   if (!res.ok) throw new Error(`anthropic_${res.status}`);
-  const data = await res.json();
+  const data = JSON.parse(await limitedText(res, 2e6)); // 108.6: capped read
   if (data?.stop_reason === "refusal") throw new Error("model_refused");
   const txt = (data?.content || []).filter(b => b?.type === "text").map(b => b.text).join("");
   const offers = fsWebParseJson(txt)?.offers;
@@ -4699,7 +4702,7 @@ async function fsWebclaw(env, path, body, signal) {
     method: "POST", signal: both, headers: { Authorization: `Bearer ${env.WEBCLAW_API_KEY}`, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body),
   });
   if (!r.ok) throw new Error(`webclaw_${r.status}`);
-  return r.json();
+  return JSON.parse(await limitedText(r, 8e6)); // 108.6: capped read
 }
 const fsWebPlain = md => String(md || "").replace(/!\[[^\]]*\]\([^)]*\)/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[ \t]+/g, " ").replace(/ /g, " ");
 /** 93: credits are spent only where a price is likely. Step 1: one webclaw search for the barcode WITHOUT scraping (the cheapest call); the result
@@ -4766,28 +4769,61 @@ function fsWebFromPage(q, page, why = {}) {
   const host = new URL(page.url).hostname.replace(/^www\./, "");
   return { url: page.url, retailer: page.site || host, price: first.v, currency: "EUR", ...(stock === "out_of_stock" ? { inStock: false } : {}), match: "barcode", productTitle: title, packSize: pack, countryCode: q.market, countryEvidence: "" };
 }
-async function fsWebEnsureSchema(db) {
-  await db.prepare("CREATE TABLE IF NOT EXISTS foodscan_web_prices(barcode TEXT NOT NULL, market TEXT NOT NULL, status TEXT NOT NULL, payload TEXT NOT NULL, checked_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, PRIMARY KEY(barcode, market))").bind().run();
-  await db.prepare("CREATE TABLE IF NOT EXISTS foodscan_web_budget(day TEXT PRIMARY KEY, n INTEGER NOT NULL)").bind().run();
+/* 108.6: the tables (foodscan_web_prices, foodscan_web_budget, foodscan_web_claims) come from d1-schema/prices_db.sql, a migration run once,
+ * not from every lookup. If they are missing, the claim below fails and no paid search is started. */
+const FS_WEB_CLAIM_MS = 60000, FS_WEB_IP_HOUR = 5, FS_WEB_BREAKER = { fails: [], until: 0 }, fsWebIpLog = new Map();
+let fsWebLimitWarned = false;
+/** The daily number of new (paid) lookups. Unset: the default (webclaw 20, else 300). Set but not a whole number >= 0 ("", "abc", "-1",
+ *  "2.5"): 0, so a typo never turns into unlimited or "one a day" spending; the error is logged once. */
+function fsWebDailyLimit(env) {
+  const raw = env.FS_WEB_DAILY_LIMIT;
+  if (raw === undefined || raw === null) return { limit: fsWebUsesWebclaw(env) ? 20 : 300, valid: true };
+  const n = typeof raw === "number" ? raw : /^\s*\d+\s*$/.test(String(raw)) ? Number(raw) : NaN;
+  if (Number.isSafeInteger(n) && n >= 0) return { limit: n, valid: true };
+  if (!fsWebLimitWarned) { fsWebLimitWarned = true; console.error(JSON.stringify({ app: "FoodScan", error: "invalid_FS_WEB_DAILY_LIMIT", value: String(raw).slice(0, 20) })); }
+  return { limit: 0, valid: false };
 }
-/** One new (uncached) lookup costs money: at most FS_WEB_DAILY_LIMIT per UTC day, counted atomically in D1. */
+/** One new (uncached) lookup costs money: at most the daily limit per UTC day, counted atomically in D1. Returns null when the lookup may
+ *  spend, else the reason. 108.6: a limit of 0 (or an invalid one) spends nothing; before, the first lookup of each day inserted the day's
+ *  row with n=1 and was allowed whatever the limit. */
 async function fsWebSpend(env) {
-  const limit = Math.max(0, Number(env.FS_WEB_DAILY_LIMIT ?? (fsWebUsesWebclaw(env) ? 20 : 300))); // 92: webclaw credits are scarce: 20 new lookups a day unless set
+  const { limit, valid } = fsWebDailyLimit(env);
+  if (!valid) return "budget_invalid";
+  if (limit <= 0) return "budget_zero";
   const row = await env.FOODSCAN_PRICES_DB.prepare("INSERT INTO foodscan_web_budget(day,n) VALUES(?,1) ON CONFLICT(day) DO UPDATE SET n=n+1 WHERE n < ? RETURNING n").bind(new Date().toISOString().slice(0, 10), limit).first();
-  return Boolean(row);
+  return row ? null : "budget";
 }
+/** 108.6: after 3 provider failures within 5 minutes this server stops calling the provider for 10 minutes (each failed call had spent budget). */
+function fsWebBreakerOpen(now = Date.now()) { return FS_WEB_BREAKER.until > now; }
+function fsWebNoteFailure(now = Date.now()) {
+  FS_WEB_BREAKER.fails = FS_WEB_BREAKER.fails.filter(t => t > now - 5 * 60e3); FS_WEB_BREAKER.fails.push(now);
+  if (FS_WEB_BREAKER.fails.length >= 3) { FS_WEB_BREAKER.until = now + 10 * 60e3; FS_WEB_BREAKER.fails = []; }
+}
+/** 108.6: one address may start at most FS_WEB_IP_HOUR paid lookups an hour on this server (kept in memory only, never stored). */
+function fsWebIpAllowed(ip, now = Date.now()) {
+  if (!ip) return true;
+  const recent = (fsWebIpLog.get(ip) || []).filter(t => t > now - 3600e3);
+  if (fsWebIpLog.size > 4096) for (const [k, v] of fsWebIpLog) if (!v.length || v.at(-1) <= now - 3600e3) fsWebIpLog.delete(k);
+  fsWebIpLog.set(ip, recent);
+  return recent.length < FS_WEB_IP_HOUR;
+}
+function fsWebIpNote(ip, now = Date.now()) { if (ip) fsWebIpLog.set(ip, [...(fsWebIpLog.get(ip) || []), now]); }
 async function fsWebRun(env, q) {
   const db = env.FOODSCAN_PRICES_DB, ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 45000);
   let result, ttl;
   try {
-    if (!await fsWebSpend(env)) return { status: "unavailable", items: [], reason: "budget", checkedAt: new Date().toISOString() }; // not cached: tomorrow's budget answers
+    if (fsWebBreakerOpen()) return { status: "unavailable", items: [], reason: "provider_paused", checkedAt: new Date().toISOString() }; // not cached, nothing spent
+    const refused = await fsWebSpend(env);
+    if (refused) return { status: "unavailable", items: [], reason: refused, checkedAt: new Date().toISOString() }; // not cached: tomorrow's budget answers
     let offers;
     if (fsWebUsesWebclaw(env)) { const pages = await fsWebclawSearch(env, q, ctl.signal); offers = fsWebVerifyOffers(pages.map(p => fsWebFromPage(q, p)).filter(Boolean), pages, q); } // 92: no model
     else { const pages = await fsWebSearch(env, q, ctl.signal); offers = pages.length ? fsWebVerifyOffers(await fsWebExtract(env, q, pages, ctl.signal), pages, q) : []; }
     result = { status: offers.length ? "ok_with_data" : "ok_empty", items: offers, checkedAt: new Date().toISOString() };
     ttl = fsWebUsesWebclaw(env) ? (offers.length ? 3 * 24 * 3600e3 : 7 * 24 * 3600e3) : offers.length ? FS_WEB_TTL_OK : FS_WEB_TTL_EMPTY; // 92: shop prices change slowly; credits are scarce
+    FS_WEB_BREAKER.fails = [];
   } catch (e) {
     console.error(JSON.stringify({ app: "FoodScan", error: "web_price_lookup_failed", code: q.code, market: q.market, message: String(e?.message || e).slice(0, 120) }));
+    fsWebNoteFailure();
     result = { status: "unavailable", items: [], checkedAt: new Date().toISOString() };
     ttl = FS_WEB_TTL_FAIL;
   } finally { clearTimeout(timer); }
@@ -4796,36 +4832,64 @@ async function fsWebRun(env, q) {
     .bind(q.code, q.market, result.status, JSON.stringify({ version: 2, items: result.items }), now, now + ttl).run().catch(() => {});
   return result;
 }
-/** Cached answer if fresh; otherwise starts (or joins) a lookup and waits up to `waitMs` for it. A slower lookup finishes in the background (ctx.waitUntil)
- *  and the next look finds it; `own` (the client's deep=1 follow-up) never joins another request's search and waits for its own to the end. */
+/** A stored answer in the shape the price route expects, or null when it holds nothing usable for this query. */
+function fsWebFromRow(row, q) {
+  let payload = []; try { payload = JSON.parse(row.payload || "[]"); } catch {}
+  const stored = Array.isArray(payload) ? payload : payload.items || [];
+  const items = stored.map(o => o?.evidenceVersion === 2 ? { ...o, inStock: o.inStock === false ? false : null, availability: "unknown" } : o).filter(o => (o.evidenceVersion === 2 || o.evidenceVersion === 3) && o.countryCode === q.market && (q.quantity ? fsWebPackKey(o.packSize) === fsWebPackKey(q.quantity) : o.match === "barcode") && (o.match === "barcode" || fsWebIdentityMatches(o.productTitle, q)));
+  if (items.length || (payload.version === 2 && row.status !== "ok_with_data")) return { status: row.status, items, checkedAt: new Date(Number(row.checked_at)).toISOString(), cached: true };
+  return null;
+}
+const fsWebStored = (db, q) => db.prepare("SELECT status,payload,checked_at,expires_at FROM foodscan_web_prices WHERE barcode=? AND market=?").bind(q.code, q.market).first().catch(() => null);
+/** Cached answer if fresh; otherwise starts (or joins) a lookup and waits up to `waitMs` for it. A slower lookup finishes in the background
+ *  (ctx.waitUntil) and the next look finds it. 108.6: the deep=1 follow-up joins a search already running on this server (it used to start a
+ *  second, paid one), and a search running on another server is joined through a claim row in D1: this server then waits for its answer. */
 async function fsWebLookup(env, ctx, q, opts) {
   if (!fsWebConfigured(env)) return { status: "disabled", items: [] };
   if (!/^\d{8,14}$/.test(q.code) || !/^[A-Z]{2}$/.test(q.market)) return { status: "ok_empty", items: [] };
   q = { ...q, code: q.code.padStart(14, "0") };
   const db = env.FOODSCAN_PRICES_DB;
-  await fsWebEnsureSchema(db).catch(() => {});
-  const row = await db.prepare("SELECT status,payload,checked_at,expires_at FROM foodscan_web_prices WHERE barcode=? AND market=?").bind(q.code, q.market).first().catch(() => null);
+  const row = await fsWebStored(db, q);
   // "fresh" (rescan / try again) re-checks the web, but never more than every 30 minutes per product and country.
   const tooRecent = row && Date.now() - Number(row.checked_at) < 30 * 60e3;
-  if (row && Date.now() < Number(row.expires_at) && (!opts.fresh || tooRecent)) {
-    let payload = []; try { payload = JSON.parse(row.payload || "[]"); } catch {}
-    const stored = Array.isArray(payload) ? payload : payload.items || [];
-    const items = stored.map(o => o?.evidenceVersion === 2 ? { ...o, inStock: o.inStock === false ? false : null, availability: "unknown" } : o).filter(o => (o.evidenceVersion === 2 || o.evidenceVersion === 3) && o.countryCode === q.market && (q.quantity ? fsWebPackKey(o.packSize) === fsWebPackKey(q.quantity) : o.match === "barcode") && (o.match === "barcode" || fsWebIdentityMatches(o.productTitle, q)));
-    if (items.length || (payload.version === 2 && row.status !== "ok_with_data")) return { status: row.status, items, checkedAt: new Date(Number(row.checked_at)).toISOString(), cached: true };
-  }
+  if (row && Date.now() < Number(row.expires_at) && (!opts.fresh || tooRecent)) { const hit = fsWebFromRow(row, q); if (hit) return hit; }
   const key = `${q.code}|${q.market}`;
-  let p = opts.own ? undefined : fsWebInflight.get(key);
-  if (!p) { p = fsWebRun(env, q).finally(() => fsWebInflight.delete(key)); fsWebInflight.set(key, p); try { ctx?.waitUntil?.(p.catch(() => {})); } catch {} }
+  let p = fsWebInflight.get(key);
+  if (!p) {
+    if (!fsWebIpAllowed(opts.ip)) return { status: "unavailable", items: [], reason: "rate_limited" };
+    const started = Date.now();
+    let claimed = false;
+    try {
+      claimed = Boolean(await db.prepare("INSERT INTO foodscan_web_claims(barcode,market,claimed_until) VALUES(?,?,?) ON CONFLICT(barcode,market) DO UPDATE SET claimed_until=excluded.claimed_until WHERE foodscan_web_claims.claimed_until<=? RETURNING claimed_until")
+        .bind(q.code, q.market, started + FS_WEB_CLAIM_MS, started).first());
+    } catch (e) {
+      console.error(JSON.stringify({ app: "FoodScan", error: "web_price_claim", message: String(e?.message || e).slice(0, 120) }));
+      return { status: "unavailable", items: [], reason: "database" }; // no claim, no paid search
+    }
+    if (!claimed) { // another server is searching this product now: wait for its answer instead of paying for a second search
+      const until = started + opts.waitMs;
+      while (Date.now() < until) {
+        await new Promise(r => setTimeout(r, Math.max(0, Math.min(1000, until - Date.now()))));
+        const now = await fsWebStored(db, q);
+        if (now && Number(now.checked_at) >= started && Date.now() < Number(now.expires_at)) return fsWebFromRow(now, q) || { status: "ok_empty", items: [], checkedAt: new Date(Number(now.checked_at)).toISOString(), cached: true };
+      }
+      return { status: "pending", items: [] };
+    }
+    fsWebIpNote(opts.ip, started);
+    p = fsWebRun(env, q).finally(() => { fsWebInflight.delete(key); return db.prepare("DELETE FROM foodscan_web_claims WHERE barcode=? AND market=?").bind(q.code, q.market).run().catch(() => {}); });
+    fsWebInflight.set(key, p);
+    try { ctx?.waitUntil?.(p.catch(() => {})); } catch {}
+  }
   const done = await Promise.race([p, new Promise(r => setTimeout(() => r(null), opts.waitMs))]);
   return done || { status: "pending", items: [] };
 }
 /** The object the price route talks to: env.FS_WEB_PRICES from a host, else this module. */
-function fsWebService(env, ctx, deep) {
+function fsWebService(env, ctx, deep, ip = "") {
   if (env?.FS_WEB_PRICES) return env.FS_WEB_PRICES;
   if (!fsWebConfigured(env)) return null;
   // Waits (milliseconds): the price card waits up to 8 s for the search (the app's own timeout is 12 s); the follow-up (deep=1) waits for the whole search.
   const wait = Number(env.FS_WEB_WAIT_MS) || 8000, deepWait = Number(env.FS_WEB_DEEP_WAIT_MS) || 40000;
-  return { lookup: q => fsWebLookup(env, ctx, q, deep ? { waitMs: deepWait, fresh: Boolean(q.fresh), own: true } : { waitMs: wait, fresh: Boolean(q.fresh) }) };
+  return { lookup: q => fsWebLookup(env, ctx, q, deep ? { waitMs: deepWait, fresh: Boolean(q.fresh), ip } : { waitMs: wait, fresh: Boolean(q.fresh), ip }) };
 }
 var worker_default = {
   async fetch(request, env = {}, ctx) {
@@ -4849,7 +4913,8 @@ var worker_default = {
         if (!validBarcode2(page[1])) return Response.redirect(`${url.origin}/`, 302);
         const canon = canonicalCode(page[1]);
         if (canon) return Response.redirect(`${url.origin}/p/${canon}${url.search}`, 301);
-        if (request.method === "HEAD") return new Response(null, { headers: pageHeaders(url, { "X-Robots-Tag": "noindex, follow" }) });
+        // 108.6: HEAD answers what GET would (status, robots, cache headers), without the body; it was a fixed 200 "noindex" for any valid code.
+        if (request.method === "HEAD") { const out = await productPage(request, env, ctx, page[1]); return new Response(null, { status: out.status, headers: out.headers }); }
         return await productPage(request, env, ctx, page[1]);
       }
       const pair = url.pathname.match(/^\/compare\/(\d{8,14})\/(\d{8,14})\/?$/);
@@ -4858,7 +4923,7 @@ var worker_default = {
         if (!validBarcode2(pair[1]) || !validBarcode2(pair[2])) return Response.redirect(`${url.origin}/`, 302);
         const [a, b] = [canonicalCode(pair[1]) || pair[1], canonicalCode(pair[2]) || pair[2]];
         if (`/compare/${a}/${b}` !== url.pathname) return Response.redirect(`${url.origin}/compare/${a}/${b}${url.search}`, 301);
-        if (request.method === "HEAD") return new Response(null, { headers: pageHeaders(url, { "X-Robots-Tag": "noindex, follow" }) });
+        if (request.method === "HEAD") { const out = await comparePage(request, env, ctx, a, b); return new Response(null, { status: out.status, headers: out.headers }); }
         return await comparePage(request, env, ctx, a, b);
       }
       if (!url.pathname.startsWith("/api/")) {
@@ -6430,32 +6495,29 @@ async function fs63Sync(request, env) {
   if (new URL(request.url).searchParams.has('token')) return error('token_in_url_refused', 'Send the backup key in the Authorization header, never in the address.', 400);
   const db = env.FOOD_DB, headers = { 'Cache-Control': 'no-store' };
   try {
-    if (!fs63SyncReady.has(db)) fs63SyncReady.set(db, db.prepare('CREATE TABLE IF NOT EXISTS cloud_sync_v2(id TEXT PRIMARY KEY, payload TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)').run().catch(e => { fs63SyncReady.delete(db); throw e; }));
-    await fs63SyncReady.get(db);
+    // 108.6: cloud_sync_v2 comes from d1-schema/food_db.sql. Backups older than 180 days are deleted (at most once an hour per server), not only when full.
+    const now0 = Date.now(); if ((fs63SyncReady.get(db) || 0) < now0 - 3600e3) { fs63SyncReady.set(db, now0); await db.prepare('DELETE FROM cloud_sync_v2 WHERE updated_at<?').bind(now0 - FS63_SYNC_RETENTION).run(); }
     if (request.method === 'POST') {
       const token = fs63Token(request); if (!token) return error('unauthorized', 'A 256-bit backup key is required.', 401, {}, headers);
       let body; try { body = JSON.parse(await boundedRequest(request, FS63_SYNC_MAX + 2048)); } catch { return error('bad_request', 'Send JSON.', 400, {}, headers); }
       const data = body?.data;
       if (typeof data !== 'string' || !data || data.length > FS63_SYNC_MAX || !/^[A-Za-z0-9+/_=-]+$/.test(data)) return error('bad_request', 'The backup must be one encrypted base64 blob of at most 256 KB.', 400, {}, headers);
       const id = await fs63Sha(token), now = Date.now();
+      // 108.6: one statement decides both limits, so two backups at the same moment cannot both pass a check made before either was written:
+      // an existing backup is replaced only if it is at least FS63_SYNC_GAP old; a new one is added only while fewer than FS63_SYNC_ROWS are kept.
+      const saved = await db.prepare('INSERT INTO cloud_sync_v2(id,payload,created_at,updated_at) SELECT ?,?,?,? WHERE (SELECT COUNT(*) FROM cloud_sync_v2) < ? OR EXISTS (SELECT 1 FROM cloud_sync_v2 WHERE id=?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload, updated_at=excluded.updated_at WHERE cloud_sync_v2.updated_at <= ? RETURNING updated_at')
+        .bind(id, data, now, now, FS63_SYNC_ROWS, id, now - FS63_SYNC_GAP).first();
+      if (saved) return new Response(null, { status: 204, headers });
       const existing = await db.prepare('SELECT updated_at FROM cloud_sync_v2 WHERE id=?').bind(id).first();
-      if (existing && now - existing.updated_at < FS63_SYNC_GAP) return error('rate_limited', 'Wait a few seconds between backups.', 429, {}, { ...headers, 'Retry-After': '5' });
-      if (!existing) {
-        const count = async () => (await db.prepare('SELECT COUNT(*) AS n FROM cloud_sync_v2').first())?.n || 0;
-        if (await count() >= FS63_SYNC_ROWS) {
-          await db.prepare('DELETE FROM cloud_sync_v2 WHERE updated_at<?').bind(now - FS63_SYNC_RETENTION).run();
-          if (await count() >= FS63_SYNC_ROWS) return error('capacity', 'Backups are full. Try again later.', 503, {}, headers);
-        }
-      }
-      await db.prepare('INSERT INTO cloud_sync_v2(id,payload,created_at,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload, updated_at=excluded.updated_at').bind(id, data, now, now).run();
-      return new Response(null, { status: 204, headers });
+      if (existing) return error('rate_limited', 'Wait a few seconds between backups.', 429, {}, { ...headers, 'Retry-After': '5' });
+      return error('capacity', 'Backups are full. Try again later.', 503, {}, headers);
     }
     if (request.method === 'GET' || request.method === 'DELETE') {
       const token = fs63Token(request); if (!token) return error('unauthorized', 'A 256-bit backup key is required.', 401, {}, headers);
       const id = await fs63Sha(token);
       if (request.method === 'DELETE') { await db.prepare('DELETE FROM cloud_sync_v2 WHERE id=?').bind(id).run(); return new Response(null, { status: 204, headers }); }
       const row = await db.prepare('SELECT payload, updated_at FROM cloud_sync_v2 WHERE id=? AND updated_at>=?').bind(id, Date.now() - FS63_SYNC_RETENTION).first();
-      if (!row) return error('not_found', 'No backup found.', 404, {}, headers);
+      if (!row) { await db.prepare('DELETE FROM cloud_sync_v2 WHERE id=? AND updated_at<?').bind(id, Date.now() - FS63_SYNC_RETENTION).run(); return error('not_found', 'No backup found.', 404, {}, headers); } // an expired backup is deleted, not kept
       return json({ status: 'success', data: row.payload, updatedAt: row.updated_at }, 200, headers);
     }
     return error('method_not_allowed', 'Use GET, POST or DELETE.', 405, {}, headers);

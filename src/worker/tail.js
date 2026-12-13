@@ -12,32 +12,29 @@ async function fs63Sync(request, env) {
   if (new URL(request.url).searchParams.has('token')) return error('token_in_url_refused', 'Send the backup key in the Authorization header, never in the address.', 400);
   const db = env.FOOD_DB, headers = { 'Cache-Control': 'no-store' };
   try {
-    if (!fs63SyncReady.has(db)) fs63SyncReady.set(db, db.prepare('CREATE TABLE IF NOT EXISTS cloud_sync_v2(id TEXT PRIMARY KEY, payload TEXT NOT NULL, created_at INTEGER NOT NULL, updated_at INTEGER NOT NULL)').run().catch(e => { fs63SyncReady.delete(db); throw e; }));
-    await fs63SyncReady.get(db);
+    // 108.6: cloud_sync_v2 comes from d1-schema/food_db.sql. Backups older than 180 days are deleted (at most once an hour per server), not only when full.
+    const now0 = Date.now(); if ((fs63SyncReady.get(db) || 0) < now0 - 3600e3) { fs63SyncReady.set(db, now0); await db.prepare('DELETE FROM cloud_sync_v2 WHERE updated_at<?').bind(now0 - FS63_SYNC_RETENTION).run(); }
     if (request.method === 'POST') {
       const token = fs63Token(request); if (!token) return error('unauthorized', 'A 256-bit backup key is required.', 401, {}, headers);
       let body; try { body = JSON.parse(await boundedRequest(request, FS63_SYNC_MAX + 2048)); } catch { return error('bad_request', 'Send JSON.', 400, {}, headers); }
       const data = body?.data;
       if (typeof data !== 'string' || !data || data.length > FS63_SYNC_MAX || !/^[A-Za-z0-9+/_=-]+$/.test(data)) return error('bad_request', 'The backup must be one encrypted base64 blob of at most 256 KB.', 400, {}, headers);
       const id = await fs63Sha(token), now = Date.now();
+      // 108.6: one statement decides both limits, so two backups at the same moment cannot both pass a check made before either was written:
+      // an existing backup is replaced only if it is at least FS63_SYNC_GAP old; a new one is added only while fewer than FS63_SYNC_ROWS are kept.
+      const saved = await db.prepare('INSERT INTO cloud_sync_v2(id,payload,created_at,updated_at) SELECT ?,?,?,? WHERE (SELECT COUNT(*) FROM cloud_sync_v2) < ? OR EXISTS (SELECT 1 FROM cloud_sync_v2 WHERE id=?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload, updated_at=excluded.updated_at WHERE cloud_sync_v2.updated_at <= ? RETURNING updated_at')
+        .bind(id, data, now, now, FS63_SYNC_ROWS, id, now - FS63_SYNC_GAP).first();
+      if (saved) return new Response(null, { status: 204, headers });
       const existing = await db.prepare('SELECT updated_at FROM cloud_sync_v2 WHERE id=?').bind(id).first();
-      if (existing && now - existing.updated_at < FS63_SYNC_GAP) return error('rate_limited', 'Wait a few seconds between backups.', 429, {}, { ...headers, 'Retry-After': '5' });
-      if (!existing) {
-        const count = async () => (await db.prepare('SELECT COUNT(*) AS n FROM cloud_sync_v2').first())?.n || 0;
-        if (await count() >= FS63_SYNC_ROWS) {
-          await db.prepare('DELETE FROM cloud_sync_v2 WHERE updated_at<?').bind(now - FS63_SYNC_RETENTION).run();
-          if (await count() >= FS63_SYNC_ROWS) return error('capacity', 'Backups are full. Try again later.', 503, {}, headers);
-        }
-      }
-      await db.prepare('INSERT INTO cloud_sync_v2(id,payload,created_at,updated_at) VALUES(?,?,?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload, updated_at=excluded.updated_at').bind(id, data, now, now).run();
-      return new Response(null, { status: 204, headers });
+      if (existing) return error('rate_limited', 'Wait a few seconds between backups.', 429, {}, { ...headers, 'Retry-After': '5' });
+      return error('capacity', 'Backups are full. Try again later.', 503, {}, headers);
     }
     if (request.method === 'GET' || request.method === 'DELETE') {
       const token = fs63Token(request); if (!token) return error('unauthorized', 'A 256-bit backup key is required.', 401, {}, headers);
       const id = await fs63Sha(token);
       if (request.method === 'DELETE') { await db.prepare('DELETE FROM cloud_sync_v2 WHERE id=?').bind(id).run(); return new Response(null, { status: 204, headers }); }
       const row = await db.prepare('SELECT payload, updated_at FROM cloud_sync_v2 WHERE id=? AND updated_at>=?').bind(id, Date.now() - FS63_SYNC_RETENTION).first();
-      if (!row) return error('not_found', 'No backup found.', 404, {}, headers);
+      if (!row) { await db.prepare('DELETE FROM cloud_sync_v2 WHERE id=? AND updated_at<?').bind(id, Date.now() - FS63_SYNC_RETENTION).run(); return error('not_found', 'No backup found.', 404, {}, headers); } // an expired backup is deleted, not kept
       return json({ status: 'success', data: row.payload, updatedAt: row.updated_at }, 200, headers);
     }
     return error('method_not_allowed', 'Use GET, POST or DELETE.', 405, {}, headers);

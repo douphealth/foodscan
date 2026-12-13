@@ -30,7 +30,7 @@ async function twoInstances(env) {
 }
 
 test('108.3: two worker instances sharing the price database make ONE Open Food Facts product read inside 5.5 s, not two', async () => {
-  const db = fakeD1();
+  const db = fakeD1('prices_db.sql');
   const { reads } = await twoInstances(makeEnv({ FOODSCAN_PRICES_DB: db }));
   assert.equal(reads.length, 1, 'the second instance waited for the shared gate: ' + JSON.stringify(reads));
   const row = await db.prepare('SELECT next_allowed_ms FROM upstream_budget WHERE kind=?').bind('product').first();
@@ -46,7 +46,7 @@ test('108.3: without any D1 the per-instance budget is unchanged (each instance 
 
 test('108.3: health says the budget is globally coordinated when the price database is bound', async () => {
   const w = await instance(3);
-  const res = await w.fetch(new Request('https://food-scan.test/api/health'), makeEnv({ FOODSCAN_PRICES_DB: fakeD1() }), { waitUntil() {} });
+  const res = await w.fetch(new Request('https://food-scan.test/api/health'), makeEnv({ FOODSCAN_PRICES_DB: fakeD1('prices_db.sql') }), { waitUntil() {} });
   const b = await res.json();
   assert.equal(b.requestBudgets.globallyCoordinated, true); assert.equal(b.requestBudgets.scope, 'D1-atomic (price database)');
   assert.match(b.requestBudgets.upstreamLimits, /15 product reads and 10 searches per minute per IP/);

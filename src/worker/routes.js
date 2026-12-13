@@ -20,7 +20,8 @@ var worker_default = {
         if (!validBarcode2(page[1])) return Response.redirect(`${url.origin}/`, 302);
         const canon = canonicalCode(page[1]);
         if (canon) return Response.redirect(`${url.origin}/p/${canon}${url.search}`, 301);
-        if (request.method === "HEAD") return new Response(null, { headers: pageHeaders(url, { "X-Robots-Tag": "noindex, follow" }) });
+        // 108.6: HEAD answers what GET would (status, robots, cache headers), without the body; it was a fixed 200 "noindex" for any valid code.
+        if (request.method === "HEAD") { const out = await productPage(request, env, ctx, page[1]); return new Response(null, { status: out.status, headers: out.headers }); }
         return await productPage(request, env, ctx, page[1]);
       }
       const pair = url.pathname.match(/^\/compare\/(\d{8,14})\/(\d{8,14})\/?$/);
@@ -29,7 +30,7 @@ var worker_default = {
         if (!validBarcode2(pair[1]) || !validBarcode2(pair[2])) return Response.redirect(`${url.origin}/`, 302);
         const [a, b] = [canonicalCode(pair[1]) || pair[1], canonicalCode(pair[2]) || pair[2]];
         if (`/compare/${a}/${b}` !== url.pathname) return Response.redirect(`${url.origin}/compare/${a}/${b}${url.search}`, 301);
-        if (request.method === "HEAD") return new Response(null, { headers: pageHeaders(url, { "X-Robots-Tag": "noindex, follow" }) });
+        if (request.method === "HEAD") { const out = await comparePage(request, env, ctx, a, b); return new Response(null, { status: out.status, headers: out.headers }); }
         return await comparePage(request, env, ctx, a, b);
       }
       if (!url.pathname.startsWith("/api/")) {

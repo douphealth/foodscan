@@ -128,10 +128,7 @@ async function staleCopy(cache, staleKey) {
 var sharedBudgetReady = /* @__PURE__ */ new WeakSet();
 async function sharedReserve(db, kind) {
   const now = Date.now(), gap = kind === "product" ? 5500 : 8e3;
-  if (!sharedBudgetReady.has(db)) {
-    await db.prepare("CREATE TABLE IF NOT EXISTS upstream_budget(kind TEXT PRIMARY KEY, next_allowed_ms INTEGER NOT NULL DEFAULT 0)").bind().run();
-    sharedBudgetReady.add(db);
-  }
+  // 108.6: upstream_budget comes from d1-schema/prices_db.sql (present on the live database); a missing table makes this throw and the read is refused.
   const allowed = await db.prepare("UPDATE upstream_budget SET next_allowed_ms=? WHERE kind=? AND next_allowed_ms<=? RETURNING next_allowed_ms").bind(now + gap, kind, now).first();
   if (allowed) return null;
   const seeded = await db.prepare("INSERT INTO upstream_budget(kind,next_allowed_ms) VALUES(?,?) ON CONFLICT(kind) DO NOTHING RETURNING next_allowed_ms").bind(kind, now + gap).first();

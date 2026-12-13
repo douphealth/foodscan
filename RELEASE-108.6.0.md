@@ -2,7 +2,7 @@
 
 Base: 108.5.0 (`main` 8efbe22, live since 11 Dec 2026). Tests: 340 of 340 (`node --test qa/*.test.mjs`), price linker 8 of 8, `node build.mjs --check` OK, deploy check passed on the extracted zip in `wrangler pages dev` and on the branch preview.
 
-## Fixed (each with a regression test in `qa/release1086.test.mjs` that fails on 108.5.0)
+## Fixed (each with a regression test in `qa/release1086.test.mjs`; all 13 fail on 108.5.0)
 
 1. **Open Food Facts limit when the shared database fails** (`src/worker/core.js`, `reserveRead`).
    108.3.0 keeps one shared limit for all worker instances in the price database. If that database could not be read, every
@@ -13,6 +13,31 @@ Base: 108.5.0 (`main` 8efbe22, live since 11 Dec 2026). Tests: 340 of 340 (`node
 2. **`/products/<code>` answered 503 for as long as the public catalogue is off** (`src/worker/catalog-extension.js`), and 404
    for a barcode without an approved public page. Both now send a 302 to the working `/p/<code>` page. `/p/` names `/products/`
    as canonical only when an approved public page exists, so the two never point at each other.
+
+3. **Web price search could spend with a zero or invalid budget** (`src/worker/webprices.js`, `fsWebSpend`). With
+   `FS_WEB_DAILY_LIMIT=0` the first lookup of each day still inserted the day's row and was allowed; `""`, `abc` or `-1` did the
+   same. Now 0 spends nothing, and a value that is not a whole number ≥ 0 counts as 0 (logged once).
+4. **Duplicate paid searches** (`fsWebLookup`). The `deep=1` follow-up never joined a search already running and paid for a second
+   one; two servers asked for the same product at once each paid too. Now the follow-up joins the running search, and a claim row in
+   D1 (`foodscan_web_claims`, held at most 60 s) lets one server search while the others wait for its answer in the shared cache.
+5. **Spend protection** (`fsWebRun`): after 3 provider failures within 5 minutes a server stops calling the provider for 10 minutes
+   (each failed call had spent budget); one address may start at most 5 paid searches an hour per server (kept in memory only).
+6. **HEAD answers** (`routes.js`, `prices.js`). HEAD on `/p/` and `/compare/` was a fixed 200 "noindex" for any valid barcode; on
+   `/api/prices/*` a fixed 200 with no content type, even for unknown paths and bad barcodes. HEAD now gives the status and headers
+   GET would (product pages run the same code without the body; the price API checks the path and barcode without upstream work).
+7. **Unbounded reads** (`prices.js`, `webprices.js`). Fourteen upstream reads (Open Prices, observatory and shop pages, seed and
+   shard files, signed remote data, Firecrawl, webclaw, Anthropic) read the whole body before checking its size, or never checked it.
+   They now stop reading at a cap: twice the old character limit in bytes where there was one (the old check still applies, so
+   nothing it accepted is refused); 5 MB for the uncapped Open Prices read, 8 MB for Firecrawl and webclaw, 2 MB for Anthropic.
+   Four request bodies sent by visitors (price import, outcome, link review, confirm) were also read whole; they now stop at
+   360 KB, 1.2 KB and 4 KB.
+8. **Backups** (`tail.js`; off on live: needs `FOODSCAN_SYNC=1` and `FOOD_DB`). The 5-second gap and the 20,000-backup capacity were
+   checked before writing, so two requests at once both passed; one conditional statement now decides both. Backups older than
+   180 days were deleted only when the table was full; they are now deleted at most hourly per server, and on a read that finds one.
+9. **Tables created at request time** (`core.js`, `prices.js`, `webprices.js`, `tail.js`). Every table now comes from
+   `d1-schema/*.sql`; the live price database already has all of them except the new `foodscan_web_claims`, which matters only once
+   web search is turned on (run `prices_db.sql` again first; without it no paid search starts). Tests build their databases from the
+   same files (`fakeD1('prices_db.sql')`).
 
 ## Speed
 

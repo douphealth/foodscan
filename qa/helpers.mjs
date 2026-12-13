@@ -95,8 +95,10 @@ export function signedRemote(url, files, { built = new Date().toISOString(), tam
 
 /** A D1-compatible database over real SQLite (node:sqlite): prepare(sql).bind(...).first()/run()/all(), like Cloudflare's binding. */
 import { DatabaseSync } from 'node:sqlite';
-export function fakeD1() {
+/** schema: a d1-schema/*.sql file to run first, as a real setup does (108.6: the worker no longer creates tables at request time). */
+export function fakeD1(schema) {
   const db = new DatabaseSync(':memory:');
+  if (schema) db.exec(fs.readFileSync(path.join(ROOT, 'd1-schema', schema), 'utf8'));
   // like D1: run/first/all work after bind(...) and, for statements without parameters, directly
   const bound = (st, p) => ({
     first: async () => { const r = st.get(...p); return r === undefined ? null : { ...r }; },
