@@ -1,8 +1,8 @@
 # FoodScan 108.6.0
 
-Base: 108.5.0 (`main` 8efbe22, live since 11 Dec 2026). Tests: 340 of 340 (`node --test qa/*.test.mjs`), price linker 8 of 8, `node build.mjs --check` OK, deploy check passed on the extracted zip in `wrangler pages dev` and on the branch preview.
+Base: 108.5.0 (`main` 8efbe22, live since 11 Dec 2026). Tests: 351 of 351 (`node --test qa/*.test.mjs`), price linker 8 of 8, `node build.mjs --check` OK, deploy check passed on the extracted zip in `wrangler pages dev` and on the branch preview.
 
-## Fixed (each with a regression test in `qa/release1086.test.mjs`; all 13 fail on 108.5.0)
+## Fixed (each with a regression test in `qa/release1086.test.mjs`; all 14 fail on 108.5.0, each on its own assertion)
 
 1. **Open Food Facts limit when the shared database fails** (`src/worker/core.js`, `reserveRead`).
    108.3.0 keeps one shared limit for all worker instances in the price database. If that database could not be read, every

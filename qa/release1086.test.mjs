@@ -179,3 +179,14 @@ test('108.6: a huge request body is not read to the end (the price endpoints sto
   assert.equal(res.status, 400);
   assert.ok(pulled < 5, `stopped after ${pulled} of ${total} chunks`);
 });
+
+test('108.6: an oversized Open Prices answer is not read to the end (upstream reads stop at their cap)', async () => {
+  const w = await instance(19), env = makeEnv(), code = gtin('400000000014');
+  const pulls = [], chunk = new Uint8Array(64 * 1024).fill(32), total = 160; // 10 MB of spaces per answer, no Content-Length
+  const huge = () => { const i = pulls.push(0) - 1; return new Response(new ReadableStream({ pull(c) { if (pulls[i] >= total) return c.close(); pulls[i]++; c.enqueue(chunk); } }), { headers: { 'Content-Type': 'application/json' } }); };
+  const res = await withNetwork([[/prices\.openfoodfacts\.org/, async () => huge()], [/./, async () => new Response('not in this test', { status: 404 })]],
+    () => w.fetch(new Request(`https://food-scan.test/api/prices/compare?barcode=${code}&fresh=1`, { headers: { 'CF-Connecting-IP': '203.0.113.219' } }), env, { waitUntil() {} }));
+  await res.json(); // still a JSON answer
+  assert.ok(pulls.length > 0, 'Open Prices was asked');
+  assert.ok(pulls.every(n => n <= 80), `each answer stopped at the 5 MB cap (chunks read: ${pulls.join(', ')} of ${total})`);
+});
