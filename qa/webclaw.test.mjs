@@ -35,7 +35,7 @@ test('the verifier still applies: another pack size than the label is refused', 
 test('WEBCLAW_API_KEY alone switches the search on (no Firecrawl, no Anthropic); a Cyprus or B2B page never counts; the price shows on the card', async () => {
   assert.equal(W.fsWebConfigured({ FOODSCAN_PRICES_DB: {}, WEBCLAW_API_KEY: 'x' }), true);
   assert.equal(W.fsWebConfigured({ FOODSCAN_PRICES_DB: {}, FIRECRAWL_API_KEY: 'x' }), false);
-  const db = fakeD1(); db.exec(read('d1-schema/prices_db.sql'));
+  const db = fakeD1('prices_db.sql'); db.exec(read('d1-schema/prices_db.sql'));
   const env = makeEnv({ FOODSCAN_PRICE_DATA_URL: 'off', FOODSCAN_PRICES_DB: db, WEBCLAW_API_KEY: 'test-key' });
   const calls = [], scraped = [];
   const pages = { 'https://www.kiosk-example.gr/p/3605': "# LAY'S CHORIZO & ONION 95gr\n- **Model:** 5201024005438\n1,80€\nΧωρίς ΦΠΑ: 1,80€" };

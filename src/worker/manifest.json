@@ -79,28 +79,28 @@
   },
   {
    "file": "src/worker/core.js",
-   "lines": 712,
-   "bytes": 39975
+   "lines": 717,
+   "bytes": 40762
   },
   {
    "file": "src/worker/prices.js",
-   "lines": 1748,
-   "bytes": 170939
+   "lines": 1754,
+   "bytes": 173146
   },
   {
    "file": "src/worker/webprices.js",
-   "lines": 465,
-   "bytes": 43350
+   "lines": 526,
+   "bytes": 47713
   },
   {
    "file": "src/worker/routes.js",
-   "lines": 940,
-   "bytes": 64550
+   "lines": 941,
+   "bytes": 64848
   },
   {
    "file": "src/worker/catalog-extension.js",
-   "lines": 400,
-   "bytes": 41432
+   "lines": 403,
+   "bytes": 41751
   },
   {
    "file": "src/worker/og-render.js",
@@ -114,9 +114,9 @@
   },
   {
    "file": "src/worker/tail.js",
-   "lines": 133,
-   "bytes": 12086
+   "lines": 130,
+   "bytes": 12447
   }
  ],
- "sha256": "06da36f1437a963e21fcda0fd75e315efe07672b2e43db311adef3eebf795382"
+ "sha256": "49cae9c7088a08d972773e8917eb6797e89d9d8316f85b8c40893e35969c8466"
 }

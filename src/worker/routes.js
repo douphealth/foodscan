@@ -20,7 +20,8 @@ var worker_default = {
         if (!validBarcode2(page[1])) return Response.redirect(`${url.origin}/`, 302);
         const canon = canonicalCode(page[1]);
         if (canon) return Response.redirect(`${url.origin}/p/${canon}${url.search}`, 301);
-        if (request.method === "HEAD") return new Response(null, { headers: pageHeaders(url, { "X-Robots-Tag": "noindex, follow" }) });
+        // 108.6: HEAD answers what GET would (status, robots, cache headers), without the body; it was a fixed 200 "noindex" for any valid code.
+        if (request.method === "HEAD") { const out = await productPage(request, env, ctx, page[1]); return new Response(null, { status: out.status, headers: out.headers }); }
         return await productPage(request, env, ctx, page[1]);
       }
       const pair = url.pathname.match(/^\/compare\/(\d{8,14})\/(\d{8,14})\/?$/);
@@ -29,7 +30,7 @@ var worker_default = {
         if (!validBarcode2(pair[1]) || !validBarcode2(pair[2])) return Response.redirect(`${url.origin}/`, 302);
         const [a, b] = [canonicalCode(pair[1]) || pair[1], canonicalCode(pair[2]) || pair[2]];
         if (`/compare/${a}/${b}` !== url.pathname) return Response.redirect(`${url.origin}/compare/${a}/${b}${url.search}`, 301);
-        if (request.method === "HEAD") return new Response(null, { headers: pageHeaders(url, { "X-Robots-Tag": "noindex, follow" }) });
+        if (request.method === "HEAD") { const out = await comparePage(request, env, ctx, a, b); return new Response(null, { status: out.status, headers: out.headers }); }
         return await comparePage(request, env, ctx, a, b);
       }
       if (!url.pathname.startsWith("/api/")) {
@@ -75,7 +76,7 @@ var worker_default = {
           recovery: d1 ? "edge-cache+d1-snapshots+saved-records+browser-read" : "edge-stale-and-saved-records+browser-read",
           serverDeadlineMs: DEADLINE_MS,
           features: ["isolated-catalogue-file-recovery", "compact-catalogue-routing", "missing-category-recovery", "same-use-comparison-guards", "complete-batch-record-reuse", "bounded-preview-enrichment", "shared-grade-decision-v59", "verified-alternatives-before-render", "country-filtered-paginated-discovery", "accurate-percentage-bars", ...FSC_ENABLED(env) ? ['approved-public-products', 'branded-social-png', 'privacy-first-battles', 'seven-discovery-challenge', 'catalog-sitemap-v2', 'queue-producer'] : [], "share-funnel-v2", "compare-pages", "server-rendered-reports", "product-sitemap", "durable-index-v5", "conflicting-grade-withholding", "negative-nutrition-guard", "verified-2023-points", "localized-ingredient-evidence", "confirmed-missing-backoff", "shared-upstream-cooldown", "price-comparison-evidence-v67", "licensed-price-feed-import-optional", "browser-product-fallback", "catalogue-live-fallback", "stale-catalogue-refresh", "cheap-head"],
-          requestBudgets: { scope: d1 ? "D1-atomic" : sharedBudgetDb(env) ? "D1-atomic (price database)" : "worker-instance", productPerMinute: d1 || sharedBudgetDb(env) ? 10 : PRODUCT_MINUTE, searchPerMinute: d1 || sharedBudgetDb(env) ? 7 : SEARCH_MINUTE, searchIndexPerMinute: d1 ? 7 : INDEX_MINUTE, globallyCoordinated: Boolean(d1 || sharedBudgetDb(env)), upstreamLimits: "Open Food Facts: 15 product reads and 10 searches per minute per IP address", overflow: "browser reads the product directly from Open Food Facts" },
+          requestBudgets: { scope: d1 ? "D1-atomic" : sharedBudgetDb(env) ? "D1-atomic (price database)" : "worker-instance", productPerMinute: d1 || sharedBudgetDb(env) ? 10 : PRODUCT_MINUTE, searchPerMinute: d1 || sharedBudgetDb(env) ? 7 : SEARCH_MINUTE, searchIndexPerMinute: d1 ? 7 : INDEX_MINUTE, globallyCoordinated: Boolean(d1 || sharedBudgetDb(env)), sharedGate: d1 ? "index" : sharedBudgetDb(env) ? sharedGateState() : "none", upstreamLimits: "Open Food Facts: 15 product reads and 10 searches per minute per IP address", overflow: "browser reads the product directly from Open Food Facts" },
           notes: [d1 ? "Index-first mode: the catalogue answers first; empty answers fall back to the live search unless FOODSCAN_REQUIRE_INDEX=1." : "The bundled Greek catalogue works without D1. Live lookup is used only when needed or explicitly requested.", "Open Food Facts records are community-reported and may be incomplete.", ...!env.CONTACT_EMAIL ? ["Set CONTACT_EMAIL to identify this app to Open Food Facts."] : []]
         });
       }

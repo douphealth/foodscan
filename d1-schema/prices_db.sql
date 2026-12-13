@@ -17,6 +17,8 @@ CREATE TABLE IF NOT EXISTS foodscan_pk_links(ean TEXT NOT NULL, pk_id TEXT NOT N
 -- 84: AI web price search (created on first use by the worker too; listed here so one run of this file sets the database up completely)
 CREATE TABLE IF NOT EXISTS foodscan_web_prices(barcode TEXT NOT NULL, market TEXT NOT NULL, status TEXT NOT NULL, payload TEXT NOT NULL, checked_at INTEGER NOT NULL, expires_at INTEGER NOT NULL, PRIMARY KEY(barcode, market));
 CREATE TABLE IF NOT EXISTS foodscan_web_budget(day TEXT PRIMARY KEY, n INTEGER NOT NULL);
+-- 108.6: one paid web search per product and country at a time, across all servers (claim held for at most 60 s).
+CREATE TABLE IF NOT EXISTS foodscan_web_claims(barcode TEXT NOT NULL, market TEXT NOT NULL, claimed_until INTEGER NOT NULL, PRIMARY KEY(barcode, market));
 
 -- 91: shared shopper confirmations. The observatory (posokanei.gov.gr) prices ~10,000 products in about ten chains but publishes no barcodes.
 -- When shoppers holding a pack confirm that a barcode is one of the observatory products FoodScan offered for it ("This is it"), each vote is

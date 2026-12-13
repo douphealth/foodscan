@@ -103,11 +103,11 @@ test('backup: only FoodScan files with FoodScan keys are restored', () => {
 test('wiring: the page loads the card, the service worker caches it, the worker is bypassed, the 7-food shelf uses the current engine', () => {
   const html = read('index.html');
   assert.equal((html.match(/\/daily-v98\.css/g) || []).length, 1);
-  assert.equal((html.match(/<script type="module" src="\/daily-v98\.js">/g) || []).length, 1);
+  assert.equal((html.match(/<script type="module" src="\/daily-v98\.js"[^>]*>/g) || []).length, 1);
   assert.doesNotMatch(html, /verified nutrition grades/i, 'the site never claims laboratory-verified grades');
   const sw = read('sw.js');
   for (const f of ['/daily-v98.js', '/daily-v98-core.mjs', '/daily-v98.css']) assert.ok(sw.includes(`'${f}'`), f + ' is precached');
-  assert.match(sw, /const CACHE = 'foodscan-108\.5\.0'/);
+  assert.match(sw, /const CACHE = 'foodscan-108\.6\.0'/);
   const routes = JSON.parse(read('_routes.json'));
   for (const f of ['/daily-v98.js', '/daily-v98-core.mjs', '/daily-v98.css']) assert.ok(routes.exclude.includes(f), f + ' bypasses the worker');
   assert.match(read('_headers'), /\/daily-v98-core\.mjs\n {2}Content-Type: text\/javascript/);

@@ -22,7 +22,7 @@ function fakes({ pages = [{ url: 'https://www.marche-plus.fr/p/nutella-400g', ti
   ] };
 }
 const envWith = (db, extra = {}) => makeEnv({ FIRECRAWL_API_KEY: 'fc-test', ANTHROPIC_API_KEY: 'sk-ant-test', FOODSCAN_PRICES_DB: db, FS_WEB_WAIT_MS: '3000', ...extra });
-const run = (f, o = {}) => compare(CODE, { market: 'FR', items: [], env: envWith(o.db || fakeD1(), o.env), extra: f.handlers, ...o.args });
+const run = (f, o = {}) => compare(CODE, { market: 'FR', items: [], env: envWith(o.db || fakeD1('prices_db.sql'), o.env), extra: f.handlers, ...o.args });
 
 test('a verified shop price is shown as a current, rankable price with its shop, link and date', async () => {
   const f = fakes(); const { body } = await run(f);
@@ -55,7 +55,7 @@ test('a generic .com shop is accepted only when the page itself says the country
   const { body } = await run(f); assert.equal(body.offers.filter(x => x.id.startsWith('ws:')).length, 1);
 });
 test('answers are cached in D1: the second look makes no Firecrawl or Claude call; a rescan inside 30 minutes does not search again', async () => {
-  const db = fakeD1(), f = fakes();
+  const db = fakeD1('prices_db.sql'), f = fakes();
   await run(f, { db }); assert.equal(f.calls.anthropic, 1);
   const again = await run(f, { db, args: { fresh: true } }); assert.equal(f.calls.anthropic, 1); assert.equal(f.calls.firecrawl, 1);
   assert.equal(again.body.offers.filter(x => x.id.startsWith('ws:')).length, 1); assert.equal(again.body.providers.webSearch.cached, true);
@@ -63,7 +63,7 @@ test('answers are cached in D1: the second look makes no Firecrawl or Claude cal
 });
 test('it is off without all three of FIRECRAWL_API_KEY, ANTHROPIC_API_KEY and the prices D1 binding (no calls, provider disabled)', async () => {
   for (const env of [{ FIRECRAWL_API_KEY: undefined }, { ANTHROPIC_API_KEY: undefined }, { FOODSCAN_PRICES_DB: undefined }]) {
-    const f = fakes(); const { body } = await compare(CODE, { market: 'FR', env: { ...envWith(fakeD1()), ...env }, extra: f.handlers });
+    const f = fakes(); const { body } = await compare(CODE, { market: 'FR', env: { ...envWith(fakeD1('prices_db.sql')), ...env }, extra: f.handlers });
     assert.equal(f.calls.firecrawl + f.calls.anthropic, 0); assert.equal(body.providers.webSearch.status, 'disabled');
   }
 });
@@ -72,14 +72,14 @@ test('it is not used when the cheap sources already have a current price (no cos
   const { body } = await run(f, { args: { items } }); assert.equal(f.calls.firecrawl + f.calls.anthropic, 0); assert.equal(body.summary.lowestCurrentPrice, 3.5);
 });
 test('spending is capped: after FS_WEB_DAILY_LIMIT new lookups the next one is refused without calling the model, and is not cached as an answer', async () => {
-  const db = fakeD1(), f = fakes();
+  const db = fakeD1('prices_db.sql'), f = fakes();
   await compare('5449000214911', { market: 'FR', env: envWith(db, { FS_WEB_DAILY_LIMIT: '1' }), extra: f.handlers });
   const second = await compare(CODE, { market: 'FR', env: envWith(db, { FS_WEB_DAILY_LIMIT: '1' }), extra: f.handlers });
   assert.equal(f.calls.anthropic <= 1, true); assert.equal(second.body.providers.webSearch.status, 'unavailable');
   assert.equal(await db.prepare('SELECT COUNT(*) AS n FROM foodscan_web_prices WHERE barcode=?').bind(CODE.padStart(14, '0')).first().then(r => r.n), 0);
 });
 test('a slow search answers "pending" first; deep=1 waits for it, and the finished answer is then cached', async () => {
-  const db = fakeD1(), f = fakes({ modelDelay: 400 });
+  const db = fakeD1('prices_db.sql'), f = fakes({ modelDelay: 400 });
   const first = await compare(CODE, { market: 'FR', env: envWith(db, { FS_WEB_WAIT_MS: '50' }), extra: f.handlers });
   assert.equal(first.body.providers.webSearch.reason, 'pending'); assert.equal(first.res.headers.get('cache-control'), 'no-store'); assert.equal(first.body.offers.filter(x => x.id.startsWith('ws:')).length, 0);
   const deep = await compare(CODE, { market: 'FR', deep: true, env: envWith(db, { FS_WEB_WAIT_MS: '50', FS_WEB_DEEP_WAIT_MS: '5000' }), extra: f.handlers });
@@ -87,7 +87,7 @@ test('a slow search answers "pending" first; deep=1 waits for it, and the finish
 });
 test('a search or model failure is "unavailable" (never "no price"), is remembered for 2 hours, and the rest of the answer still arrives', async () => {
   const f = fakes(); f.handlers[2] = [/api\.anthropic\.com/, async () => new Response('{"error":{"type":"overloaded_error"}}', { status: 529 })];
-  const db = fakeD1(); const { body, res } = await run(f, { db }); assert.equal(res.status, 200); assert.equal(body.providers.webSearch.status, 'unavailable');
+  const db = fakeD1('prices_db.sql'); const { body, res } = await run(f, { db }); assert.equal(res.status, 200); assert.equal(body.providers.webSearch.status, 'unavailable');
   const row = await db.prepare('SELECT status, expires_at - checked_at AS ttl FROM foodscan_web_prices').bind().first(); assert.equal(row.ttl, 2 * 3600e3);
 });
 test('the verifier itself: raised cents need the per-kg price; 2 x 100 g is not 200 g; a variant ("zero", "light") must match', () => {
@@ -105,7 +105,7 @@ test('the verifier itself: raised cents need the per-kg price; 2 x 100 g is not 
 });
 
 test('a small chip (a better choice under another product) never starts the paid web search: web=0, and its answer is cached apart from the full one', async () => {
-  const f = fakes(); const env = envWith(fakeD1());
+  const f = fakes(); const env = envWith(fakeD1('prices_db.sql'));
   const worker = await (await import('./helpers.mjs')).loadWorker(); const { withNetwork, fakeOpenPrices } = await import('./helpers.mjs');
   const ask = qs => withNetwork([...fakeOpenPrices([]).handlers, ...f.handlers], async () => (await worker.fetch(new Request(`https://food-scan.test/api/prices/compare?barcode=${CODE}&market=FR&${qs}`, { headers: { 'CF-Connecting-IP': '203.0.113.' + (Math.random() * 200 | 0) } }), env, { waitUntil() {} })).json());
   const chip = await ask('web=0&fresh=1'); assert.equal(f.calls.anthropic + f.calls.firecrawl, 0); assert.equal(chip.providers.webSearch.status, 'disabled');

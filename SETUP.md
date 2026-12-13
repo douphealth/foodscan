@@ -21,6 +21,8 @@ The table definitions are tested on real SQLite against the exact statements the
 **Workers & Pages → your project → Settings → Bindings → Add → D1 database.** Variable name exactly `FOODSCAN_PRICES_DB` (or `FOOD_DB`, `FOODSCAN_PUBLIC_DB`), choose the database. Add it for **Production** (and Preview if you test there).
 Bind `FOOD_DB` only after `food_db.sql` has been run: binding it switches the server product cache on at once.
 
+Since 108.6 the server never creates tables at request time: every table comes from these files. After upgrading, run `prices_db.sql` once more before turning web price search on (it adds `foodscan_web_claims`, which lets only one server pay for a search of the same product at a time); without that table no paid search starts.
+
 ## 3. Shared confirmations (needs only `FOODSCAN_PRICES_DB`)
 On as soon as the database is bound (step 2) and `prices_db.sql` has been run (it creates `foodscan_obs_votes` and `foodscan_obs_links`). Recommended: **Settings → Variables and Secrets → Add** a *Secret* `FS_CONFIRM_SALT` with a long random string (it salts the hash that tells voters apart; no IP address is ever stored). Optional plain variable `FS_CONFIRM_MIN` (confirmations needed, default 2, 2 to 10). Check: `POST /api/prices/confirm` answers 422 or 400 instead of 503 `not_configured`.
 
@@ -60,7 +62,7 @@ The next run of the *Refresh prices* workflow signs everything it publishes (`in
 Bindings and secrets apply to the **next deployment**: Deployments → the latest → **Retry deployment**. Then:
 ```bash
 curl -s https://YOUR-SITE/api/prices/status | grep -o '"webSearch":"[^"]*"'
-node verify-deploy.mjs https://YOUR-SITE 108.5.0
+node verify-deploy.mjs https://YOUR-SITE 108.6.0
 ```
 
 ## What the web search does, and what it costs

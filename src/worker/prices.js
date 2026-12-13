@@ -426,7 +426,7 @@ async function fsPriceAdminImport(request,env) {
   if(!given||x!==0)return fsPriceJson({error:'unauthorized'},401);
   if(Number(request.headers.get('Content-Length')||0)>180000)return fsPriceJson({error:'too_large'},413);
   let text;
-  try{ text=await request.text();if(text.length>180000)throw new Error('large');}catch{return fsPriceJson({error:'too_large'},413);}
+  try{ text=await boundedRequest(request,360000);if(text.length>180000)throw new Error('large');}catch{return fsPriceJson({error:'too_large'},413);} // 108.6: stops reading past the cap
   let body;try{body=JSON.parse(text);}catch{return fsPriceJson({error:'bad_json'},400);}
   if(!body||!Array.isArray(body.records)||body.records.length<1||body.records.length>100)return fsPriceJson({error:'invalid_batch'},400);
   const source={id:fsPriceText(body.source_id,60),label:fsPriceText(body.source_label,80),license:fsPriceText(body.license_ref,120)};
@@ -499,7 +499,7 @@ async function fsOpWithDelta(code, scope, env, request, snap) {
     try {
       const res = await fetch(`${FS_PRICE_UPSTREAM}?product_code__in=${codes.map(encodeURIComponent).join(',')}&created__gte=${encodeURIComponent(snap.cutoff)}&size=100&page=${n}&order_by=-date`, {headers, redirect:'follow', signal:AbortSignal.timeout(3500)});
       if (!res.ok) return {status:res.status === 429 ? 'rate_limited' : 'unavailable', items:[]};
-      const data = JSON.parse(await res.text());
+      const data = JSON.parse(await limitedText(res, 5000000)); // 108.6: read with a cap (same service as the 2.5 M-character page read below)
       return Array.isArray(data?.items) ? {status:'available', items:data.items, total:Number(data.total) || data.items.length} : {status:'unavailable', items:[]};
     } catch { return {status:'unavailable', items:[]}; }
   };
@@ -521,7 +521,7 @@ async function fsPriceOpenLive(code, scope, env, request) {
       const res = await fetch(`${FS_PRICE_UPSTREAM}?product_code=${encodeURIComponent(candidate)}&size=100&page=${n}&order_by=-date${extra}`, {headers, redirect:'follow', signal:AbortSignal.timeout(4500)});
       if (res.status === 429) return {status:'rate_limited', items:[], httpStatus:429};
       if (!res.ok) return {status:'unavailable', items:[], httpStatus:res.status};
-      const raw = await res.text();
+      let raw; try { raw = await limitedText(res, 5000000); } catch { return {status:'unavailable', items:[]}; } // 108.6: stop reading past the cap
       if (raw.length > 2500000) return {status:'unavailable', items:[]};
       const data = JSON.parse(raw);
       const list = Array.isArray(data?.items) ? data.items : null;
@@ -651,7 +651,7 @@ function fsGrSeedFile(request, env, key, file, check) {
     const task = (async () => {
       const res = await env.ASSETS.fetch(new Request(new URL(FS_GR_SEED_ROOT + file, request.url)));
       if (!res.ok) throw new Error('seed_missing');
-      const raw = await res.text(); if (raw.length > 3 * 1024 * 1024) throw new Error('seed_too_large');
+      const raw = await limitedText(res, 6 * 1024 * 1024).catch(() => { throw new Error('seed_too_large'); }); if (raw.length > 3 * 1024 * 1024) throw new Error('seed_too_large');
       const data = JSON.parse(raw); if (!check(data)) throw new Error('seed_invalid');
       return data;
     })();
@@ -682,7 +682,7 @@ function fsGrSeedLegacyV79(request, env, id) {
     const task = (async () => {
       const res = await env.ASSETS.fetch(new Request(new URL(FS_GR_SEED_ROOT + def.file, request.url)));
       if (!res.ok) throw new Error('seed_missing');
-      const raw = await res.text(); if (raw.length > 3 * 1024 * 1024) throw new Error('seed_too_large');
+      const raw = await limitedText(res, 6 * 1024 * 1024).catch(() => { throw new Error('seed_too_large'); }); if (raw.length > 3 * 1024 * 1024) throw new Error('seed_too_large');
       const data = JSON.parse(raw); if (![1, 2].includes(data?.schema) || !data.products || !fsPriceISO(data.source?.snapshot)) throw new Error('seed_invalid');
       return data;
     })();
@@ -715,7 +715,7 @@ async function fsGrLiveCheck(def, path, code, now=Date.now()) {
     const res = await fetch(def.url.replace(/\/$/, '') + path, {headers:{'Accept':'text/html','User-Agent':`FoodScan/${FS_PRICE_VERSION} (+https://food-scan.gearuptofit.com/how/; one product page per scan)`}, redirect:'manual', signal:AbortSignal.timeout(2500)});
     if (res.status === 404 || res.status === 410) { await res.body?.cancel(); return {status:'gone'}; }
     if (!res.ok) { await res.body?.cancel(); return {status:'unavailable', http:res.status}; }
-    const html = await res.text(); if (html.length > 3000000) return {status:'unavailable'};
+    let html; try { html = await limitedText(res, 6000000); } catch { return {status:'unavailable'}; } if (html.length > 3000000) return {status:'unavailable'};
     const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/); if (!m) return {status:'unavailable', reason:'no_product_data'};
     let pp = null; try { pp = JSON.parse(m[1])?.props?.pageProps || null; } catch { return {status:'unavailable', reason:'bad_product_data'}; }
     const list = [...['productSelected','product'].map(k => pp?.[k]).filter(x => x && typeof x === 'object'), ...Object.values(pp?.staticProducts || {}).flat()].filter(x => x && typeof x === 'object');
@@ -750,7 +750,7 @@ async function fsGrLiveHtml(def, path, code, now=Date.now()) {
       res = await get(to.href);
     }
     if (!res.ok) { await res.body?.cancel(); return {status:'unavailable', http:res.status}; }
-    const html = await res.text(); if (html.length > 3000000) return {status:'unavailable'};
+    let html; try { html = await limitedText(res, 6000000); } catch { return {status:'unavailable'}; } if (html.length > 3000000) return {status:'unavailable'};
     const key = fsPriceKey(code), same = b => /^\d{8,14}$/.test(String(b || '')) && fsPriceKey(String(b)) === key;
     let codes = [], prices = [], available = true;
     if (def.live === 'microdata') {
@@ -1134,7 +1134,7 @@ async function fsRemoteManifestLoad(env, base) {
   if (!pub) return fail('disabled_no_key', 'FOODSCAN_PRICE_DATA_PUBKEY is not set: only the bundled price data is used');
   let res; try { res = await fetch(base + '/integrity.json', {signal:AbortSignal.timeout(1500), headers:{'Accept':'application/json'}, cf:{cacheEverything:true, cacheTtlByStatus:{'200-299':300, '404':60, '500-599':0}}}); } catch { return fail('unreachable'); }
   if (!res.ok) return fail(res.status === 404 ? 'no_manifest' : 'unreachable', 'http_' + res.status);
-  let m; try { const raw = await res.text(); if (raw.length > 512 * 1024) return fail('invalid', 'too_large'); m = JSON.parse(raw); } catch { return fail('invalid', 'json'); }
+  let m; try { let raw; try { raw = await limitedText(res, 1024 * 1024); } catch { return fail('invalid', 'too_large'); } if (raw.length > 512 * 1024) return fail('invalid', 'too_large'); m = JSON.parse(raw); } catch { return fail('invalid', 'json'); }
   if (typeof m?.signed !== 'string' || typeof m?.sig !== 'string') return fail('invalid', 'unsigned');
   let ok = false;
   try {
@@ -1174,7 +1174,7 @@ async function fsRemoteJSON(env, name, maxBytes = 4 * 1024 * 1024, ttl = 1800) {
   const want = m.files[name]; if (!want) return drop(early);
   const res = (early && m.base === base ? await early : null) || await get(m.base);
   if (!res.ok) { await res.body?.cancel(); return null; }
-  const buf = await res.arrayBuffer(); if (buf.byteLength > maxBytes) return null;
+  const buf = await fsLimitedBytes(res, maxBytes); if (!buf) return null; // 108.6: stops reading past maxBytes
   if (fsHex(await crypto.subtle.digest('SHA-256', buf)) !== want) { fsRemoteState.mismatches++; return null; }
   return JSON.parse(new TextDecoder().decode(buf));
 }
@@ -1195,7 +1195,7 @@ async function fsV80Read(request, env, bundledPath, remoteName, validate, stamp,
   const own = async () => {
     const res = await env.ASSETS.fetch(new Request(new URL(bundledPath, request.url)));
     if (!res.ok) throw new Error('missing');
-    const raw = await res.text(); if (raw.length > 4 * 1024 * 1024) throw new Error('too_large');
+    const raw = await limitedText(res, 8 * 1024 * 1024).catch(() => { throw new Error('too_large'); }); if (raw.length > 4 * 1024 * 1024) throw new Error('too_large');
     const data = JSON.parse(raw); if (!validate(data)) throw new Error('invalid'); return data;
   };
   const remote = async () => { // 101: signed manifest + SHA-256 per file (fsRemoteJSON)
@@ -1303,7 +1303,7 @@ async function fsPriceLinkReview(request, env) {
     if (request.method === 'GET') { const r = await db.prepare("SELECT ean, pk_id, confirmations, disputes, updated_at FROM foodscan_obs_links WHERE status='pending_review' ORDER BY updated_at DESC LIMIT 200").all();
       return fsPriceJson({pending:r.results || [], min:fsConfirmMin(env)}); }
     if (request.method !== 'POST') return fsPriceJson({error:'method_not_allowed'}, 405, {Allow:'GET, POST'});
-    let body = null; try { body = await request.json(); } catch {}
+    let body = null; try { body = JSON.parse(await boundedRequest(request, 4096)); } catch {} // 108.6: capped read
     const code = String(body?.barcode || ''); if (!fsPriceValidBarcode(code) || typeof body?.approve !== 'boolean') return fsPriceJson({error:'invalid_query', message:'Send {barcode, approve: true | false}.'}, 400);
     const key = fsPriceKey(code), cur = await db.prepare('SELECT status, confirmations FROM foodscan_obs_links WHERE ean=?').bind(key).first();
     if (!cur || cur.status !== 'pending_review') return fsPriceJson({error:'not_pending', status:cur?.status || null}, 409);
@@ -1317,7 +1317,7 @@ async function fsPriceConfirm(request, env) {
   if (request.method !== 'POST') return fsPriceJson({error:'method_not_allowed'}, 405, {Allow:'POST'});
   const db = env?.FOODSCAN_PRICES_DB;
   if (!db) return fsPriceJson({error:'not_configured', message:'Shared confirmations need the FOODSCAN_PRICES_DB database (see SETUP.md). Your choice still works on this device.'}, 503);
-  let body = null; try { body = await request.json(); } catch {}
+  let body = null; try { body = JSON.parse(await boundedRequest(request, 4096)); } catch {} // 108.6: capped read
   const code = String(body?.barcode || ''), pk = fsObsId(body?.pk), vote = [1, 0, -1].includes(body?.vote) ? body.vote : null;
   if (!fsPriceValidBarcode(code) || !pk || vote === null) return fsPriceJson({error:'invalid_query', message:'Send {barcode, pk, vote: 1 | 0 | -1}.'}, 400);
   const key = fsPriceKey(code), voter = await fsVoter(request, env), now = Date.now();
@@ -1368,7 +1368,7 @@ function fsGrSeedLegacy(request, env, id) {
     const own = async () => {
       const res = await env.ASSETS.fetch(new Request(new URL(FS_GR_SEED_ROOT + def.file, request.url)));
       if (!res.ok) throw new Error('seed_missing');
-      const raw = await res.text(); if (raw.length > 4 * 1024 * 1024) throw new Error('seed_too_large');
+      const raw = await limitedText(res, 8 * 1024 * 1024).catch(() => { throw new Error('seed_too_large'); }); if (raw.length > 4 * 1024 * 1024) throw new Error('seed_too_large');
       const data = JSON.parse(raw); if (!valid(data)) throw new Error('seed_invalid'); return data;
     };
     const remote = async () => { // 101: signed manifest + SHA-256 per file
@@ -1401,7 +1401,7 @@ async function fsGrSeed(request, env, id, code=null) {
         const res = await env.ASSETS.fetch(new Request(new URL(FS_GR_SEED_ROOT + name, request.url)));
         if (res.status === 404) return {products:{}, rows:[]};
         if (!res.ok) throw new Error('seed_missing');
-        const raw = await res.text(); if (raw.length > 1024 * 1024) throw new Error('shard_too_large');
+        const raw = await limitedText(res, 2 * 1024 * 1024).catch(() => { throw new Error('shard_too_large'); }); if (raw.length > 1024 * 1024) throw new Error('shard_too_large');
         const d = JSON.parse(raw); if (!ok(d)) throw new Error('seed_invalid'); return d;
       }).catch(() => null);
     };
@@ -1537,17 +1537,7 @@ async function fsPricePeek(request, env, ctx, url) {
  * requests from other sites. GET (Bearer FOODSCAN_PRICES_ADMIN_TOKEN) lists the most-opened products with what each was missing. */
 const FS_OUTCOME_GRADE = new Set(['source', 'estimated', 'exempt', 'none']), FS_OUTCOME_PRICE = new Set(['current', 'older', 'estimate', 'none']);
 const fsOutcomeBudget = new Map(), fsOutcomeReady = new WeakMap();
-async function fsOutcomeEnsureSchema(db) {
-  if (!db) return;
-  if (!fsOutcomeReady.has(db)) {
-    const p = db.prepare(`CREATE TABLE IF NOT EXISTS foodscan_scan_daily (
-      day TEXT NOT NULL, barcode TEXT NOT NULL, grade TEXT NOT NULL, price TEXT NOT NULL, photo INTEGER NOT NULL, n INTEGER NOT NULL DEFAULT 0,
-      PRIMARY KEY (day, barcode, grade, price, photo)
-    )`).run().catch(() => { fsOutcomeReady.delete(db); });
-    fsOutcomeReady.set(db, p);
-  }
-  await fsOutcomeReady.get(db);
-}
+async function fsOutcomeEnsureSchema(db) { /* 108.6: foodscan_scan_daily is created by d1-schema/prices_db.sql (a migration), not at request time */ }
 async function fsPriceOutcome(request, env, url) {
   const db = env?.FOODSCAN_PRICES_DB, done = (extra = {}) => fsPriceJson({ok:true, ...extra}, 202);
   if (request.method === 'GET') {
@@ -1571,7 +1561,7 @@ async function fsPriceOutcome(request, env, url) {
   if (request.headers.get('Sec-GPC') === '1' || /^(?:1|yes)$/i.test(request.headers.get('DNT') || '')) return done({recorded:false, reason:'do_not_track'});
   try { const from = request.headers.get('Origin') || request.headers.get('Referer') || ''; if (!from || new URL(from).origin !== url.origin) return done({recorded:false, reason:'other_site'}); } catch { return done({recorded:false, reason:'other_site'}); }
   if (!db) return done({recorded:false, reason:'not_configured'});
-  let body = null; try { const text = await request.text(); if (text.length > 600) throw 0; body = JSON.parse(text); } catch { return fsPriceJson({error:'invalid_json'}, 400); }
+  let body = null; try { const text = await boundedRequest(request, 1200); if (text.length > 600) throw 0; body = JSON.parse(text); } catch { return fsPriceJson({error:'invalid_json'}, 400); } // 108.6: capped read
   const code = String(body?.barcode || ''), grade = String(body?.grade || ''), price = String(body?.price || ''), photo = body?.photo === true ? 1 : body?.photo === false ? 0 : null;
   if (!fsPriceValidBarcode(code) || !FS_OUTCOME_GRADE.has(grade) || !FS_OUTCOME_PRICE.has(price) || photo === null) return fsPriceJson({error:'invalid_query', message:'Send {barcode, grade: source|estimated|exempt|none, price: current|older|estimate|none, photo: true|false}.'}, 400);
   const now = Date.now(), ip = request.headers.get('CF-Connecting-IP') || '', recent = (fsOutcomeBudget.get(ip) || []).filter(t => t > now - 6e4);
@@ -1638,7 +1628,14 @@ async function fsPricesRoute(request,env,ctx) {
   if(publicPath==='links/review')return fsPriceLinkReview(request,env); // 101: admin review of shopper links (token-protected)
   const canPost=publicPath==='compare'||publicPath==='confirm'||publicPath==='outcome';
   if(!['GET','HEAD',...(canPost?['POST']:[])].includes(request.method))return fsPriceJson({error:'method_not_allowed'},405,{Allow:canPost?'GET, HEAD, POST':'GET, HEAD'});
-  if(request.method==='HEAD')return new Response(null,{status:200,headers:{'Cache-Control':'no-store','X-FoodScan-Version':FS_PRICE_VERSION}});
+  if(request.method==='HEAD'){ // 108.6: HEAD gives the status GET would give (unknown path 404, bad barcode 400, POST-only 405), with no upstream work
+    const h={'Cache-Control':'no-store','X-FoodScan-Version':FS_PRICE_VERSION,'Content-Type':'application/json; charset=utf-8'};
+    if(publicPath==='confirm')return new Response(null,{status:405,headers:{...h,Allow:'POST'}});
+    if(publicPath==='outcome')return new Response(null,{status:405,headers:{...h,Allow:'GET, POST'}});
+    if(!['health','status','peek','sources','compare'].includes(publicPath))return new Response(null,{status:404,headers:h});
+    if(publicPath==='compare'&&(!fsPriceValidBarcode(url.searchParams.get('barcode')||'')||!fsPriceScope(url,request)))return new Response(null,{status:400,headers:h});
+    return new Response(null,{status:200,headers:h});
+  }
   if(publicPath==='health')return fsPriceHealth(request,env);
   if(publicPath==='status'){
     let probe='not_run';
@@ -1712,7 +1709,7 @@ async function fsPricesRoute(request,env,ctx) {
     // 84: the web search costs money, so it runs only when the cheap sources left this barcode without a CURRENT price in the shopper's market (or the shopper
     // asked again). deep=1 is the app's follow-up to a search that was still running: it waits for the whole search inside its own request.
     // 105: never for a snapshot: a shop price that is only still being checked must not start a paid search.
-    const webSvc = snapshot || url.searchParams.get('web') === '0' ? null : fsWebService(env, ctx, url.searchParams.get('deep') === '1'); // web=0: a chip, never the paid search
+    const webSvc = snapshot || url.searchParams.get('web') === '0' ? null : fsWebService(env, ctx, url.searchParams.get('deep') === '1', request.headers.get('CF-Connecting-IP') || ''); // web=0: a chip, never the paid search
     if (webSvc && payload.summary.currentOffers === 0) {
       web = await fsPriceWebOffers({FS_WEB_PRICES:webSvc}, code, scope, meta, forceFresh).catch(()=>({status:'unavailable',items:[]}));
       if (preWeb && !(web.items||[]).length) web = preWeb; // 93: a live search that finds nothing never hides the prices found ahead
@@ -1746,3 +1743,12 @@ async function fsPricesRoute(request,env,ctx) {
 const fsLiveSettling = new Map(), FS_LIVE_QUICK_MS = 1000, FS_LIVE_JOIN_MS = 20000;
 
 /* END FOODSCAN PRICES 72 */
+
+/* 108.6: like limitedText, for bytes: null once the body passes `maximum` (it stops reading there). */
+async function fsLimitedBytes(response, maximum) {
+  if (Number(response.headers.get('Content-Length')) > maximum) { try { await response.body?.cancel(); } catch {} return null; }
+  if (!response.body?.getReader) { const b = await response.arrayBuffer(); return b.byteLength > maximum ? null : b; }
+  const reader = response.body.getReader(), parts = []; let size = 0;
+  for (;;) { const { done, value } = await reader.read(); if (done) break; size += value.byteLength; if (size > maximum) { try { await reader.cancel(); } catch {} return null; } parts.push(value); }
+  const all = new Uint8Array(size); let at = 0; for (const v of parts) { all.set(v, at); at += v.byteLength; } return all.buffer;
+}

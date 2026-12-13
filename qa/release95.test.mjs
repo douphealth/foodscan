@@ -20,8 +20,14 @@ test('a shop search-result page (?q=… or /el/search) is not a product page, a 
   assert.equal((await webOffers('https://www.kiosk-example.gr/el/search/lays')).length, 0, '/el/search');
   assert.equal((await webOffers('https://www.kiosk-example.gr/product?id=3605')).length, 1, 'product page with an id');
 });
-test('scan outcomes work on a database where prices_db.sql was never re-run: the table is created on first use', async () => {
-  const db = fakeD1(), TOKEN = 'z'.repeat(40), env = makeEnv({ FOODSCAN_PRICES_DB: db, FOODSCAN_PRICES_ADMIN_TOKEN: TOKEN }), worker = await loadWorker();
+// 108.6: tables come from d1-schema/prices_db.sql, never from a request. Without the migration an outcome is not recorded (and nothing breaks).
+test('scan outcomes on a database where prices_db.sql was never run are not recorded and nothing breaks', async () => {
+  const bare = fakeD1(), w = await loadWorker(), e = makeEnv({ FOODSCAN_PRICES_DB: bare });
+  const r0 = await w.fetch(new Request('https://food-scan.test/api/prices/outcome', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://food-scan.test' }, body: JSON.stringify({ barcode: '5201024005438', grade: 'none', price: 'none', photo: false }) }), e, { waitUntil() {} });
+  assert.equal(r0.status, 202); assert.equal((await r0.json()).recorded, false);
+});
+test('scan outcomes are recorded on a database built from prices_db.sql', async () => {
+  const db = fakeD1('prices_db.sql'), TOKEN = 'z'.repeat(40), env = makeEnv({ FOODSCAN_PRICES_DB: db, FOODSCAN_PRICES_ADMIN_TOKEN: TOKEN }), worker = await loadWorker();
   const post = body => worker.fetch(new Request('https://food-scan.test/api/prices/outcome', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: 'https://food-scan.test' }, body: JSON.stringify(body) }), env, { waitUntil() {} }).then(r => r.json());
   assert.equal((await post({ barcode: '5201024005438', grade: 'none', price: 'none', photo: false })).recorded, true);
   const r = await (await worker.fetch(new Request('https://food-scan.test/api/prices/outcome?days=7', { headers: { Authorization: 'Bearer ' + TOKEN } }), env, { waitUntil() {} })).json();
