@@ -39,17 +39,35 @@ const route = () => (location.hash.startsWith('#/') ? location.hash.slice(1) : l
 const productCode = () => route().match(/^\/p\/(\d{8}|\d{12,14})(?:[/?]|$)/)?.[1] || null;
 
 let mods = null, prepP = null;
-const load = () => mods || (mods = Promise.all([import('../assets/domain-v111.mjs'), import('./quick-grade-v85.mjs'), import('./swaps-v88.mjs')]).then(([D, Q, W]) => ({ D, Q, W })));
+const load = () => mods || (mods = Promise.all([import('../assets/domain-v112.mjs'), import('./quick-grade-v85.mjs'), import('./swaps-v88.mjs')]).then(([D, Q, W]) => ({ D, Q, W })));
 const index = W => prepP || (prepP = fetch(INDEX_URL).then(r => (r.ok ? r.json() : null)).then(j => (j ? W.prepare(j) : null)).catch(() => null));
 const results = new Map(); // code -> { state, res, target }
+// 108.7: the index is prepared and searched in a worker (prices/swaps-work-v108.mjs, same module, same answer), so the 1-2 s it takes on a phone no
+// longer blocks the page, and it is warmed as soon as the comparison area appears, while the page is still busy with its own comparison.
+// Where workers are unavailable, or the worker fails, the main-thread path below is used as before.
+let worker = null, workerDead = false, workerSeq = 0;
+const workerWait = new Map();
+function swapWorker() {
+  if (workerDead || typeof Worker === 'undefined') return null;
+  if (worker) return worker;
+  try {
+    worker = new Worker(new URL('./swaps-work-v108.mjs', import.meta.url), { type: 'module' });
+    const fail = () => { workerDead = true; worker = null; for (const done of workerWait.values()) done(null); workerWait.clear(); };
+    worker.onmessage = e => { const done = workerWait.get(e.data?.id); if (done) { workerWait.delete(e.data.id); done(e.data); } };
+    worker.onerror = fail; worker.onmessageerror = fail;
+  } catch { workerDead = true; worker = null; }
+  return worker;
+}
+const warmSwaps = () => { try { if (detectMarket().code === 'GR') swapWorker()?.postMessage({ id: 0, url: INDEX_URL }); } catch {} };
+const searchInWorker = target => { const w = swapWorker(); if (!w) return Promise.resolve(null); const id = ++workerSeq; return new Promise(resolve => { workerWait.set(id, resolve); w.postMessage({ id, url: INDEX_URL, target }); }); };
 
 async function compute(code) {
   results.set(code, { state: 'loading' });
+  warmSwaps(); // 108.7: before any await, so the worker fetches and prepares while this page is busy
   try {
     const res0 = await fetch(`/api/product/${encodeURIComponent(code)}`, { headers: { accept: 'application/json' } });
     if (!res0.ok || !greekMarket(res0)) throw new Error('unavailable');   // 101: abroad the Greek catalogue is not this shopper's shelf
-    const { D, Q, W } = await load(), prep = await index(W);
-    if (!prep) throw new Error('unavailable');
+    const { D, Q, W } = await load();
     const body = await res0.json(), raw = body?.product || {}, p = D.parseProduct(body, code), a = D.assessGrade(p);
     const kinds = D.ns23Kinds(p), grade = a.grade && /^[A-E]$/.test(a.grade) ? a.grade : null;
     // no grade: use the grade card's own result (prices/reader-v85.js), so the table and the estimate are the same ones the shopper sees
@@ -62,7 +80,10 @@ async function compute(code) {
     const kind = kinds.kinds?.length ? kinds.kinds[0] : e?.kind || Q.inferKinds(p).kinds[0];
     const estimate = e ? e.letters[0] : null; // against an estimate, the bar is its BEST letter: every swap beats every letter the estimate allows
     const target = { code, name: p.name, brand: (raw.brands || '').split(',')[0], categories: raw.categories_tags || [], pnns: raw.pnns_groups_2 || '', family: body?.catalogueSnapshot?.family || '', kind, grade, estimate };
-    results.set(code, { state: 'ready', res: W.findSwaps(target, prep), target, n: prep.rows.length, W });
+    let found = await searchInWorker(target);
+    if (!found || found.error) { const prep = await index(W); found = prep ? { ok: true, res: W.findSwaps(target, prep), n: prep.rows.length } : { ok: false }; } // no worker: as before
+    if (!found.ok) throw new Error('unavailable');
+    results.set(code, { state: 'ready', res: found.res, target, n: found.n, W });
   } catch { results.set(code, { state: 'ready', res: { ok: false, reason: 'unavailable' } }); }
   schedule();
 }
