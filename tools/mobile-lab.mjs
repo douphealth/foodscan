@@ -17,7 +17,7 @@ const LAB = `(() => {
   const lab = window.__lab = { t: {}, tbt: 0 };
   try { new PerformanceObserver(l => { for (const e of l.getEntries()) if (e.name === 'first-contentful-paint') lab.t.fcp = e.startTime; }).observe({ type: 'paint', buffered: true }); } catch {}
   try { new PerformanceObserver(l => { for (const e of l.getEntries()) lab.t.lcp = e.startTime; }).observe({ type: 'largest-contentful-paint', buffered: true }); } catch {}
-  try { new PerformanceObserver(l => { for (const e of l.getEntries()) lab.tbt += Math.max(0, e.duration - 50); }).observe({ type: 'longtask', buffered: true }); } catch {}
+  try { new PerformanceObserver(l => { for (const e of l.getEntries()) { lab.tbt += Math.max(0, e.duration - 50); (lab.long ||= []).push([Math.round(e.startTime), Math.round(e.duration)]); } }).observe({ type: 'longtask', buffered: true }); } catch {}
   const poll = () => {
     const main = document.querySelector('main'); const txt = main ? main.textContent : '';
     if (!lab.t.grade && /Nutri-Score/.test(txt) && /lower is better|points/i.test(txt)) lab.t.grade = performance.now();
@@ -67,7 +67,8 @@ async function visit(c, state, label, profile) {
   try { lab = JSON.parse(r.result?.result?.value || '{}'); } catch {}
   const nav = await c.send('Runtime.evaluate', { expression: 'JSON.stringify((()=>{const n=performance.getEntriesByType("navigation")[0];return n?{ttfb:n.responseStart,dcl:n.domContentLoadedEventEnd,load:n.loadEventEnd}:{}})())', returnByValue: true }, P);
   const n = JSON.parse(nav.result?.result?.value || '{}');
-  if (process.env.LAB_WATERFALL && label.startsWith('cold')) {
+  if (process.env.LAB_LONG) console.log('    long tasks (start+ms):', (lab.long || []).map(([t, d]) => `${t}+${d}`).join(' '));
+  if (process.env.LAB_WATERFALL && label.startsWith(process.env.LAB_WATERFALL_VISIT || 'cold')) {
     const w = await c.send('Runtime.evaluate', { expression: `JSON.stringify(performance.getEntriesByType('resource').filter(e => e.startTime < ${Math.round(process.env.LAB_WATERFALL === 'all' ? (lab.t?.swaps || lab.t?.price || 30000) + 300 : (lab.t?.fcp || 4000) + 300)}).map(e => [e.name.replace(location.origin, '').slice(0, 44), e.initiatorType, Math.round(e.startTime), Math.round(e.responseEnd), e.transferSize, e.renderBlockingStatus || '']))`, returnByValue: true }, P);
     for (const r of JSON.parse(w.result?.result?.value || '[]')) console.log('   ', r.join(' '));
   }
