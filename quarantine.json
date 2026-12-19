@@ -1,0 +1,5 @@
+{
+ "snapshot": "2026-11-18",
+ "rule": "price < 0.6 x median of >= 2 other chains",
+ "rows": []
+}
