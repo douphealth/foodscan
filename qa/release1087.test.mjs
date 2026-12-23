@@ -1,4 +1,4 @@
-/* 108.7.0: the "Healthier swaps" search runs in a worker (prices/swaps-work-v108.mjs) instead of blocking the page, and the
+/* 108.8.0: the "Healthier swaps" search runs in a worker (prices/swaps-work-v108.mjs) instead of blocking the page, and the
  * product-family check remembers its answer per record instead of recomputing it for every candidate. Same answers as before. */
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
@@ -9,7 +9,7 @@ const ROOT = fileURLToPath(new URL('..', import.meta.url));
 const read = p => fs.readFileSync(ROOT + p, 'utf8');
 const imp = p => import(new URL('../' + p, import.meta.url));
 const W = await imp('prices/swaps-v88.mjs'), V = await imp('tools/swaps-validate.mjs');
-const G = await imp('assets/comparison-guards-v112.mjs');
+const G = await imp('assets/comparison-guards-v113.mjs');
 const INDEX_URL = read('prices/swaps-ui-v88.js').match(/const INDEX_URL = '([^']+)'/)[1];
 
 // The worker module in Node: a stand-in for the worker's global scope, and a fetch that reads the index from disk.
