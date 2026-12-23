@@ -255,3 +255,11 @@ body.fp-body .fp-hero__chips span,.fp-body .fp-inputwrap{
 @media (prefers-reduced-motion:reduce){
  #view>.view>.fs-studio .scanbox>.btn:active{transform:none}
 }
+/* Price card: the euro sign stays behind the text at every width */
+@media (min-width:761px){
+ body.fp-body .fp-hero__art{display:flex;flex-direction:column;justify-content:flex-end}
+ body.fp-body .fp-art__symbol{color:#3f7259}
+ body.fp-body .fp-art__decor{display:none}
+ body.fp-body .fp-art__text,body.fp-body .fp-art__sub{position:relative}
+ body.fp-body .fp-art__sub{color:#dfe9cf}
+}
