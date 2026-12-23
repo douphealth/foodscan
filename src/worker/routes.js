@@ -111,14 +111,14 @@ async function productResponse(request, env, ctx, code) {
     } catch {
     }
   }
-  const pending = inflight.get(key.url);
-  if (pending && !cronMode) {
-    const out = (await pending).clone();
+  const pending = cronMode ? null : pendingJob(key.url), joined = pending && await joinJob(pending);
+  if (joined) {
+    const out = joined;
     return withCache(out, out.headers.get("X-FoodScan-Cache") === "STALE" ? "STALE" : "COALESCED", { "X-FoodScan-Country": country });
   }
-  if (inflight.size >= MAX_PENDING) return error("local_rate_limited", "Too many lookups are in progress.", 429, { retryAfter: 10 }, { "Retry-After": "10" });
+  if (pendingFull()) return error("local_rate_limited", "Too many lookups are in progress.", 429, { retryAfter: 10 }, { "Retry-After": "10" });
   const later = (work) => ctx?.waitUntil ? ctx.waitUntil(work) : work;
-  const job = (async () => {
+  const run = async () => {
     const indexed = await idxGetProduct(env, code);
     if (indexed?.error && idxRequired(env)) return await staleCopy(cache, staleKey) || error("index_unavailable", "The indexed catalogue is temporarily unavailable. Saved foods still work.", 503, {}, { "Retry-After": "30" });
     if (indexed && !indexed.error && !indexed.stale) {
@@ -143,14 +143,9 @@ async function productResponse(request, env, ctx, code) {
       if (stale) return stale;
     }
     return withCache(result, "MISS");
-  })();
-  if (!cronMode) inflight.set(key.url, job);
-  try {
-    const out = (await job).clone();
-    return withCache(out, out.headers.get("X-FoodScan-Cache") || "MISS", { "X-FoodScan-Country": country });
-  } finally {
-    if (!cronMode) inflight.delete(key.url);
-  }
+  };
+  const out = cronMode ? await run() : await shareJob(key.url, ctx, run);
+  return withCache(out, out.headers.get("X-FoodScan-Cache") || "MISS", { "X-FoodScan-Country": country });
 }
 var CSP = "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://images.openfoodfacts.org https://static.openfoodfacts.org; media-src 'self' blob:; connect-src 'self' https://world.openfoodfacts.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'".startsWith("__") ? "default-src 'self'" : "default-src 'self'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: blob: https://images.openfoodfacts.org https://static.openfoodfacts.org; media-src 'self' blob:; connect-src 'self' https://world.openfoodfacts.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'";
 var escapeHTML = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -771,16 +766,16 @@ async function idxCachedList(request, ctx, kind, keyPart, ttlSeconds, runner) {
     } catch {
     }
   }
-  const pending = inflight.get(key.url);
-  if (pending) return (await pending).clone();
-  if (inflight.size >= MAX_PENDING) return error(
+  const pending = pendingJob(key.url), joined = pending && await joinJob(pending);
+  if (joined) return joined;
+  if (pendingFull()) return error(
     "local_rate_limited",
     "Search capacity is temporarily busy. Please try again shortly.",
     429,
     { retryAfter: 5 },
     { "Retry-After": "5" }
   );
-  const work = (async () => {
+  return await shareJob(key.url, ctx, async () => {
     const result = await runner();
     if (cache && result.status === 200) {
       const headers = new Headers(result.headers);
@@ -791,13 +786,7 @@ async function idxCachedList(request, ctx, kind, keyPart, ttlSeconds, runner) {
       else await write;
     }
     return result;
-  })();
-  inflight.set(key.url, work);
-  try {
-    return (await work).clone();
-  } finally {
-    inflight.delete(key.url);
-  }
+  });
 }
 function idxShortlist(rows, maxCount, maxBytes, { diversifyBrands = false } = {}) {
   const selected = [], brands = /* @__PURE__ */ new Map();

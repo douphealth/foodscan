@@ -65,10 +65,10 @@ test('package: every precached file exists, shell pages load the v83 modules, ve
   const fs = await import('node:fs'); const { read } = await import('./helpers.mjs');
   const sw = read('sw.js'); const list = new Function('return ' + sw.match(/const PRECACHE = (\[.*?\]);/s)[1])();
   for (const f of list.filter(x => x.startsWith('/') && !x.endsWith('/'))) assert.ok(fs.existsSync(path.join(ROOT, f.split('?')[0])), `precached file missing: ${f}`);
-  for (const page of ['index.html', 'how/index.html', 'demo/index.html', 'prices/index.html']) { const h = read(page); assert.match(h, /data-foodscan-version="109\.0\.0"/, page); assert.ok(page === 'prices/index.html' || h.includes('/assets/fs-app-v114.js'), `${page} does not load the shell`); assert.ok(!/-v80\.(?:js|mjs)/.test(h.replace(/prices-base-v80|ocr|add-price/g, '')), `${page} still loads a v80 price module`); }
-  assert.ok(fs.existsSync(path.join(ROOT, 'assets/domain-v113.mjs')) && /from '\.\.\/assets\/domain-v113\.mjs'/.test(read('prices/label-reader-v85.mjs')));
-  { const shell = read('assets/fs-app-v114.js'); for (const f of ['/prices/reader-v85.js', '/prices/reader-v85.css', '/prices/native-v83.js']) assert.ok(shell.includes(`'${f}'`) && sw.includes(`'${f}'`), 'the older report keeps ' + f); }
-  assert.match(sw, /const CACHE = 'foodscan-109\.0\.0'/); assert.match(read('_worker.js'), /var VERSION = "109\.0\.0"/); assert.match(read('prices/native-v83.js'), /BUILD = 'foodscan-109\.0\.0'/);
+  for (const page of ['index.html', 'how/index.html', 'demo/index.html', 'prices/index.html']) { const h = read(page); assert.match(h, /data-foodscan-version="109\.0\.1"/, page); assert.ok(page === 'prices/index.html' || h.includes('/assets/fs-app-v115.js'), `${page} does not load the shell`); assert.ok(!/-v80\.(?:js|mjs)/.test(h.replace(/prices-base-v80|ocr|add-price/g, '')), `${page} still loads a v80 price module`); }
+  assert.ok(fs.existsSync(path.join(ROOT, 'assets/domain-v115.mjs')) && /from '\.\.\/assets\/domain-v115\.mjs'/.test(read('prices/label-reader-v85.mjs')));
+  { const shell = read('assets/fs-app-v115.js'); for (const f of ['/prices/reader-v85.js', '/prices/reader-v85.css', '/prices/native-v83.js']) assert.ok(shell.includes(`'${f}'`) && sw.includes(`'${f}'`), 'the older report keeps ' + f); }
+  assert.match(sw, /const CACHE = 'foodscan-109\.0\.1'/); assert.match(read('_worker.js'), /var VERSION = "109\.0\.1"/); assert.match(read('prices/native-v83.js'), /BUILD = 'foodscan-109\.0\.1'/);
   // every relative import of the v83 modules resolves
   for (const f of ['prices/reader-v85.js', 'prices/similar-v86.mjs', 'prices/label-reader-v85.mjs', 'prices/label-ocr-v85.mjs', 'prices/native-v83.js', 'prices/prices-v83.js', 'prices/price-client-v83.mjs', 'prices/price-core-v83.mjs', 'prices/market-v83.mjs']) for (const m of read(f).matchAll(/from '(\.\/[^']+)'|import\('(\.\/[^']+)'\)/g)) assert.ok(fs.existsSync(path.join(ROOT, 'prices', m[1] || m[2])), `${f} imports a missing file: ${m[1] || m[2]}`);
 });
@@ -99,13 +99,13 @@ test('asset generations: every v8300 module has a v8400 twin, nothing in v8400 p
   assert.equal(old.length, 0, 'the v8300 generation was pruned in 100.0: nothing loads it (the twin check below stays for any that come back)');
   for (const f of old) { const twin = f.replace('-v8300.js', '-v8400.js'); assert.ok(fs.existsSync(path.join(ROOT, 'assets', twin)), `missing ${twin}`);
     const t = read('assets/' + twin); assert.ok(!/-v8[23]00\.js/.test(t), `${twin} still imports an older generation`); assert.ok(!/(?:domain|market-catalogue|recommendations-core)-v8100\.mjs/.test(t), `${twin} still imports a v8100 module`); }
-  for (const f of ['domain-v113.mjs', 'market-catalogue-v113.mjs', 'recommendations-core-v113.mjs']) { assert.ok(fs.existsSync(path.join(ROOT, 'assets', f)), f); assert.ok(!/(?:domain|market-catalogue|recommendations-core)-v8100\.mjs/.test(read('assets/' + f)), `${f} imports a v8100 module`); }
+  for (const f of ['domain-v115.mjs', 'market-catalogue-v115.mjs', 'recommendations-core-v115.mjs']) { assert.ok(fs.existsSync(path.join(ROOT, 'assets', f)), f); assert.ok(!/(?:domain|market-catalogue|recommendations-core)-v8100\.mjs/.test(read('assets/' + f)), `${f} imports a v8100 module`); }
   for (const page of ['index.html', 'how/index.html', 'demo/index.html', 'sw.js']) assert.ok(!/-v8[23]00\.js|(?:domain|market-catalogue|recommendations-core)-v8100\.mjs/.test(read(page)), `${page} still references an older generation`);
   for (const f of fs.readdirSync(path.join(ROOT, 'assets')).filter(f => f.endsWith('-v8400.js'))) for (const m of read('assets/' + f).matchAll(/from\s*["']\.\/([^"']+)["']/g)) assert.ok(fs.existsSync(path.join(ROOT, 'assets', m[1])), `${f} imports a missing file ${m[1]}`);
 });
 
 test('live upgrade of ungraded snapshots: only for records without a source grade, with a time budget, a circuit breaker and the snapshot as fallback', async () => {
-  const { read } = await import('./helpers.mjs'); const t = read('assets/chunk-BIWX2LG4-v113.js');
+  const { read } = await import('./helpers.mjs'); const t = read('assets/chunk-BIWX2LG4-v115.js');
   assert.match(t, /const LIVE_BUDGET = 2600/); assert.match(t, /liveSkipUntil = Date\.now\(\) \+ 120000/); assert.match(t, /\/api\/product\/\$\{code\}\?refresh=1/);
   // 101 (fix 3): the live record is asked for EVERY catalogue hit (not only gradeless ones) and wins when it is at least as recent; the dated copy is the fallback
   // (108.5: it may already be under way, started once the codes file said the barcode is listed)

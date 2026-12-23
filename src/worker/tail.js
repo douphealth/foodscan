@@ -104,7 +104,16 @@ const FS_LIVE_UPGRADE_MS = 1800;
 function fs101Greek(request) { const c = marketCountry(request); return c === 'greece' || (!c && !request.cf?.country); }
 async function fs101Product(request, env, ctx, code) {
   const refresh = new URL(request.url).searchParams.get('refresh') === '1';
-  if (refresh || !fs101Greek(request)) return await productResponse(request, env, ctx, code);
+  if (!fs101Greek(request)) return await productResponse(request, env, ctx, code);
+  if (refresh) {
+    /* 109.0.1: ?refresh=1 is the app's background check of a record it already shows. When the source is busy, limited or down, the answer is the dated
+     * catalogue record, marked refresh.ok=false with the reason and a Retry-After. With no stored record the failure itself is the answer. */
+    const live = await productResponse(request, env, ctx, code);
+    if (live.status !== 429 && live.status < 500) return live;
+    const stored = await fs60LocalProduct(request, env, code); if (!stored) return live;
+    const why = (await live.clone().json().catch(() => null))?.error, wait = Math.max(1, Number(live.headers.get('Retry-After')) || 60);
+    return json({ ...await stored.json(), refresh: { ok: false, code: why?.code || 'upstream_http', status: live.status, retryAfter: wait } }, 200, { 'X-FoodScan-Cache': 'DATED-CATALOGUE', 'X-FoodScan-Refresh': 'failed', 'Retry-After': String(wait) });
+  }
   const local = await fs60LocalProduct(request, env, code);
   if (!local) return await productResponse(request, env, ctx, code);
   const liveTask = productResponse(request, env, ctx, code).catch(() => null);

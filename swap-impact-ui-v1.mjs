@@ -5,13 +5,13 @@
 import {METRICS,basisOK,reportedOK,nutritionEvidence,impactPeriods,confirmImpactBasis,projectionScale,PERIODS,PERIOD_DAYS,REFERENCE_INTAKE,RI_SOURCE,referenceShare,leadNutrient,sugarCubes,SUGAR_CUBE_G,SALT_TSP_G,gradeSteps} from './swap-impact-core-v1.mjs';
 import {SUGAR_SOURCE,sugarScale} from './daily-v98-core.mjs';
 import {TRACK_KEY,trackSwap,untrackSwap,validSwaps,swapId} from './swap-tracker-core-v1.mjs';
-import {parseProduct,dataQuality,validBarcode,ns23Kinds,photoSet,assessGrade} from './assets/domain-v113.mjs';
-import {compatibleFoods,discoveryFamily,sourceEvidenceIssues} from './assets/comparison-guards-v113.mjs';
-import {d as legacyFamily} from './assets/chunk-AHTU2MHF-v113.js';
-import {h as normalizeProfile,o as checkProfile} from './assets/chunk-TTXUOT36-v113.js';
-import {peekProduct} from './assets/chunk-BIWX2LG4-v113.js';
+import {parseProduct,dataQuality,validBarcode,ns23Kinds,photoSet,assessGrade} from './assets/domain-v115.mjs';
+import {compatibleFoods,discoveryFamily,sourceEvidenceIssues} from './assets/comparison-guards-v115.mjs';
+import {d as legacyFamily} from './assets/chunk-AHTU2MHF-v115.js';
+import {h as normalizeProfile,o as checkProfile} from './assets/chunk-TTXUOT36-v115.js';
+import {peekProduct} from './assets/chunk-BIWX2LG4-v115.js';
 import {detectMarket} from './prices/market-v83.mjs';
-import {marketCatalogue,snapshotUsable} from './assets/market-catalogue-v113.mjs';
+import {marketCatalogue,snapshotUsable} from './assets/market-catalogue-v115.mjs';
 const E={
   loading:'Checking product records…',
   retry:'Try again',

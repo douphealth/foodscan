@@ -79,8 +79,8 @@
   },
   {
    "file": "src/worker/core.js",
-   "lines": 717,
-   "bytes": 40762
+   "lines": 751,
+   "bytes": 42533
   },
   {
    "file": "src/worker/prices.js",
@@ -94,8 +94,8 @@
   },
   {
    "file": "src/worker/routes.js",
-   "lines": 941,
-   "bytes": 64848
+   "lines": 930,
+   "bytes": 64686
   },
   {
    "file": "src/worker/catalog-extension.js",
@@ -114,9 +114,9 @@
   },
   {
    "file": "src/worker/tail.js",
-   "lines": 130,
-   "bytes": 12447
+   "lines": 139,
+   "bytes": 13360
   }
  ],
- "sha256": "21d5d9959d93e6bf81e4e8b7bf646df9bbcbe071e6cd79dfb1a27ea87a0f1ec0"
+ "sha256": "9060ddf6be14640b2408bcf784ab270d9ec2c2b970a9a7015ecee4e940f225d9"
 }
