@@ -35,7 +35,7 @@ test('integration is lazy, profile guarded, versioned and does not change grade 
  assert.match(daily,/import\('\.\/swap-impact-ui-v1\.mjs'\)/);
  assert.match(daily,/ensureProductImpact\(view, r\.code\)/);
  assert.match(ui,/profileOK\(b\)/);assert.match(ui,/a\.basis!==b\.basis/);
- assert.match(sw,/foodscan-109\.0\.1/);
+ assert.match(sw,/foodscan-109\.0\.2/);
 });
 
 test('the cache, the reload handshake and the worker carry one release name',async()=>{
@@ -120,7 +120,7 @@ test('cross-unit, unknown, disputed and impossible figures do not produce projec
  assert.equal(confirmedBasis({...conflict,basis:'g',nutritionPer:'100ml',quantity:'330 ml'}),false);
 });
 test('the live Coca-Cola record (nutrition_data_per 100g, 330 ml can) reaches the Swap Lab chart',async()=>{
- const {parseProduct}=await import('../assets/domain-v115.mjs');
+ const {parseProduct}=await import('../assets/domain-v116.mjs');
  const raw={code:'5449000000996',product_name:'Coca-Cola Original',brands:'Coca-Cola',quantity:'330 ml',serving_size:'330 ml',serving_quantity:330,serving_quantity_unit:'ml',product_quantity_unit:'ml',
   nutrition_data_per:'100g',categories_tags:['en:beverages','en:carbonated-drinks','en:sodas','en:colas'],
   nutriments:{'energy-kcal_100g':42,energy_100g:180,carbohydrates_100g:10.6,sugars_100g:10.6,fat_100g:0,'saturated-fat_100g':0,proteins_100g:0,salt_100g:0,sodium_100g:0}};

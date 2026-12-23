@@ -38,6 +38,11 @@
    "bytes": 11415
   },
   {
+   "file": "src/domain/second-look.js",
+   "lines": 54,
+   "bytes": 9897
+  },
+  {
    "file": "src/domain/categories.js",
    "lines": 185,
    "bytes": 12496
@@ -94,8 +99,8 @@
   },
   {
    "file": "src/worker/routes.js",
-   "lines": 930,
-   "bytes": 64686
+   "lines": 931,
+   "bytes": 64968
   },
   {
    "file": "src/worker/catalog-extension.js",
@@ -118,5 +123,5 @@
    "bytes": 13360
   }
  ],
- "sha256": "9060ddf6be14640b2408bcf784ab270d9ec2c2b970a9a7015ecee4e940f225d9"
+ "sha256": "f2ce9cbb1e5a89db33fb2bf13fd8f358ac8f7c4dec1ae71efc3eeafde1e7612d"
 }

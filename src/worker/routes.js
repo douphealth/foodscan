@@ -193,7 +193,8 @@ function allergenLines(p) {
   const r = reconcileAllergens(p), list2 = (keys) => keys.map((k) => escapeHTML(r.label(k))).join(", ");
   const lines = [r.declared.length ? `<li>Listed by the source: ${list2(r.declared)}</li>` : "", r.gaps.length ? `<li>Found in the ingredient text but not listed: ${list2(r.gaps)}</li>` : "", r.traces.length ? `<li>May contain traces: ${list2(r.traces)}</li>` : ""].join("");
   if (r.unknown) return "<h2>Allergens</h2><p>This record has no ingredient list, so allergens are unknown, not absent. Always read the pack.</p>";
-  return `<h2>Allergens</h2>${lines ? `<ul>${lines}</ul>` : "<p>None listed and none found in the ingredient text. That is not a guarantee: always read the pack.</p>"}`;
+  const open = lines ? [] : secondLook.doubt(p, ALLERGENS.map((a) => a.key).filter((k) => !PREFERENCES.has(k))).avoids; // 109.0.2
+  return `<h2>Allergens</h2>${lines ? `<ul>${lines}</ul>` : open.length ? "<p>None listed by the source, and the ingredient text could not be fully checked: allergens are not known. Always read the pack.</p>" : "<p>None listed and none found in the ingredient text. That is not a guarantee: always read the pack.</p>"}`;
 }
 function related(p, code) {
   const fam = p ? productFamily(p) : "", others = INDEXABLE.filter((x) => x.code.padStart(14, "0") !== String(code).padStart(14, "0"));
