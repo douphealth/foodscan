@@ -1,11 +1,11 @@
 /* 109.0.0: the rules behind the new screens (answer, better choice, list, day), saved data of 108.8, words, shell files and the health numbers. */
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url'; import { ROOT, read } from './helpers.mjs';
 const load = f => import(pathToFileURL(path.join(ROOT, f)).href);
-const C = await load('assets/fs-core-v115.mjs'), F = await load('assets/fs-foods-v115.mjs'), { WORDS } = await load('assets/fs-words-v115.mjs');
+const C = await load('assets/fs-core-v116.mjs'), F = await load('assets/fs-foods-v116.mjs'), { WORDS } = await load('assets/fs-words-v116.mjs');
 const nu = (o = {}) => ({ kcal: 100, protein: 5, carbohydrates: 10, sugars: 3, fat: 2, saturatedFat: 1, salt: 0.2, fiber: 1, ...o });
 const P = (o = {}) => ({ barcode: '5200000000001', name: 'Test food', brand: 'Brand', basis: 'g', categories: [], additives: [], nutrition: nu(), ...o });
 const me = (...needs) => C.cleanMe({ needs });
-const NEW = fs.readdirSync(path.join(ROOT, 'assets')).filter(f => /^fs-.*-v115\.(m?js|css)$/.test(f));
+const NEW = fs.readdirSync(path.join(ROOT, 'assets')).filter(f => /^fs-.*-v116\.(m?js|css)$/.test(f));
 
 test('health limits: the published numbers, for adults and by age for children', () => {
   assert.deepEqual(C.limitsFor(me()), { salt: 5, sugar: 50, plants: 400, fiber: 25, child: false });
@@ -46,7 +46,7 @@ test('a better choice is offered only when it is better for this person', () => 
   assert.equal(s({ me: me('salt'), cand: P({ nutrition: nu({ salt: 1.6 }) }) }), null, 'never more salt for blood pressure'); assert.equal(s({ cand: P({ basis: 'ml' }) }), null); assert.equal(s({ cand: P({ name: 'Молоко' }) }), null);
   assert.ok(s({ baseGrade: 'A', grade: 'B', fits: true }) !== null); assert.equal(s({ baseGrade: 'A', grade: 'C', fits: true }), null);
 });
-test('gluten: a replacement needs the package’s own gluten-free claim and an ingredient list', () => { const t = read('assets/fs-better-v115.js'); assert.match(t, /gluten-free\|no-gluten/); assert.match(t, /if \(clash && !names\(product, rules\)\) return null;/); });
+test('gluten: a replacement needs the package’s own gluten-free claim and an ingredient list', () => { const t = read('assets/fs-better-v116.js'); assert.match(t, /gluten-free\|no-gluten/); assert.match(t, /if \(clash && !names\(product, rules\)\) return null;/); });
 test('differences tell both sides', () => { const d = C.differences(P({ nutrition: nu({ sugars: 50, protein: 5 }) }), P({ nutrition: nu({ sugars: 5, saturatedFat: 4 }) }), 100); assert.equal(d[0].key, 'sugar'); assert.ok(d[0].better); assert.ok(d.some(x => x.key === 'sat' && !x.better)); });
 test('portions: the pack’s own first, no two that are nearly the same', () => {
   const l = C.portions(P({ servingAmount: 85, servingUnit: 'g', quantity: '500 g', categories: ['en:pastas'], nutrition: nu({ kcal: 350 }) })); assert.deepEqual(l.map(x => x.amount), [85, 100, 500].concat([]).slice(0, l.length)); assert.equal(l[0].kind, 'serving');
@@ -66,7 +66,7 @@ test('the day: pulses count once, potatoes do not count, empty days are not fail
   const eat = (id, a, day = '2026-12-23') => C.eatFresh(F.foodOf(id), a, { day, at: 1, name: id });
   assert.equal(C.dayTotals([eat('lentils', 400)]).portions, 1); assert.equal(C.dayTotals([eat('apple', 160)]).portions, 2); assert.equal(C.dayTotals([eat('potato', 300)]).portions, 0);
   const w = C.week([eat('apple', 160)], '2026-12-23'); assert.equal(w.noted, 1); assert.equal(w.portions, 2, 'the average is over noted days'); assert.equal(C.shiftDay('2026-03-29', 1), '2026-03-30');
-  assert.doesNotMatch(read('assets/fs-day-v115.js'), /streak|σερί|you failed|απέτυχες/i); assert.equal(C.cleanMe({}).kcal, false, 'calories are hidden until asked for');
+  assert.doesNotMatch(read('assets/fs-day-v116.js'), /streak|σερί|you failed|απέτυχες/i); assert.equal(C.cleanMe({}).kcal, false, 'calories are hidden until asked for');
 });
 test('fresh foods: every one has numbers, a source record, both names and an amount; the allergy check knows them', () => {
   assert.ok(F.FOODS.length >= 60); for (const f of F.FOODS) { assert.ok(f.el && f.en && f.lel && f.len && f.amount > 0, f.id); assert.match(F.fdcURL(f), /^https:\/\/fdc\.nal\.usda\.gov\//); assert.ok(C.finite(f.n.kcal) && f.n.kcal <= 905, f.id); const n = f.n; if (C.finite(n.sugars) && C.finite(n.carbohydrates)) assert.ok(n.sugars <= n.carbohydrates + 0.6, f.id + ' sugars'); if (C.finite(n.saturatedFat)) assert.ok(n.saturatedFat <= n.fat + 0.1, f.id + ' fat'); }
@@ -82,31 +82,31 @@ test('words: every sentence exists in French, German, Spanish and Italian with t
   assert.ok(want.size > 400); const slots = x => (x.match(/\{\w+\}/g) || []).sort().join(); for (const k of want) { assert.equal(WORDS[k]?.length, 4, k); for (const x of WORDS[k]) assert.equal(slots(x), slots(k), k); }
 });
 test('shell: one stylesheet, one script, nothing written as a style attribute, everything precached exists', () => {
-  const h = read('index.html'); assert.equal((h.match(/rel="stylesheet"/g) || []).length, 1); assert.match(h, /src="\/assets\/fs-app-v115\.js"/); assert.match(h, /<link rel="canonical" href="https:\/\/food-scan\.gearuptofit\.com\//);
+  const h = read('index.html'); assert.equal((h.match(/rel="stylesheet"/g) || []).length, 1); assert.match(h, /src="\/assets\/fs-app-v116\.js"/); assert.match(h, /<link rel="canonical" href="https:\/\/food-scan\.gearuptofit\.com\//);
   for (const f of NEW.filter(f => /js$/.test(f))) assert.doesNotMatch(read('assets/' + f), /<[a-z][^>`]*\sstyle="/, f + ' (the site’s CSP blocks style attributes)');
   const sw = read('sw.js'); for (const f of NEW) assert.ok(sw.includes(`'/assets/${f}'`), f + ' works offline');
 });
-test('the daily outcome count is the same as before: no id, not under Do Not Track, once', () => { const t = read('assets/fs-product-v115.js'), i = t.indexOf('function outcome('); const f = t.slice(i, i + 1600); assert.match(f, /doNotTrack === '1'/); assert.match(f, /globalPrivacyControl === true/); assert.match(f, /\{ barcode: code, grade, price, photo:/); assert.match(read('prices/native-v83.js'), /__fsCounted/); });
+test('the daily outcome count is the same as before: no id, not under Do Not Track, once', () => { const t = read('assets/fs-product-v116.js'), i = t.indexOf('function outcome('); const f = t.slice(i, i + 1600); assert.match(f, /doNotTrack === '1'/); assert.match(f, /globalPrivacyControl === true/); assert.match(f, /\{ barcode: code, grade, price, photo:/); assert.match(read('prices/native-v83.js'), /__fsCounted/); });
 
 test('a Greek search for food without gluten asks the database in words it knows; other searches are untouched', async () => {
-  const { searchWords, GLUTEN_FREE } = await import('../assets/fs-core-v115.mjs');
+  const { searchWords, GLUTEN_FREE } = await import('../assets/fs-core-v116.mjs');
   assert.equal(searchWords('μακαρόνια χωρίς γλουτένη'), 'gluten free pasta'); assert.equal(searchWords(' Ψωμί  χωρίς γλουτένη '), 'gluten free bread');
   for (const v of ['γιαούρτι', 'χωρίς γλουτένη', 'σοκολάτα χωρίς γλουτένη', 'gluten free pasta', '']) assert.equal(searchWords(v), v);
   assert.ok(GLUTEN_FREE.every(x => x.length === 3 && x[1] && x[2]));
 });
 
 test('the privacy sentence says that lookups leave the device', async () => {
-  const t = read('assets/fs-me-v115.js'); assert.match(t, /we send only its barcode or the words you type/); assert.match(t, /στέλνουμε μόνο τον κωδικό του ή τις λέξεις που γράφεις/); assert.doesNotMatch(t, /nothing about your foods/);
+  const t = read('assets/fs-me-v116.js'); assert.match(t, /we send only its barcode or the words you type/); assert.match(t, /στέλνουμε μόνο τον κωδικό του ή τις λέξεις που γράφεις/); assert.doesNotMatch(t, /nothing about your foods/);
 });
 
 test('shop links, live prices and guides go to the same addresses as 108.8.0, and stay near the top', async () => {
-  const L = await load('assets/fs-links-v115.mjs'), old = read('assets/chunk-I3TRV521-v115.js'), oa = Function('return ' + /oa = (\{ "united-kingdom"[\s\S]*?\})(?:, ga)/.exec(old)[1])();
+  const L = await load('assets/fs-links-v116.mjs'), old = read('assets/chunk-I3TRV521-v116.js'), oa = Function('return ' + /oa = (\{ "united-kingdom"[\s\S]*?\})(?:, ga)/.exec(old)[1])();
   assert.deepEqual({ ...L.AMAZON }, oa); assert.match(L.amazonURL({ name: 'A b', brand: 'C, D' }, 'greece'), /^https:\/\/www\.amazon\.de\/s\?k=C%20A%20b$/); assert.match(L.amazonURL({ name: 'x' }, ''), /amazon\.com\/s\?k=x&tag=papalex-20$/);
   const { liveSearchURL } = await load('prices/market-v83.mjs'); for (const c of ['3017620422003', '0049000028911', '96385074', '00012345678905']) assert.equal(L.liveURL(c), liveSearchURL(c));
-  const { a: urls } = await load('assets/chunk-LGF5RK5L-v115.js'); for (const [k, g] of Object.entries(L.GUIDES)) assert.equal(g[0], urls[k], k);
+  const { a: urls } = await load('assets/chunk-LGF5RK5L-v116.js'); for (const [k, g] of Object.entries(L.GUIDES)) assert.equal(g[0], urls[k], k);
   assert.equal(L.guidesFor({ barcode: '3017620422003' })[0], 'nutella'); assert.ok(L.guidesFor({ labels: ['en:vegan'] }).includes('vegan'));
-  const p = read('assets/fs-product-v115.js'), h = read('assets/fs-home-v115.js'), m = read('assets/fs-me-v115.js'); assert.ok(p.indexOf('data-price></p>') < p.indexOf('data-shelf></div>')); assert.ok(p.indexOf('n-pro__share') < p.indexOf('class="n-say"'));
-  assert.match(read('assets/fs-links-v115.mjs'), /rel="noopener noreferrer sponsored"/); assert.match(h, /guideLines\(\['nutella', 'scanner', 'calculators', 'plan'\]\)/); assert.match(h, /data-act="me:save"/); assert.match(m, /data-act="me:save"/);
+  const p = read('assets/fs-product-v116.js'), h = read('assets/fs-home-v116.js'), m = read('assets/fs-me-v116.js'); assert.ok(p.indexOf('data-price></p>') < p.indexOf('data-shelf></div>')); assert.ok(p.indexOf('n-pro__share') < p.indexOf('class="n-say"'));
+  assert.match(read('assets/fs-links-v116.mjs'), /rel="noopener noreferrer sponsored"/); assert.match(h, /guideLines\(\['nutella', 'scanner', 'calculators', 'plan'\]\)/); assert.match(h, /data-act="me:save"/); assert.match(m, /data-act="me:save"/);
 });
 
 test('the day never asks for lentils or fish on the day it was eaten', () => {
@@ -115,14 +115,14 @@ test('the day never asks for lentils or fish on the day it was eaten', () => {
 });
 
 test('the comparison lab stays on the compare page and in the full report, and out of the first load', () => {
-  const app = read('assets/fs-app-v115.js'), html = read('index.html'); assert.equal((app.match(/import\('\.\/fs-lab-v115\.mjs'\)/g) || []).length, 2);
-  assert.ok(!/fs-lab|swap-impact|daily-v98/.test(html)); assert.match(read('assets/fs-lab-v115.mjs'), /mountImpact/);
+  const app = read('assets/fs-app-v116.js'), html = read('index.html'); assert.equal((app.match(/import\('\.\/fs-lab-v116\.mjs'\)/g) || []).length, 2);
+  assert.ok(!/fs-lab|swap-impact|daily-v98/.test(html)); assert.match(read('assets/fs-lab-v116.mjs'), /mountImpact/);
 });
 
 test('credit to Open Food Facts, with both licences as links, sits where the data is shown', () => {
-  const l = read('assets/fs-links-v115.mjs'); for (const u of ['https://world.openfoodfacts.org', 'https://opendatacommons.org/licenses/odbl/1.0/', 'https://creativecommons.org/licenses/by-sa/3.0/']) assert.ok(l.includes(u), u);
-  for (const f of ['product', 'search', 'home', 'list', 'day']) assert.match(read('assets/fs-' + f + '-v115.js'), /\bcredit\(/, f); assert.match(read('assets/fs-lab-v115.mjs'), /credit\(/);
-  assert.match(read('assets/fs-product-v115.js'), /credit\(p\.barcode\)/, 'one food links to its own page'); assert.match(read('assets/fs-report-v115.js'), /ODbL · CC BY-SA 3\.0/);
+  const l = read('assets/fs-links-v116.mjs'); for (const u of ['https://world.openfoodfacts.org', 'https://opendatacommons.org/licenses/odbl/1.0/', 'https://creativecommons.org/licenses/by-sa/3.0/']) assert.ok(l.includes(u), u);
+  for (const f of ['product', 'search', 'home', 'list', 'day']) assert.match(read('assets/fs-' + f + '-v116.js'), /\bcredit\(/, f); assert.match(read('assets/fs-lab-v116.mjs'), /credit\(/);
+  assert.match(read('assets/fs-product-v116.js'), /credit\(p\.barcode\)/, 'one food links to its own page'); assert.match(read('assets/fs-report-v116.js'), /ODbL · CC BY-SA 3\.0/);
   for (const f of ['challenge/index.html', 'prices/prices-v83.js']) assert.ok(read(f).includes('opendatacommons.org/licenses/odbl'), f);
 });
 
