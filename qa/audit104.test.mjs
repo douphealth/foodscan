@@ -6,7 +6,7 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { ROOT, read } from './helpers.mjs';
 
-const D = await import(pathToFileURL(path.join(ROOT, 'assets/domain-v112.mjs')).href);
+const D = await import(pathToFileURL(path.join(ROOT, 'assets/domain-v113.mjs')).href);
 const M = await import(pathToFileURL(path.join(ROOT, 'prices/market-v83.mjs')).href);
 
 const CODE = '5449000000996';
@@ -39,9 +39,9 @@ test('a drink the source scored correctly is still reported as published, with o
 });
 
 test('"Your week" and the foods page count the corrected letter, and the server engine is the same code', () => {
-  assert.match(read('assets/chunk-XKEZNCT7-v112.js'), /L\(i,\{estimate:!1\}\);return d\.status==="reported"\?d\.grade:d\.correctedGrade\|\|null/);
-  assert.match(read('assets/chunk-5DGYLCD6-v112.js'), /D\(a,\{estimate:!1\}\);return e\.status==="reported"\?e\.grade:e\.correctedGrade\|\|null/);
-  for (const f of ['_worker.js', 'src/domain/grade.js', 'assets/domain-v112.mjs']) {
+  assert.match(read('assets/chunk-XKEZNCT7-v113.js'), /L\(i,\{estimate:!1\}\);return d\.status==="reported"\?d\.grade:d\.correctedGrade\|\|null/);
+  assert.match(read('assets/chunk-5DGYLCD6-v113.js'), /D\(a,\{estimate:!1\}\);return e\.status==="reported"\?e\.grade:e\.correctedGrade\|\|null/);
+  for (const f of ['_worker.js', 'src/domain/grade.js', 'assets/domain-v113.mjs']) {
     const s = read(f);
     assert.ok(!/estimate \? ns23(?:Drink|Sweetener)Check/.test(s), f + ': the checks no longer depend on the estimate option');
     assert.match(s, /correctedGrade: isGrade\(r\.grade\) \? r\.grade : null/, f);
@@ -90,7 +90,7 @@ test('a shopper who has scanned before finds their foods right under the search 
   assert.match(css, /html\[data-fs104-returning\] \.page\.home > \.daily21 \{ order: -1; \}/);
   assert.match(css, /\.top21 > \.trustrow, html\[data-fs104-returning\] \.page\.home > \.top21 > \.gutf-ribbon \{ order: 0; \}/, 'the trust row and the articles stay above the footer');
   // every rule of the new order is scoped to the flag, so nothing changes for a first visit
-  const block = css.slice(css.indexOf('/* 104: a shopper who has scanned before')).replace(/\/\*[\s\S]*?\*\//g, '');
+  const block = css.slice(css.indexOf('/* 104: a shopper who has scanned before'), css.indexOf('/* Swap Lab: scoped')).replace(/\/\*[\s\S]*?\*\//g, '');
   const rules = [...block.matchAll(/([^{}]+)\{[^{}]*\}/g)].map(m => m[1].trim()).filter(sel => /\.home|\.top21|\.daily21/.test(sel));
   assert.ok(rules.length >= 6);
   for (const rule of rules) for (const sel of rule.split(',')) assert.match(sel, /html\[data-fs104-returning\]/, sel.trim());
