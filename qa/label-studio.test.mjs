@@ -25,8 +25,8 @@ test('studio can run offline and does not target the original grade, evidence or
   const style = css.replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(style, /\.(?:hero(?!21(?:\b|__))[\w-]*|snip[\w-]*|gradecard[\w-]*|gauge[\w-]*|fsi-(?:chart|axis|periods)[\w-]*)\b/);
   assert.match(style, /prefers-reduced-motion/);
-  assert.match(html, /href="\/foodscan-studio-v1\.css"/);
-  for (const asset of ['/foodscan-studio-v1.css','/foodscan-studio-v1.mjs','/assets/studio-shelf-v1.svg']) assert.ok(sw.includes("'" + asset + "'"));
+  assert.doesNotMatch(html, /foodscan-studio/, '109: the studio shelf left the home page; its files stay for tabs that are still open');
+  for (const asset of ['/foodscan-studio-v1.css','/foodscan-studio-v1.mjs','/assets/studio-shelf-v1.svg']) assert.ok(!sw.includes("'" + asset + "'"));
   assert.ok(JSON.parse(routes).exclude.includes('/foodscan-studio-v1.mjs'));
   assert.ok(JSON.parse(routes).exclude.includes('/foodscan-studio-v1.css'));
   assert.ok(art.length < 11000);

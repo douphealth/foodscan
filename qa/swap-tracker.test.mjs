@@ -104,7 +104,7 @@ test('a long check-in log is read once per window, and only the alternative logg
   const t0 = performance.now(); swapStreak(list, log, '2026-11-30'); assert.ok(performance.now() - t0 < 1000, 'the streak does not rescan the log for every day');
 });
 
-test('Home: the swap impact card is wired, CSP-safe and part of the hub signature', async () => {
+test('The older hub file stays whole for tabs still open (109 has its own Home)', async () => {
   const { readFile } = await import('node:fs/promises');
   const read = path => readFile(new URL(path, import.meta.url), 'utf8');
   const [daily, css, sw] = await Promise.all([read('../daily-v98.js'), read('../daily-v98.css'), read('../sw.js')]);

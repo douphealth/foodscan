@@ -1,0 +1,23 @@
+/* FoodScan 109: the prices page in the letters, colours and bottom bar of the new screens. Loaded last. */
+:root{--bg:#F7F6EF;--bg2:#ECEEE4;--surface:#FFF;--surface2:#F1F2EA;--ink:#10231A;--ink2:#34463C;--ink3:#52635A;--line:#DAE0D3;--line2:#C3CCBD;--brand:#0B6B43;--brand2:#0B6B43;--brand-ink:#FFF;--brand-soft:#DFF1D6;--font-ui:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;--font-display:var(--font-ui);--font-mono:var(--font-ui)}
+@media(prefers-color-scheme:dark){:root{--bg:#0B140F;--bg2:#1B2A22;--surface:#15221B;--surface2:#1B2A22;--ink:#EAF4EC;--ink2:#C5D3CA;--ink3:#A3B5A9;--line:#2A3B31;--line2:#3A4D42;--brand:#6FE0A4;--brand2:#6FE0A4;--brand-ink:#06281A;--brand-soft:#12351F}}
+html:root body.fp-body.fp-body{--cover-paper:var(--bg);--cover-line:var(--line);--cover-ink:var(--ink);--cover-muted:var(--ink3);--cover-petal:var(--bg2);--cover-green:var(--brand);--cover-focus:var(--brand);--cover-display:var(--font-ui);--wb-paper:var(--surface);--wb-ink:var(--ink);--wb-border:var(--line);--wb-accent:var(--brand);--wb-muted:var(--ink3);--wb-layer:var(--surface2);--wb-rad:20px}
+.fp-body.fp-body *{font-family:var(--font-ui)}
+.fp-body.fp-body{background:var(--bg);padding-bottom:calc(96px + env(safe-area-inset-bottom,0px))}
+body.fp-body.fp-body .fp-hero.fp-hero.fp-hero{background:none;border:0;padding-block:8px;margin-top:8px;box-shadow:none;padding-inline:4px;display:block}.fp-body .fp-hero :is(.fp-eyebrow,.fp-hero__chips),.fp-body .fp-hero__art{display:none!important}
+body.fp-body.fp-body .fp-hero.fp-hero h1{font-size:1.75rem;line-height:1.15;letter-spacing:-.022em;font-weight:760;margin:0 0 8px}body.fp-body.fp-body .fp-hero h1 em{color:inherit}
+body.fp-body.fp-body>.fp-head{background:var(--bg);border:0;box-shadow:none}
+body.fp-body.fp-body .fp-head .fp-logo__icon{background:var(--brand);color:var(--brand-ink);border:0;border-radius:10px}body.fp-body.fp-body .fp-head .fp-logo{letter-spacing:-.02em}body.fp-body.fp-body .fp-head .fp-logo__suffix{color:var(--ink3)}
+body.fp-body.fp-body .fp-head .fp-lang{background:none;border:0;color:var(--ink);min-width:44px;min-height:44px}
+body.fp-body.fp-body :is(#fpSubmit,.fp-btn--primary){background:var(--brand);color:var(--brand-ink);border:0;border-radius:16px;min-height:52px}body.fp-body.fp-body .fp-head .fp-btn--primary{min-height:44px;border-radius:14px}
+body.fp-body.fp-body .fp-searchbox{background:var(--surface);border:1px solid var(--line)}body.fp-body.fp-body .fp-inputwrap{background:var(--surface2);border-color:var(--line);border-radius:14px}
+body.fp-body.fp-body .fp-switch{border:0;background:var(--surface2);border-radius:16px}body.fp-body.fp-body .fp-switch button.is-active{background:var(--surface);color:var(--brand);border-radius:12px}
+.fp-nav{position:fixed;inset:auto 0 0;z-index:40;display:grid;grid-template-columns:repeat(5,1fr);align-items:end;height:calc(72px + env(safe-area-inset-bottom,0px));padding:0 4px env(safe-area-inset-bottom,0px);background:var(--surface);border-top:1px solid var(--line)}
+.fp-nav a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:72px;color:var(--ink3);text-decoration:none;font-size:.75rem;font-weight:620;line-height:1.15;text-align:center}
+.fp-nav__i{display:grid;place-items:center;height:28px}.fp-nav .fp-nav__scan{color:var(--brand)}
+.fp-nav__scan .fp-nav__i{width:60px;height:60px;margin-top:-30px;border-radius:21px;background:var(--brand);color:var(--brand-ink);box-shadow:0 0 0 6px var(--bg)}
+@media(min-width:900px){.fp-nav{display:none}.fp-body.fp-body{padding-bottom:24px}}
+@media print{.fp-nav{display:none}}
+
+body.fp-body.fp-body .fp-head .fp-logo__icon{display:grid;place-items:center;place-content:center;line-height:0}body.fp-body.fp-body .fp-head .fp-logo__icon svg{display:block;margin:0;transform:none}
+body.fp-body.fp-body :is(.fp-market-select,.fp-logo,summary){min-height:44px}body.fp-body.fp-body :is(.fp-head__nav a,footer a,.fp-foot a){min-height:44px;display:inline-flex;align-items:center}body.fp-body.fp-body summary{padding-block:10px}

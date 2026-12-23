@@ -3,6 +3,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { pathToFileURL } from 'node:url';
 import path from 'node:path';
+import fs from 'node:fs';
 import { ROOT, read } from './helpers.mjs';
 
 const C = await import(pathToFileURL(path.join(ROOT, 'daily-v98-core.mjs')).href);
@@ -100,14 +101,15 @@ test('backup: only FoodScan files with FoodScan keys are restored', () => {
   assert.throws(() => C.parseBackup('x'.repeat(C.BACKUP_MAX_CHARS + 1)), /too_large/);
 });
 
-test('wiring: the page loads the card, the service worker caches it, the worker is bypassed, the 7-food shelf uses the current engine', () => {
+test('wiring: 109 no longer loads the card, its files stay for open tabs, the worker is bypassed, the 7-food shelf uses the current engine', () => {
   const html = read('index.html');
-  assert.equal((html.match(/\/daily-v98\.css/g) || []).length, 1);
-  assert.equal((html.match(/<script type="module" src="\/daily-v98\.js"[^>]*>/g) || []).length, 1);
+  assert.equal((html.match(/\/daily-v98\.css/g) || []).length, 0);
+  assert.equal((html.match(/<script type="module" src="\/daily-v98\.js"[^>]*>/g) || []).length, 0);
   assert.doesNotMatch(html, /verified nutrition grades/i, 'the site never claims laboratory-verified grades');
   const sw = read('sw.js');
-  for (const f of ['/daily-v98.js', '/daily-v98-core.mjs', '/daily-v98.css']) assert.ok(sw.includes(`'${f}'`), f + ' is precached');
-  assert.match(sw, /const CACHE = 'foodscan-108\.8\.0'/);
+  assert.ok(!sw.includes("'/daily-v98.js'") && fs.existsSync(path.join(ROOT, 'daily-v98.js')), 'the card is kept, not precached');
+  for (const f of ['/daily-v98-core.mjs', '/daily-v98.css']) assert.ok(sw.includes(`'${f}'`), f + ' is precached for the comparison lab');
+  assert.match(sw, /const CACHE = 'foodscan-109\.0\.0'/);
   const routes = JSON.parse(read('_routes.json'));
   for (const f of ['/daily-v98.js', '/daily-v98-core.mjs', '/daily-v98.css']) assert.ok(routes.exclude.includes(f), f + ' bypasses the worker');
   assert.match(read('_headers'), /\/daily-v98-core\.mjs\n {2}Content-Type: text\/javascript/);
