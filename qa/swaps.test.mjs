@@ -50,7 +50,7 @@ test('the Prices page uses the app design system: its tokens, light and dark, an
   assert.match(html, /prices-app-v88\.css"><link rel="stylesheet" href="\/foodscan-workbench-v1\.css"><link rel="stylesheet" href="\/foodscan-editorial-v1\.css"><link rel="stylesheet" href="\/prices\/prices-v109\.css"><\/head>/, 'the responsive layer follows the existing design system');
   assert.deepEqual([...html.match(/<nav class="fp-nav"[\s\S]*?<\/nav>/)[0].matchAll(/<a href="([^"]+)"/g)].map(m => m[1]), ['/#/', '/#/choices', '/#/scan', '/#/day', '/#/me']); assert.match(html, /href="\/prices\/" aria-current="page"/);
   for (const [k, light, dark] of [['--bg', '#F4EFE2', '#050F0A'], ['--surface', '#FFFDF7', '#0D1F16'], ['--brand', '#0A5C3C', '#5EDBA0']]) { assert.ok(css.includes(`${k}:${light}`), k + ' light'); assert.ok(css.includes(`${k}:${dark}`), k + ' dark'); }
-  const app = fs.readFileSync(new URL('../assets/app-V52SOTA1-v113.css', import.meta.url), 'utf8');
+  const app = fs.readFileSync(new URL('../assets/app-V52SOTA1-v115.css', import.meta.url), 'utf8');
   assert.ok(app.includes('--bg:#050F0A') || app.toUpperCase().includes('050F0A'), 'the tokens are the app\'s own');
 });
 

@@ -1,6 +1,6 @@
 // worker/_worker.js
 /* FoodScan 79.0.0: ONE release number for the HTML, /api/health, /api/prices/health, the price files, the service worker and the release notes. */
-var VERSION = "109.0.0";
+var VERSION = "109.0.1";
 var BUILD = "9900-daily-portions";
 var CACHE_SCHEMA = "p23-greece-catalogue";
 var SITE = "https://food-scan.gearuptofit.com".startsWith("__") ? "" : "https://food-scan.gearuptofit.com";
@@ -22,6 +22,46 @@ var DEADLINE_MS = 8500;
 var STALE_SECONDS = 30 * 86400;
 var FRESH = { product: 43200, category: 7200, search: 3600 };
 var inflight = /* @__PURE__ */ new Map();
+/* 109.0.1: two requests for the same barcode (or search) at the same moment share one upstream read. Until 109.0.0 the second request was given a
+ * clone of the first one's Response. Cloudflare Workers forbids that (a body belongs to the request that made it), so the second request threw and
+ * the visitor got HTTP 503 server_error. Now only plain data (status, headers, text) is shared, and the second request waits on its own timer, not on the
+ * first one's promise: it cannot hang if that visitor leaves. The first read is finished (waitUntil) even when its own visitor is gone. */
+var SHARED_WAIT_MS = 2e4;
+var pendingJob = (key) => {
+  const entry = inflight.get(key);
+  if (entry && Date.now() - entry.at > SHARED_WAIT_MS) {
+    inflight.delete(key);
+    return null;
+  }
+  return entry || null;
+};
+function pendingFull() {
+  if (inflight.size >= MAX_PENDING) for (const key of [...inflight.keys()]) pendingJob(key);
+  return inflight.size >= MAX_PENDING;
+}
+var fromPlain = (answer) => new Response(answer.text, { status: answer.status, headers: answer.headers });
+async function joinJob(entry) {
+  while (!entry.done && !entry.failed && Date.now() - entry.at <= SHARED_WAIT_MS) await new Promise((ok) => setTimeout(ok, 40));
+  return entry.done ? fromPlain(entry.done) : null;
+}
+async function shareJob(key, ctx, run) {
+  const entry = { at: Date.now(), done: null, failed: false };
+  inflight.set(key, entry);
+  const job = (async () => {
+    try {
+      const response = await run();
+      return entry.done = { status: response.status, headers: [...response.headers], text: await response.text() };
+    } catch (e) {
+      entry.failed = true;
+      throw e;
+    } finally {
+      if (inflight.get(key) === entry) inflight.delete(key);
+    }
+  })();
+  if (ctx?.waitUntil) ctx.waitUntil(job.catch(() => {
+  }));
+  return fromPlain(await job);
+}
 var cooldown = { off: 0, index: 0 };
 var providerCooldown = 0;
 /* 101: one "too busy" answer from Open Food Facts no longer pauses every scan on this server (v100 set a server-wide pause on
@@ -570,10 +610,10 @@ async function cachedSearch(request, ctx, kind, keyPart, run) {
     } catch {
     }
   }
-  const pending = inflight.get(key.url);
-  if (pending) return (await pending).clone();
-  if (inflight.size >= MAX_PENDING) return error("local_rate_limited", "Too many lookups are in progress.", 429, { retryAfter: 10 }, { "Retry-After": "10" });
-  const job = (async () => {
+  const pending = pendingJob(key.url), joined = pending && await joinJob(pending);
+  if (joined) return joined;
+  if (pendingFull()) return error("local_rate_limited", "Too many lookups are in progress.", 429, { retryAfter: 10 }, { "Retry-After": "10" });
+  return await shareJob(key.url, ctx, async () => {
     try {
       const result = await run(), checkedAt=Date.now();
       await cacheCompleteBatch(request,ctx,result,checkedAt);
@@ -583,13 +623,7 @@ async function cachedSearch(request, ctx, kind, keyPart, run) {
     } catch (e) {
       return await staleCopy(cache, staleKey) || searchError(e);
     }
-  })();
-  inflight.set(key.url, job);
-  try {
-    return (await job).clone();
-  } finally {
-    inflight.delete(key.url);
-  }
+  });
 }
 function marketCountry(request) {
  const query=new URL(request.url).searchParams;

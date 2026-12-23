@@ -2,8 +2,8 @@
  * comes from and the shopper's own label numbers), My Lens, a 3-product compare tray and a local backup.
  * Local-first: everything stays in this browser's localStorage, no tracking, no network. English and Greek.
  * Logic (and what was checked) lives in daily-v98-core.mjs; this file only draws it.
- * Uses the same engine module as the app (domain-v113.mjs), so grades match and the app's own translated messages are reused. */
-import { assessGrade, dataQuality, validBarcode, ns23Kinds } from './assets/domain-v113.mjs';
+ * Uses the same engine module as the app (domain-v115.mjs), so grades match and the app's own translated messages are reused. */
+import { assessGrade, dataQuality, validBarcode, ns23Kinds } from './assets/domain-v115.mjs';
 import { confirmedBasis, sugarScale, SUGAR_SOURCE, MAX_COMPARE, LENSES, num, r1, auditProduct, lensVerdict, computeStreak, parseBackup, BACKUP_KEY, gtin14, presetsFor, logEntry, dayIntake, LIMITS, progress, parseAmount, rememberPortion, AMOUNT_MIN, AMOUNT_MAX, labelCode, mergeLabel, provenance, weekPulse, listAdd, listRemove, gradeGain, listSummary, gtinCheckOk, weekReady, newestDailyRecord, compareMetricBest, equalAmountDifference, createRevisionTracker, createSnapshotIndex, priorityUpgrade, canWarmReport } from './daily-v98-core.mjs';
 import { detectMarket, setMarket, marketName, marketFlag, marketsSorted, dismissSuggestion } from './prices/market-v83.mjs';
 import { mountStudioHome, mountStudioSearch, enhanceStudioScanner } from './foodscan-studio-v1.mjs';
@@ -343,9 +343,9 @@ function loadPriorityDeps() {
   if (priorityDeps || priorityDepsPending) return;
   priorityDepsPending = true;
   Promise.all([
-    import('./assets/comparison-guards-v113.mjs'),
-    import('./assets/chunk-AHTU2MHF-v113.js'),
-    import('./assets/chunk-TTXUOT36-v113.js')
+    import('./assets/comparison-guards-v115.mjs'),
+    import('./assets/chunk-AHTU2MHF-v115.js'),
+    import('./assets/chunk-TTXUOT36-v115.js')
   ]).then(([guards,food,profile]) => {
     priorityDeps = { ...guards, family: food.d, check: profile.o, normalize: profile.h };
     priorityDepsVersion++; schedule();
@@ -1044,7 +1044,7 @@ function ensureSwapButtons(view, code) {
 // Warm only the existing report module, not product data, while the scanner is
 // already ready. The normal router reuses the same URL; no new API requests.
 let warmScheduled = false;
-const REPORT_ENTRY = '/assets/chunk-4U25V521-v113.js';
+const REPORT_ENTRY = '/assets/chunk-4U25V521-v115.js';
 function scannerReady() {
   const cam = document.getElementById('cam');
   return !!(cam && !cam.paused && cam.readyState >= 2) || document.activeElement?.id === 'digits';

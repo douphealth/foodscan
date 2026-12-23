@@ -67,7 +67,7 @@ test('108.5: "$\'" and "$&" in a product name are written as they are, not read 
 });
 
 test('108.5: the product route asks for its whole module tree at once: the list equals the static imports index.html does not already load', async () => {
-  const shell = read('index.html'), app = read('assets/' + fs.readdirSync(path.join(ROOT, 'assets')).find(f => /^app-[A-Z0-9]+-v\d+\.js$/.test(f)));
+  const shell = read('index.html'), app = read('assets/' + fs.readdirSync(path.join(ROOT, 'assets')).filter(f => /^app-[A-Z0-9]+-v\d+\.js$/.test(f)).sort((x, y) => Number(y.match(/-v(\d+)\./)[1]) - Number(x.match(/-v(\d+)\./)[1]))[0]);
   const loader = app.match(/product:\(\)=>\(fsReportPreload\(\),import\("\.\/(chunk-[A-Z0-9]+-v\d+\.js)"\)\)\.then\(e=>e\.renderReport\)/);
   assert.ok(loader, 'the product route preloads before importing');
   const known = new Set([...shell.matchAll(/<link rel="modulepreload" href="([^"]+)"/g), ...shell.matchAll(/<script[^>]*type="module"[^>]*src="([^"]+)"/g)].map(m => m[1]));
@@ -148,7 +148,7 @@ for (const [why, body] of [
 
 // ---------- the service worker no longer waits for the product photo ----------
 test('108.5: the service worker registers on load or 4 s after navigation start, whichever is first (the photo no longer holds it)', () => {
-  const app = read('assets/' + fs.readdirSync(path.join(ROOT, 'assets')).find(f => /^app-[A-Z0-9]+-v\d+\.js$/.test(f)));
+  const app = read('assets/' + fs.readdirSync(path.join(ROOT, 'assets')).filter(f => /^app-[A-Z0-9]+-v\d+\.js$/.test(f)).sort((x, y) => Number(y.match(/-v(\d+)\./)[1]) - Number(x.match(/-v(\d+)\./)[1]))[0]);
   assert.match(app, /fsAfterLoad\(async\(\)=>\{try\{let e=await navigator\.serviceWorker\.register\(/, 'registration goes through fsAfterLoad');
   assert.doesNotMatch(app, /addEventListener\("load",async/, 'no registration waits for the load event alone');
   const src = app.match(/^function fsAfterLoad\(f\)\{.*\}$/m)?.[0];
