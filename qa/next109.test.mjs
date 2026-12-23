@@ -125,3 +125,10 @@ test('credit to Open Food Facts, with both licences as links, sits where the dat
   assert.match(read('assets/fs-product-v114.js'), /credit\(p\.barcode\)/, 'one food links to its own page'); assert.match(read('assets/fs-report-v114.js'), /ODbL · CC BY-SA 3\.0/);
   for (const f of ['challenge/index.html', 'prices/prices-v83.js']) assert.ok(read(f).includes('opendatacommons.org/licenses/odbl'), f);
 });
+
+test('what the person watches comes first, and a high value is never hidden', () => {
+  const spread = P({ nutrition: nu({ sugars: 56.3, saturatedFat: 10.6, salt: 0.107, protein: 6.3 }) });
+  const keys = (...needs) => C.judge({ product: spread, grade: 'E', me: me(...needs) }).points.map(x => x.key);
+  assert.equal(keys('salt')[0], 'salt'); assert.equal(keys('sugar')[0], 'sugars'); assert.equal(keys('muscle')[0], 'protein');
+  for (const needs of [[], ['salt'], ['child'], ['child', 'muscle'], ['salt', 'sugar', 'muscle']]) for (const bad of ['sugars', 'saturatedFat']) assert.ok(keys(...needs).includes(bad), bad + ' for ' + needs);
+});

@@ -119,7 +119,9 @@ export function judge({ product: p, grade = null, held = false, check = null, me
   if (need.has('sugar') && finite(n.carbohydrates)) points.push({ key: 'carbohydrates', band: 'info', tone: 'info', value: n.carbohydrates, focus: true });
   if (need.has('weight') && me.kcal && finite(n.kcal)) points.push({ key: 'kcal', band: 'info', tone: 'info', value: n.kcal, focus: true });
   const w = x => (x.tone === 'bad' ? 0 : x.tone === 'unknown' ? 2 : x.tone === 'mild' ? 3 : x.tone === 'info' ? 4 : x.weak ? 8 : 6) - (x.focus ? 1.5 : 0);
-  points.sort((a, b) => w(a) - w(b));
+  // What the person asked to watch comes first, as the settings promise. Three lines, and a fourth only so that a high value is never hidden.
+  points.sort((a, b) => Number(b.focus) - Number(a.focus) || w(a) - w(b));
+  const shown = points.slice(0, 3), missed = points.slice(3).filter(x => x.tone === 'bad');
   const bad = points.filter(x => x.focus && x.tone === 'bad'), good = grade === 'A' || grade === 'B';
   let tone, head, vars = {};
   if (label.state === 'hit') { tone = 'stop'; head = hits.some(h => h.kind === 'allergen') ? 'stopAllergen' : hits.some(h => h.kind === 'diet') ? 'stopDiet' : 'stopWish'; vars = { keys: hits.map(h => h.key) }; }
@@ -127,7 +129,7 @@ export function judge({ product: p, grade = null, held = false, check = null, me
   else if (held || !grade) { tone = 'unknown'; head = held ? 'held' : 'noGrade'; }
   else { tone = good ? 'good' : grade === 'C' ? 'ok' : 'care'; head = 'grade' + grade; }
   if (label.state === 'traces' && tone !== 'stop') { tone = 'care'; head = 'traces'; vars = { keys: traces.map(h => h.key) }; }
-  return { tone, head, vars, points: tone === 'stop' ? [] : points.slice(0, 3), label, own, focus: [...focus] };
+  return { tone, head, vars, points: tone === 'stop' ? [] : [...shown, ...missed], label, own, focus: [...focus] };
 }
 
 /* ---- a better choice ---- */
