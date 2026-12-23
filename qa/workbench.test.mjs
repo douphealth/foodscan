@@ -22,9 +22,9 @@ test('responsive stylesheet never targets protected grade and switch selectors',
   assert.match(style, /@media\(prefers-reduced-motion:reduce\)/);
 });
 
-test('same responsive package is loaded by the primary app and separate utility entry points', async () => {
+test('same responsive package is loaded by the prices page (109: the other pages have one stylesheet)', async () => {
   const asset = '/foodscan-workbench-v1.css';
-  for (const page of ['index.html','prices/index.html','demo/index.html','how/index.html']) {
+  for (const page of ['prices/index.html']) {
     assert.ok((await file(page)).includes('href="'+asset+'"'),page);
   }
   assert.ok(JSON.parse(await file('_routes.json')).exclude.includes(asset));

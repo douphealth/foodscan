@@ -22,7 +22,8 @@ test('"Later" takes the bar’s text colour, in a stylesheet that is not cached 
   assert.match(rule(css, '.updatebar .btn--ghost'), /^color:var\(--surface,#fff\);border-color:color-mix\(in srgb,var\(--surface,#fff\) 45%,transparent\)$/);
   assert.match(rule(css, '.updatebar .btn--ghost:focus-visible'), /outline:2px solid var\(--surface,#fff\)/);
   // every page that can show the bar loads this stylesheet, and the service worker keeps it
-  for (const page of ['index.html', 'how/index.html', 'demo/index.html']) assert.match(read(page), /<link rel="stylesheet" href="\/prices\/native-v83\.css">/, page);
+  // 109: the new shell loads it together with the older report and draws its own update bar everywhere else
+  assert.match(read('assets/fs-app-v114.js'), /'\/prices\/native-v83\.css'/); assert.match(read('assets/fs-app-v114.js'), /A new version is ready/);
   assert.match(read('sw.js'), /'\/prices\/native-v83\.css'/);
   assert.match(read('assets/app-V52SOTA1-v113.js'), /className="updatebar"/, 'the bar is built by the app bundle, which needed no change');
 });

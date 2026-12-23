@@ -608,7 +608,7 @@ function longNames() { document.querySelectorAll('#view .hero__name h1').forEach
  *  (POST /api/prices/outcome, daily counts only; skipped under Do Not Track / Global Privacy Control). It tells the owner which opened products miss what. */
 const reported = new Set();
 function reportOutcome(code) {
-  if (!code || reported.has(code)) return;
+  if (!code || reported.has(code) || globalThis.__fsCounted?.has(code)) return; // 109: the short product page may have counted it
   if (navigator.doNotTrack === '1' || navigator.globalPrivacyControl === true) { reported.add(code); return; }
   const r = results.get(code), qk = globalThis.__fs85quick?.get(code), hero = document.querySelector('#view article.hero');
   if (!r || r.status === 'temporarily_unavailable' || (r.webPending && !r.best && !r.latest) || !hero || !hero.textContent.includes(code)) return;
@@ -616,7 +616,7 @@ function reportOutcome(code) {
   const hasSavedLabel = Boolean(hero.querySelector('.fr85 .fg85--label'));
   if (!shown && !hasSavedLabel && (!qk || qk.state === 'loading')) return;
   const pending = hero.querySelector('img'); if (pending && !pending.complete) { pending.addEventListener('load', () => reportOutcome(code), {once:true}); pending.addEventListener('error', () => setTimeout(() => reportOutcome(code), 50), {once:true}); return; }
-  reported.add(code);
+  reported.add(code); globalThis.__fsCounted?.add(code);
   const grade = shown || qk?.q?.reason === 'app-has-grade' ? 'source' : (hasSavedLabel || qk?.kind === 'quick' || qk?.kind === 'similar') ? 'estimated' : qk?.kind === 'exempt' ? 'exempt' : 'none';
   const price = r.best ? 'current' : r.latest ? 'older' : r.estimate ? 'estimate' : 'none';
   const img = hero.querySelector('img'), photo = Boolean(img && img.complete && img.naturalWidth > 0); // a failed photo is replaced by an illustration
@@ -663,7 +663,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
  * different build, the page reloads itself if it is in the background or idle on a non-input route; otherwise it shows a
  * small refresh bar so a scan or typing is never interrupted. */
 // Must equal CACHE in sw.js.
-export const BUILD = 'foodscan-108.8.0';
+export const BUILD = 'foodscan-109.0.0';
 function updateBar() {
   if (document.querySelector('.fp75-update')) return;
   const bar = document.createElement('div'); bar.className = 'fp75-update'; bar.setAttribute('role', 'status');

@@ -21,14 +21,14 @@ test('the responsive cover uses two local WebP files and neither exceeds its web
   assert.match(ui,/poster\.setAttribute\('aria-hidden', 'true'\)/);
 });
 
-test('the editorial layer avoids existing grade and in-report switch selectors and loads on four real entry points', async () => {
+test('the editorial layer avoids existing grade and in-report switch selectors and loads on the prices page (109: the other pages have one stylesheet)', async () => {
   const css = String(await file('foodscan-editorial-v1.css'));
   const style = css.replace(/\/\*[\s\S]*?\*\//g, '');
   assert.doesNotMatch(style, /\.(?:hero(?!21(?:\b|__))[\w-]*|snip[\w-]*|gradecard|gauge|fsi-[\w-]*)\b/);
   assert.doesNotMatch(style, /@import|https?:|@font-face/);
   assert.match(style, /max-height:520px/);
   const asset = '/foodscan-editorial-v1.css';
-  for (const p of ['index.html','prices/index.html','demo/index.html','how/index.html']) {
+  for (const p of ['prices/index.html']) {
     assert.ok(String(await file(p)).includes('href="'+asset+'"'),p);
   }
   assert.ok(JSON.parse(await file('_routes.json')).exclude.includes(asset));
