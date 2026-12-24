@@ -21,3 +21,7 @@ body.fp-body.fp-body .fp-switch{border:0;background:var(--surface2);border-radiu
 
 body.fp-body.fp-body .fp-head .fp-logo__icon{display:grid;place-items:center;place-content:center;line-height:0}body.fp-body.fp-body .fp-head .fp-logo__icon svg{display:block;margin:0;transform:none}
 body.fp-body.fp-body :is(.fp-market-select,.fp-logo,summary){min-height:44px}body.fp-body.fp-body :is(.fp-head__nav a,footer a,.fp-foot a){min-height:44px;display:inline-flex;align-items:center}body.fp-body.fp-body summary{padding-block:10px}
+
+/* 110: contains / may contain / not known, for the visitor's own settings */
+.fp-body .fp-must{display:block;margin:8px 0;padding:10px 12px;border-radius:12px;background:var(--surface2);color:var(--ink);font-size:1rem;font-weight:650;line-height:1.35;overflow-wrap:anywhere}.fp-body .fp-must.is-stop{background:#FBE0DC;color:#8E1B14}.fp-body .fp-must.is-plain{font-weight:600}@media(prefers-color-scheme:dark){.fp-body .fp-must.is-stop{background:#4A1713;color:#FFC9C2}}
+.fp-body .fp-basketrow>div:first-child{min-width:0}

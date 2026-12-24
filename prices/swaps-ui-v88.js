@@ -39,7 +39,7 @@ const route = () => (location.hash.startsWith('#/') ? location.hash.slice(1) : l
 const productCode = () => route().match(/^\/p\/(\d{8}|\d{12,14})(?:[/?]|$)/)?.[1] || null;
 
 let mods = null, prepP = null;
-const load = () => mods || (mods = Promise.all([import('../assets/domain-v116.mjs'), import('./quick-grade-v85.mjs'), import('./swaps-v88.mjs')]).then(([D, Q, W]) => ({ D, Q, W })));
+const load = () => mods || (mods = Promise.all([import('../assets/domain-v117.mjs'), import('./quick-grade-v85.mjs'), import('./swaps-v88.mjs')]).then(([D, Q, W]) => ({ D, Q, W })));
 const index = W => prepP || (prepP = fetch(INDEX_URL).then(r => (r.ok ? r.json() : null)).then(j => (j ? W.prepare(j) : null)).catch(() => null));
 const results = new Map(); // code -> { state, res, target }
 // 108.7: the index is prepared and searched in a worker (prices/swaps-work-v108.mjs, same module, same answer), so the 1-2 s it takes on a phone no
@@ -117,7 +117,8 @@ function ensure() {
   let restricted = true;
   try {
     const profile = JSON.parse(localStorage.getItem('fs13:profile') || '{}');
-    restricted = !!(profile.avoids?.length || profile.diet && profile.diet !== 'none');
+    const home = JSON.parse(localStorage.getItem('foodscan:family:v1') || '{}')?.people;
+    restricted = [profile, ...(Array.isArray(home) ? home : [])].some(x => x?.avoids?.length || x?.diet && x.diet !== 'none'); // 110: also for somebody at home
   } catch {}
   if (restricted) {
     view.querySelector('.fs88')?.remove(); anchor.removeAttribute('data-fs88-hidden'); return;
