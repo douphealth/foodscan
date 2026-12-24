@@ -1,5 +1,5 @@
 // src/domain/second-look.js
-// 109.0.2: the same text as assets/fs-read-v116.mjs without "export" (qa/release10902.test.mjs compares them)
+// the same text as assets/fs-read-v117.mjs without "export" (qa/after10902.test.mjs compares them)
 var secondLook = /* @__PURE__ */ (() => {
 /* May "nothing found" be said about this ingredient list?
  * The allergen check knows its words in Greek, English, French, German, Spanish and Italian, and not every plural or compound. A Hungarian list with "búzaliszt" (wheat flour),

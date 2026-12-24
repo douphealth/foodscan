@@ -56,12 +56,12 @@ test('report warmup runs only after scanner readiness and respects data-saving s
 test('camera route bypasses daily history and price work, and warms the real report entry', async () => {
  const {readFile}=await import('node:fs/promises');
  const ui=await readFile(new URL('../daily-v98.js',import.meta.url),'utf8');
- const shell=await readFile(new URL('../assets/app-V52SOTA1-v116.js',import.meta.url),'utf8');
+ const shell=await readFile(new URL('../assets/app-V52SOTA1-v117.js',import.meta.url),'utf8');
  const sync=ui.slice(ui.indexOf('function sync()'),ui.indexOf('let timer = 0;'));
  const scanner=sync.slice(sync.indexOf("if (r.page === 'scan')"),sync.indexOf("if (r.page === 'product')"));
  assert.match(scanner,/maybeWarmReport\(\);\s*return;/);
  assert.doesNotMatch(scanner,/readSig\(|readAllRecords\(|labelKeys\(|wantPrices\(/);
- assert.match(ui,/const REPORT_ENTRY = '\/assets\/chunk-4U25V521-v116\.js'/);
- assert.ok(shell.includes('import("./chunk-4U25V521-v116.js")'));
+ assert.match(ui,/const REPORT_ENTRY = '\/assets\/chunk-4U25V521-v117\.js'/);
+ assert.ok(shell.includes('import("./chunk-4U25V521-v117.js")'));
  assert.match(ui,/link\.setAttribute\('fetchpriority','low'\)/);
 });
