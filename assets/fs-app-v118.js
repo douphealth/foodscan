@@ -11,7 +11,7 @@ import { c as pickLang, f as setLang, d as t } from './chunk-6K6QREZY-v118.js';
 import { html, raw, s, on, icon, paint, toast, sheet, closeSheet, lang, loadWords, empty, assess } from './fs-ui-v118.js';
 import { shop, applyBig, applyTheme } from './fs-store-v118.mjs';
 
-export const BUILD = 'foodscan-111.1.0'; // equals CACHE in sw.js
+export const BUILD = 'foodscan-112.0.0'; // equals CACHE in sw.js
 const page = () => import('./fs-product-v118.js'), EXAMPLE = '3168930010906', BESIDE = '5010029000016', demo = () => import('./chunk-OR7WUKMJ-v118.js').then(m => m.loadDemo()).then(d => ({ ...d, choice: p => { const x = p.barcode === EXAMPLE ? d.product(BESIDE) : null; return x ? { state: 'better', offers: [{ product: x, grade: assess(x).grade, step: 'clear' }], looked: 0 } : { state: 'no-comparison', offers: [], looked: 0 }; } }));
 const ROUTES = [
   [/^\/?$/, 'home', () => import('./fs-home-v118.js').then(m => el => m.renderHome(el))],
@@ -22,13 +22,14 @@ const ROUTES = [
   [/^\/s(?:\/(.*))?$/, 'search', m => import('./fs-search-v118.js').then(r => (el, q, c) => { let w = m[1] || ''; try { w = decodeURIComponent(w); } catch {} return r.renderSearch(el, { q: w }, c); })],
   [/^\/day\/?$/, 'day', () => import('./fs-day-v118.js').then(r => el => r.renderDay(el))],
   [/^\/(foods|choices)\/?$/, 'list', (m, q) => q.get('t') === 'today' ? import('./fs-day-v118.js').then(r => el => r.renderDay(el)) : import('./fs-list-v118.js').then(r => (el, x, c) => r.renderList(el, { t: q.get('t') || (m[1] === 'foods' ? 'mine' : 'buy'), codes: q.get('codes') || '', fresh: q.get('fresh') || '', share: q.get('share') || '' }, c))],
+  [/^\/best(?:\/([a-z-]+))?\/?$/, 'best', (m, q) => import('./fs-best-v118.js').then(r => (el, x, c) => r.renderBest(el, { kind: m[1] || '', c: q.get('c') || '' }, c))],
   [/^\/me\/?$/, 'me', () => import('./fs-me-v118.js').then(r => el => r.renderMe(el))],
   [/^\/demo\/?$/, 'demo', () => Promise.all([page(), demo()]).then(([r, d]) => (el, q, c) => { const n = document.createElement('div'), v = document.createElement('div'); n.className = 'n-page n-demo'; paint(n, html`<p class="n-note">${icon('play', 18)}<span>${s('An example with a real product. Tap “Better” to see the difference.', 'Ένα παράδειγμα με αληθινό προϊόν. Πάτα «Καλύτερο» για να δεις τη διαφορά.')} <a href="#/scan">${s('Scan your own', 'Σκάναρε το δικό σου')}</a></span></p>`); el.append(n, v); return r.renderProduct(v, { code: EXAMPLE, demo: d }, c); })],
   [/^\/how\/?$/, 'how', () => Promise.all([import('./chunk-FKD7WWRO-v118.js'), old(true)]).then(([r]) => (el, q, c) => { const end = r.renderHow(el, q, c), g = el.querySelector('#how-gutf-title')?.closest('section'), up = g?.previousElementSibling?.previousElementSibling; if (up?.tagName === 'SECTION') up.before(g); return end; })]
 ];
-const TITLE = r => ({ home: s('FoodScan · Food grades you can actually trust', 'FoodScan · Βαθμοί τροφίμων που μπορείς να εμπιστευτείς'), scan: `${s('Scan', 'Σάρωση')} · FoodScan`, search: `${s('Search', 'Ψάξε')} · FoodScan`, list: `${s('My list', 'Η λίστα μου')} · FoodScan`, day: `${s('My day', 'Η μέρα μου')} · FoodScan`, me: `${s('Me', 'Εγώ')} · FoodScan`, compare: `${s('Side by side', 'Δίπλα δίπλα')} · FoodScan`, how: `${s('How FoodScan decides', 'Πώς αποφασίζει το FoodScan')} · FoodScan`, demo: `${s('An example', 'Ένα παράδειγμα')} · FoodScan` })[r] || 'FoodScan';
+const TITLE = r => ({ home: s('FoodScan · Food grades you can actually trust', 'FoodScan · Βαθμοί τροφίμων που μπορείς να εμπιστευτείς'), scan: `${s('Scan', 'Σάρωση')} · FoodScan`, search: `${s('Search', 'Ψάξε')} · FoodScan`, list: `${s('My list', 'Η λίστα μου')} · FoodScan`, day: `${s('My day', 'Η μέρα μου')} · FoodScan`, me: `${s('Me', 'Εγώ')} · FoodScan`, best: `${s('Best of its kind', 'Το καλύτερο στο είδος του')} · FoodScan`, compare: `${s('Side by side', 'Δίπλα δίπλα')} · FoodScan`, how: `${s('How FoodScan decides', 'Πώς αποφασίζει το FoodScan')} · FoodScan`, demo: `${s('An example', 'Ένα παράδειγμα')} · FoodScan` })[r] || 'FoodScan';
 const EVENT = { 'n:list': 'save', 'n:ate': 'log', 'n:share': 'share_verdict', 'l:swap': 'swap', 'l:find': 'find_better', 'l:share': 'list_share', 'l:take': 'list_import', 'me:save': 'backup' };
-const SEEN = { list: 'foods', day: 'foods', fresh: 'product' };
+const SEEN = { list: 'foods', day: 'foods', best: 'foods', fresh: 'product' };
 
 /* the older pages' own styles and scripts */
 const OLD_CSS = ['/assets/app-V52SOTA1-v118.css', '/prices/native-v83.css', '/prices/reader-v85.css', '/prices/swaps-v88.css', '/ui-v80.css'], OLD_JS = ['/prices/native-v83.js', '/prices/reader-v85.js', '/prices/swaps-ui-v88.js', '/prices/fill-v89.js', '/prices/list-prices-v90.js'];
@@ -98,6 +99,6 @@ function updates() {
 }
 /* While the language file is on its way, the code of the screen in the address and the record of its product are asked for too, not one after the other.
  * lookup() is the same shared read the product page does: it joins this one, so nothing is asked twice. */
-const AHEAD = { scan: 'fs-scan.js', product: 'fs-product.js', demo: 'fs-product.js', fresh: 'fs-product.js', search: 'fs-search.js', day: 'fs-day.js', list: 'fs-list.js', me: 'fs-me.js' };
+const AHEAD = { scan: 'fs-scan.js', product: 'fs-product.js', demo: 'fs-product.js', fresh: 'fs-product.js', search: 'fs-search.js', day: 'fs-day.js', list: 'fs-list.js', best: 'fs-best.js', me: 'fs-me.js' };
 function ahead() { const w = where(); if (w === null) return; const [p, q = ''] = w.split('?'), r = ROUTES.find(x => x[0].test(p)), full = new URLSearchParams(q).get('full') === '1'; if (!r || full) return; if (AHEAD[r[1]]) globalThis.__fsAsk?.(AHEAD[r[1]]); if (r[1] === 'product' && !/demo=1/.test(q)) lookup(p.match(r[0])[1]).catch(() => {}); }
 if (typeof document !== 'undefined') { migrate(); try { ahead(); } catch {} setLang(pickLang(settings().language)).then(loadWords).finally(() => run(document.getElementById('app'))); updates(); }

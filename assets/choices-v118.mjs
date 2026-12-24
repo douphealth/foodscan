@@ -52,10 +52,12 @@ export function packAll(records, { market, exportedAt, quota = QUOTA } = {}) {
 }
 
 export const photo = (code, i) => { if (!i) return ''; const c = code.padStart(13, '0'); return `https://images.openfoodfacts.org/images/products/${c.slice(0, 3)}/${c.slice(3, 6)}/${c.slice(6, 9)}/${c.slice(9)}/${i}.200.jpg`; };
+/* Records filed under the wrong kind in the open database: nobody who asks for breakfast cereal wants spaghetti. */
+const MISFILED = { cereal: /spaghett|σπαγγ[εέ]τ|μακαρ[οό]ν|macaron|πέν+ε|penne|fusilli|ζυμαρικ|rice cakes?|ρυζογκοφρ/i };
 /** The foods of a file. Throws when the file is not what it should be: the caller turns that into 'unavailable'. */
 export function openFile(file, { market = '', group = '' } = {}) {
   if (file?.schema !== 1 || !Array.isArray(file.rows) || !Array.isArray(file.cats) || (market && file.market !== market) || (group && file.group !== group)) throw new TypeError('choices file');
-  return file.rows.filter(r => Array.isArray(r) && r.length >= 18).map(r => ({ barcode: r[0], name: r[1], brand: r[2], grade: r[3], score: r[4], table: r[5], nutrition: { kcal: r[6], fat: r[7], saturatedFat: r[8], carbohydrates: r[9], sugars: r[10], fiber: r[11], protein: r[12], salt: r[13] }, categories: r[14].map(i => file.cats[i]).filter(Boolean), countries: ['en:' + file.market], image: photo(r[0], r[15]), scans: r[16], nova: r[17], partial: true, group: file.group }));
+  return file.rows.filter(r => Array.isArray(r) && r.length >= 18 && !MISFILED[file.group]?.test(r[1])).map(r => ({ barcode: r[0], name: r[1], brand: r[2], grade: r[3], score: r[4], table: r[5], nutrition: { kcal: r[6], fat: r[7], saturatedFat: r[8], carbohydrates: r[9], sugars: r[10], fiber: r[11], protein: r[12], salt: r[13] }, categories: r[14].map(i => file.cats[i]).filter(Boolean), countries: ['en:' + file.market], image: photo(r[0], r[15]), scans: r[16], nova: r[17], partial: true, group: file.group }));
 }
 const words = s => new Set(String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[\p{L}]{3,}/gu) || []);
 /** base: a parsed product or foodOf(...). watch: what this person watches, of 'sugars', 'salt', 'saturatedFat'. */

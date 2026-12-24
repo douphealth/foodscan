@@ -1,14 +1,15 @@
-/* The one shopping list: packages and fresh foods together, the whole trolley at a glance, the three changes that help most, recorded prices. */
+/* The one shopping list: packages and fresh foods together, the whole basket at a glance (fs-basket: its letters, "Make it better"), recorded prices. */
 import { d as lookup } from './chunk-BIWX2LG4-v118.js';
 import { j as history, m as saved, q as unsave } from './chunk-JOUXBJOG-v118.js';
 import { i as shareLink, j as shareDone } from './chunk-6K2A3QNO-v118.js';
-import { html, raw, s, num, badge, photo, packRow, on, icon, paint, know, known, packItem, freshItem, freshName, freshShort, addBtn, toast, empty, title, brandOf, money, dateWord, assess, listWords, many, sheet, closeSheet } from './fs-ui-v118.js';
+import { html, raw, s, badge, photo, packRow, on, icon, paint, know, known, packItem, freshItem, freshName, freshShort, addBtn, toast, empty, title, brandOf, money, dateWord, listWords, many, sheet, closeSheet } from './fs-ui-v118.js';
 import { me, shop, setShop, putShop, profile, buyNow, undoBuy } from './fs-store-v118.mjs';
 import { familyOf } from './fs-facts-v118.mjs';
-import { first } from './fs-fast-v118.mjs'; import { anyMust, avoided, silent } from './fs-must-v118.mjs'; import { shortWarn, rowLine, fillFlags } from './fs-answer-v118.js';
+import { first } from './fs-fast-v118.mjs'; import { anyMust, avoided, silent, openFor } from './fs-must-v118.mjs'; import { shortWarn, rowLine, fillFlags } from './fs-answer-v118.js';
 import { usualRows, wireUsual } from './fs-usual-v118.js';
-import { trolley, swapOrder, differences, CUBE, half, RANK, cleanItem } from './fs-core-v118.mjs';
-import { choice, choiceWord, peek, inGreece } from './fs-better-v118.js';
+import { trolley, cleanItem } from './fs-core-v118.mjs';
+import { peek, inGreece } from './fs-better-v118.js';
+import { hasBasket, basketCard, makeBetter } from './fs-basket-v118.js';
 import { food } from './fs-art-v118.mjs';
 import { FOODS, findFoods, foodOf, fold, quickFor } from './fs-foods-v118.mjs';
 import { credit } from './fs-links-v118.mjs';
@@ -18,11 +19,12 @@ const label = i => i.kind === 'fresh' ? freshOnList(foodOf(i.ref) || { el: i.nam
 const freshOnList = f => (f.id ? freshShort(f) : freshName(f)), link = i => i.kind === 'fresh' ? `#/f/${i.ref}` : i.kind === 'pack' ? `#/p/${i.ref}` : '';
 
 export async function renderList(el, { t = 'buy', codes = '', fresh = '', share = '' } = {}, { signal } = {}) {
-  const st = { tab: t === 'mine' || t === 'recent' ? 'mine' : 'buy', swaps: null, none: {}, busy: false, price: {}, must: {}, asked: '' };
+  const st = { tab: t === 'mine' || t === 'recent' ? 'mine' : 'buy', price: {}, must: {}, not: new Set(), asked: '' };
   paint(el, html`<div class="n-page n-list"><div class="n-head"><h1>${s('My list', 'Η λίστα μου')}</h1><button type="button" class="n-ic" data-act="l:share" aria-label="${s('Send the list', 'Στείλε τη λίστα')}">${icon('share', 22)}</button></div>
     <div class="n-seg" role="tablist" aria-label="${s('My list', 'Η λίστα μου')}"><button type="button" role="tab" data-act="l:tab" data-arg="buy">${s('To buy', 'Για ψώνια')}</button><button type="button" role="tab" data-act="l:tab" data-arg="mine">${s('My foods', 'Τα τρόφιμά μου')}</button></div>
     <div data-body></div></div>`);
   const q = x => el.querySelector(x), body = q('[data-body]');
+  const better = makeBetter({ el, signal, redraw: () => list(), hit: i => st.not.has(i.ref) });
   const tabs = () => { for (const b of el.querySelectorAll('[data-act="l:tab"]')) b.setAttribute('aria-selected', String(b.dataset.arg === st.tab)); };
 
   function buy() {
@@ -30,15 +32,18 @@ export async function renderList(el, { t = 'buy', codes = '', fresh = '', share 
     list();
   }
   function list() {
-    const box = q('[data-list]'); if (!box) return; const items = shop(), left = items.filter(i => !i.done), done = items.filter(i => i.done), v = trolley(left), order = swapOrder(items, me());
+    const box = q('[data-list]'); if (!box) return; const items = shop(), left = items.filter(i => !i.done), done = items.filter(i => i.done), v = trolley(left), card = hasBasket(items), seen = card ? items : left;
     if (!items.length) { paint(box, empty(raw(`<span class="n-empty__pile">${['tomato', 'egg', 'yogurt', 'lentils'].map(x => food(x, 60)).join('')}</span>`), s('Nothing to buy yet', 'Τίποτα για αγορά ακόμα'), s('Scan something, write it above, or start with these.', 'Σκάναρε κάτι, γράψ’ το από πάνω, ή ξεκίνα με αυτά.')) .__raw ? html`${empty(raw(`<span class="n-empty__pile">${['tomato', 'egg', 'yogurt', 'lentils'].map(x => food(x, 60)).join('')}</span>`), s('Nothing to buy yet', 'Τίποτα για αγορά ακόμα'), s('Scan something, write it above, or start with these.', 'Σκάναρε κάτι, γράψ’ το από πάνω, ή ξεκίνα με αυτά.'))}${usualRows()}${shelf()}${old()}` : ''); fillFlags(box, signal); return; }
-    const g = v.g, zones = [['good', s('Every day', 'Κάθε μέρα'), left.filter(i => i.kind === 'fresh' || i.grade === 'A' || i.grade === 'B')], ['ok', s('Now and then', 'Πού και πού'), left.filter(i => i.grade === 'C')], ['care', s('A little', 'Λίγο'), left.filter(i => i.grade === 'D' || i.grade === 'E')]];
-    paint(box, html`${anyMust() ? html`<p class="n-tip" data-must>${icon('shield', 20)}<span>${avoided().length ? s('To avoid: {w}. Read every pack.', 'Προσοχή: {w}. Διάβαζε κάθε συσκευασία.', { w: listWords(avoided()) }) : s('Read every pack: recipes change.', 'Διάβαζε κάθε συσκευασία: οι συνταγές αλλάζουν.')}</span></p>` : v.known ? html`<section class="n-trolley" aria-labelledby="tr"><h2 id="tr">${v.good === v.n ? s('All {n} are good for every day', 'Και τα {n} είναι για κάθε μέρα', { n: v.n }) : s('{a} of {n} are good for every day', '{a} από τα {n} είναι για κάθε μέρα', { a: v.good, n: v.n })}</h2>
-        <div class="n-zones">${zones.map(([k, w, l]) => html`<div class="n-zone is-${k}" data-css="flex-grow:${Math.max(1, l.length)}"><span>${l.slice(0, 5).map(pic)}${l.length > 5 ? html`<em>+${l.length - 5}</em>` : ''}</span><b>${l.length}</b><small>${w}</small></div>`)}</div>${g.none ? html`<p class="n-mute">${many(g.none, ['{n} without a grade', '{n} χωρίς βαθμό'], ['{n} without a grade', '{n} χωρίς βαθμό'])}</p>` : ''}</section>` : ''}
-      ${order.length ? html`<section class="n-swaps" aria-live="polite" data-swaps>${swaps(order)}</section>` : ''}
+    const g = v.g, zones = [['good', s('Every day', 'Κάθε μέρα'), seen.filter(i => i.kind === 'fresh' || i.grade === 'A' || i.grade === 'B')], ['ok', s('Now and then', 'Πού και πού'), seen.filter(i => i.grade === 'C')], ['care', s('A little', 'Λίγο'), seen.filter(i => i.grade === 'D' || i.grade === 'E')]];
+    const zone = () => html`<div class="n-zones">${zones.filter(z => !card || z[2].length).map(([k, w, l]) => html`<div class="n-zone is-${k}" data-css="flex-grow:${Math.max(1, l.length)}"><span>${l.slice(0, 5).map(pic)}${l.length > 5 ? html`<em>+${l.length - 5}</em>` : ''}</span><b>${l.length}</b><small>${w}</small></div>`)}</div>`;
+    const at = box.contains(document.activeElement) ? document.activeElement.dataset : null;
+    paint(box, html`${anyMust() ? html`<p class="n-tip" data-must>${icon('shield', 20)}<span>${avoided().length ? s('To avoid: {w}. Read every pack.', 'Προσοχή: {w}. Διάβαζε κάθε συσκευασία.', { w: listWords(avoided()) }) : s('Read every pack: recipes change.', 'Διάβαζε κάθε συσκευασία: οι συνταγές αλλάζουν.')}</span></p>` : ''}${card ? basketCard(items, { zones: anyMust() ? '' : zone(), against: items.filter(i => st.must[i.ref]?.stop).length }) : !anyMust() && v.known ? html`<section class="n-trolley" aria-labelledby="tr"><h2 id="tr">${v.good === v.n ? s('All {n} are good for every day', 'Και τα {n} είναι για κάθε μέρα', { n: v.n }) : s('{a} of {n} are good for every day', '{a} από τα {n} είναι για κάθε μέρα', { a: v.good, n: v.n })}</h2>
+        ${zone()}${g.none ? html`<p class="n-mute">${many(g.none, ['{n} without a grade', '{n} χωρίς βαθμό'], ['{n} without a grade', '{n} χωρίς βαθμό'])}</p>` : ''}</section>` : ''}
+      ${better.view(items)}
       <ul class="n-rows n-buy">${left.map(row)}</ul>${items.some(i => i.kind === 'pack') ? credit() : ''}
       ${done.length ? html`<details class="n-inline" ${left.length ? '' : 'open'}><summary>${s('In the trolley: {n}', 'Στο καρότσι: {n}', { n: done.length })}</summary><ul class="n-rows n-buy">${done.map(row)}</ul><button type="button" class="n-btn n-btn--soft" data-act="l:clear">${s('Clear these', 'Βγάλ’ τα από τη λίστα')}</button></details>` : ''}
       <div data-cost>${cost(left)}</div>${usualRows({ skipListed: true })}${shelf()}`);
+    if (at?.act) box.querySelector(`[data-act="${at.act}"]${at.arg ? `[data-arg="${CSS.escape(at.arg)}"]` : ''}`)?.focus({ preventScroll: true });   // the button that had the focus keeps it when the list is drawn again
     price(left); fillIn(); warn(items); fillFlags(box, signal);
   }
   const row = i => html`<li class="n-row ${i.done ? 'is-done' : ''}"><button type="button" class="n-tick" role="checkbox" aria-checked="${String(i.done)}" data-act="l:tick" data-arg="${i.id}" aria-label="${s('Got it: {name}', 'Το πήρα: {name}', { name: label(i) })}">${icon('check', 20)}</button>${link(i) ? html`<a class="n-row__go" href="${link(i)}">${pic(i)}<span class="n-row__t"><b>${label(i)}</b><small>${[i.brand, st.price[i.ref] ? `${money(st.price[i.ref].price)} ${st.price[i.ref].shop}` : ''].filter(Boolean).join(' · ')}</small>${i.was ? html`<small class="n-row__s">${s('instead of {name}', 'αντί για {name}', { name: i.was })}</small>` : ''}</span>${i.kind === 'pack' ? badge(i.grade) : ''}${st.must[i.ref] ? html`<span class="d-line"><small class="d-flag ${st.must[i.ref].stop ? 'is-stop' : ''}">${icon('alert', 16)}<span>${st.must[i.ref].h}</span></small></span>` : ''}</a>` : html`<span class="n-row__go"><span class="n-row__t"><b>${label(i)}</b></span></span>`}<button type="button" class="n-ic" data-act="l:edit" data-arg="${i.id}" aria-label="${s('Amount or remove: {name}', 'Ποσότητα ή αφαίρεση: {name}', { name: label(i) })}">${i.qty > 1 ? html`<b>×${i.qty}</b>` : icon('sliders', 20)}</button></li>`;
@@ -48,27 +53,11 @@ export async function renderList(el, { t = 'buy', codes = '', fresh = '', share 
   async function price(left) { const l = left.filter(i => i.kind === 'pack').map(i => i.ref), key = l.join(); if (!l.length || st.asked === key || !navigator.onLine) return; st.asked = key; const got = await peek(l, signal).catch(() => ({})); if (signal?.aborted) return; if (Object.keys(got).some(k => !st.price[k])) { st.price = { ...st.price, ...got }; list(); } }
 
   /* When somebody at home must not eat something, each package says so in the list too; answered on the device from the kept catalogue where possible. */
-  async function warn(items) { if (!anyMust()) return; let got = false; for (const i of items.filter(x => x.kind === 'pack' && !(x.ref in st.must)).slice(0, 60)) { st.must[i.ref] = null; try { const p = known(i.ref) || (await first(i.ref))?.product; st.must[i.ref] = p ? (silent(p) ? shortWarn(p) : null) : { h: s('Not known. Read the pack.', 'Άγνωστο. Διάβασε τη συσκευασία.') }; got ||= !!st.must[i.ref]; } catch {} if (signal?.aborted) return; } if (got && st.tab === 'buy') list(); }
+  async function warn(items) { if (!anyMust()) return; let got = false; for (const i of items.filter(x => x.kind === 'pack' && !(x.ref in st.must)).slice(0, 60)) { st.must[i.ref] = null; try { const p = known(i.ref) || (await first(i.ref))?.product; if (openFor(p).some(x => !x.person && x.label.state === 'hit')) st.not.add(i.ref); st.must[i.ref] = p ? (silent(p) ? shortWarn(p) : null) : { h: s('Not known. Read the pack.', 'Άγνωστο. Διάβασε τη συσκευασία.') }; got ||= !!st.must[i.ref]; } catch {} if (signal?.aborted) return; } if (got && st.tab === 'buy') list(); }
 
   /* Items from the older basket carry only a name: read their grade and numbers once, quietly. */
   async function fillIn() { if (st.filled || !navigator.onLine) return; st.filled = true; let got = 0; for (const i of shop().filter(x => x.kind === 'pack' && !x.grade && Object.values(x.n).every(v => v === null)).slice(0, 8)) { try { const p = known(i.ref) || know((await lookup(i.ref, { signal })).product), now = packItem(p); setShop(shop().map(x => x.id === i.id ? cleanItem({ ...x, ...now, qty: x.qty, done: x.done, at: x.at, was: x.was }) : x)); got++; } catch {} if (signal?.aborted) return; } if (got && st.tab === 'buy') list(); }
 
-  /* the three changes that help most */
-  function swaps(order) {
-    if (st.busy) return html`<p class="n-mute" role="status">${s('Looking for better ones…', 'Ψάχνουμε καλύτερα…')}</p>`;
-    if (!st.swaps) return html`<button type="button" class="n-btn n-btn--main n-btn--wide" data-act="l:find">${icon('swap', 22)}${order.length === 1 ? s('Find a better choice for 1 food', 'Βρες καλύτερο για 1 τρόφιμο') : s('Find the changes that help most', 'Βρες τις αλλαγές που βοηθούν πιο πολύ')}</button>`;
-    const k = st.none, rest = html`${k.nothing ? html`<p class="n-mute">${many(k.nothing, ['Nothing better found for {n} food.', 'Δεν βρέθηκε καλύτερο για {n} τρόφιμο.'], ['Nothing better found for {n} foods.', 'Δεν βρέθηκε καλύτερο για {n} τρόφιμα.'])}</p>` : ''}${k.no ? html`<p class="n-mute">${many(k.no, ['{n} food cannot be compared fairly.', '{n} τρόφιμο δεν συγκρίνεται δίκαια.'], ['{n} foods cannot be compared fairly.', '{n} τρόφιμα δεν συγκρίνονται δίκαια.'])}</p>` : ''}${k.un ? html`<p class="n-mute">${many(k.un, ['{n} food could not be checked now.', '{n} τρόφιμο δεν ελέγχθηκε τώρα.'], ['{n} foods could not be checked now.', '{n} τρόφιμα δεν ελέγχθηκαν τώρα.'])} <button type="button" class="n-lnk" data-act="l:find">${s('Try again', 'Δοκίμασε ξανά')}</button></p>` : ''}`;
-    if (!st.swaps.length) return rest;
-    return html`<h2>${st.swaps.length === 1 ? s('The change that helps most', 'Η αλλαγή που βοηθάει πιο πολύ') : s('The {n} changes that help most', 'Οι {n} αλλαγές που βοηθούν πιο πολύ', { n: st.swaps.length })}</h2><ul>${st.swaps.map((x, n) => html`<li class="n-swap"><div class="n-swap__p">${photo(x.from)}${badge(x.from.grade)}</div>${icon('arrow', 22)}<div class="n-swap__p">${photo(x.to)}${badge(x.grade)}</div><p><b>${title(x.to)}</b><small>${[x.step === 'small' || x.similar ? choiceWord(x) : '', gain(x), x.price ? `${money(x.price.price)} ${x.price.shop}` : ''].filter(Boolean).join(' · ')}</small></p><button type="button" class="n-btn n-btn--soft" data-act="l:swap" data-arg="${n}" aria-label="${s('Change {a} to {b}', 'Άλλαξε {a} με {b}', { a: x.from.name, b: title(x.to) })}">${s('Change', 'Άλλαξε')}</button></li>`)}</ul>${rest}`;
-  }
-  const gain = x => { const d = differences({ nutrition: x.from.n }, x.to, 100).find(y => y.better); if (!d) return ''; const g = Math.abs(d.d), u = x.from.basis === 'ml' ? '100 ml' : '100 g'; return d.key === 'sugar' ? s('{n} sugar cubes less in {u}', '{n} κύβοι ζάχαρη λιγότεροι στα {u}', { n: num(half(g / CUBE)), u }) : d.key === 'salt' ? s('{g} g less salt in {u}', '{g} g λιγότερο αλάτι στα {u}', { g: num(g, 2), u }) : d.key === 'sat' ? s('{g} g less saturated fat in {u}', '{g} g λιγότερα κορεσμένα στα {u}', { g: num(g), u }) : s('better grade', 'καλύτερος βαθμός'); };
-  on('l:find', async () => {
-    st.busy = true; const order = swapOrder(shop(), me()), show = () => { const b = q('[data-swaps]'); if (b) paint(b, swaps(order)); }; show(); const out = [], none = { nothing: 0, no: 0, un: 0 };
-    for (const i of order) { if (signal?.aborted || out.length >= 3) break; try { const k = known(i.ref), base = k && !k.partial ? k : know((await lookup(i.ref, { signal })).product), r = await choice(base, { signal, max: 1 }), o = r.offers[0]; if (o) out.push({ from: { ...i, ...(i.grade ? {} : { grade: assess(base).grade }) }, to: know(o.product), grade: o.grade, step: o.step, similar: o.similar }); else if (r.state === 'unavailable') none.un++; else if (r.state === 'no-comparison') none.no++; else none.nothing++; } catch { none.un++; } }
-    if (out.length) { const got = await peek(out.map(x => String(x.to.barcode)), signal).catch(() => ({})); for (const x of out) x.price = got[x.to.barcode] || null; }
-    if (signal?.aborted) return; st.busy = false; st.none = none; st.swaps = out; show();
-  });
-  on('l:swap', b => { const x = st.swaps[+b.dataset.arg], before = shop(); setShop(before.map(i => i.id === x.from.id ? cleanItem({ ...packItem(x.to), qty: i.qty, at: Date.now(), was: x.from.name }) : i).filter((i, n, l) => l.findIndex(y => y.id === i.id) === n)); st.swaps = st.swaps.filter(y => y !== x); list(); toast(s('Changed on your list', 'Άλλαξε στη λίστα σου'), { tone: 'good', action: { label: s('Undo', 'Αναίρεση'), run: () => { setShop(before); st.swaps = [x, ...st.swaps]; list(); } } }); });
 
   function mine() {
     const sv = saved(), hi = history().filter(h => !sv.some(x => x.barcode === h.barcode)); [...sv, ...hi].forEach(h => know(h.product));
@@ -100,6 +89,6 @@ export async function renderList(el, { t = 'buy', codes = '', fresh = '', share 
     on('l:take', async b => { b.disabled = true; let bad = 0; const p = document.querySelector('[data-got]'); inFresh.forEach(f => putShop(freshItem(f))); for (const [i, c] of inCodes.entries()) { p.textContent = `${i + 1} / ${inCodes.length}`; try { putShop(packItem(know((await lookup(c, { signal })).product))); } catch { bad++; } } closeSheet(); list(); toast(bad ? s('Added. {n} could not be read now.', 'Μπήκαν. {n} δεν διαβάστηκαν τώρα.', { n: bad }) : s('Added to your list', 'Μπήκαν στη λίστα σου'), { tone: 'good' }); }); }
   if (share === '1') requestAnimationFrame(() => el.querySelector('[data-act="l:share"]')?.focus());
   const heard = e => { if (e.detail === 'shop' && st.tab === 'buy' && !document.activeElement?.matches('#add')) list(); }; addEventListener('fs:next', heard);
-  return () => { removeEventListener('fs:next', heard); el.oninput = el.onsubmit = null; };
+  return () => { better.stop(); removeEventListener('fs:next', heard); el.oninput = el.onsubmit = null; };
 }
 const history_clean = () => { try { globalThis.history.replaceState(null, '', location.pathname + '#/choices'); } catch {} };
