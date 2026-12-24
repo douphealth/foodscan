@@ -3,7 +3,7 @@
  *   node tools/codes-lab.mjs [n per case] [path of another decoder module exporting old({data,width,height}) to compare]
  * Prints, per case: read right / wrong code / time. The same pictures are used by qa/codes110. */
 import { pathToFileURL } from 'node:url';
-import { readCodes, bars, gray } from '../assets/fs-codes-v117.mjs';
+import { readCodes, bars, gray } from '../assets/fs-codes-v118.mjs';
 
 export const rng = seed => () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
 export const code13 = r => { const d = [5, r() < 0.7 ? 2 : (r() * 10) | 0]; while (d.length < 12) d.push((r() * 10) | 0); let s = 0; for (let i = 11, w = 3; i >= 0; i--, w = 4 - w) s += d[i] * w; return d.join('') + ((10 - s % 10) % 10); };
