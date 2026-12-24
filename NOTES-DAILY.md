@@ -1,3 +1,14 @@
+# FoodScan 111.0.0: how it is made
+
+Built 24 December 2026 on a copy of 110.0.0. What people get, the release list and the way back: `RELEASE-111.0.0.md`.
+
+- **One file for the first screen.** `tools/bundle.mjs` makes `assets/b-<checksum>/` from the readable modules. The modules stay the source. Each screen, each language and each background worker has its own file there. Run it last, after every change.
+- **First screen**: `fs-first`, `fs-local` (the packs of each country) and `assets/packs/` (small own pictures).
+- **Better choices**: `fs-better` asks `choices` (files in `assets/choices-r20261224/`, seven countries) in a background worker (`fs-find`, `fs-find-worker`), applies the allergy and person checks of 110 unchanged, and only then asks the live engine. `fs-alike` holds the kinds where a match is weak. A refusal (429, 503, offline) is never shown as "nothing better".
+- **Search**: `search-light` and `search-rank` with `assets/search-r20261224/`; Greece has its own index. The worker asks the source with the field names it knows (the old names gave rows without categories, countries and allergens) and goes on to the next provider when one is busy.
+- **Photo**: `fs-photo` (the only door), `fs-label` (rules), `fs-confirm` (compare step, six languages, own stylesheet), `assets/photo-r20261224/` (reader thread with its own security header). `src/worker/photo.js` is switched off.
+- **Two builds of one page**: the offline copy answers after 1.5 seconds when the network is slow (3.5 before).
+
 # FoodScan 110.0.0: every day in the shop
 
 Built 23 December 2026 on a copy of 109.0.1. The copy was compared with the live site first and was the same. Not deployed.

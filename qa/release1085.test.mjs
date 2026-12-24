@@ -71,6 +71,7 @@ test('108.5: the product route asks for its whole module tree at once: the list 
   const loader = app.match(/product:\(\)=>\(fsReportPreload\(\),import\("\.\/(chunk-[A-Z0-9]+-v\d+\.js)"\)\)\.then\(e=>e\.renderReport\)/);
   assert.ok(loader, 'the product route preloads before importing');
   const known = new Set([...shell.matchAll(/<link rel="modulepreload" href="([^"]+)"/g), ...shell.matchAll(/<script[^>]*type="module"[^>]*src="([^"]+)"/g)].map(m => m[1]));
+  { const q = ['/assets/fs-app-v118.js', '/assets/fs-home-v118.js']; while (q.length) { const u = q.pop(); if (known.has(u)) continue; known.add(u); for (const m of read(u.slice(1)).matchAll(/(?:^|[;\s}])import\s*(?:[\w${}\s,*]+from\s*)?["'](\.[^"']+)["']/g)) q.push(path.posix.normalize(path.posix.join(path.posix.dirname(u), m[1]))); } } // 111: core.js holds these modules
   const tree = [], walk = url => { if (tree.includes(url)) return; tree.push(url);
     for (const m of read(url.slice(1)).matchAll(/(?:^|[;\s}])import\s*(?:[\w${}\s,*]+from\s*)?["'](\.[^"']+)["']/g)) walk(path.posix.normalize(path.posix.join(path.posix.dirname(url), m[1]))); };
   walk('/assets/' + loader[1]);
