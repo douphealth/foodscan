@@ -6,6 +6,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const read = (f, enc = 'utf8') => fs.readFileSync(path.join(ROOT, f), enc);
+/** 111: the pages load assets/b-<id>/ (made by tools/bundle.mjs from the readable modules). `inBundle(file)` is true when that module is one of its sources, so it works offline as part of it. */
+export const bundleDir = () => read('index.html').match(/src="\/(assets\/b-[0-9a-f]{10})\/core\.js"/)?.[1];
+let sourceList = null; export const inBundle = async file => { if (!sourceList) { const { execFileSync } = await import('node:child_process'); sourceList = JSON.parse(execFileSync(process.execPath, [path.join(ROOT, 'tools/bundle.mjs'), '--sources'], { encoding: 'utf8' })); } return sourceList.includes(file.replace(/^\//, '')); };
 
 export const assets = { fetch: async request => {
   const url = new URL(request.url); let file = path.join(ROOT, decodeURIComponent(url.pathname));

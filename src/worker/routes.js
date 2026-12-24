@@ -50,6 +50,7 @@ var worker_default = {
       if (url.pathname === "/api/sync") return await fs63Sync(request, env);
 
       if (url.pathname === "/api/events") return await collectEvent(request, env);
+      if (url.pathname === "/api/photo-read") return await photoRoute(request, { on: env.PHOTO_READ === "on", ai: env.AI, db: env.FOODSCAN_PUBLIC_DB, secret: env.PHOTO_SECRET });
       if (!["GET", "HEAD"].includes(request.method)) return error("method_not_allowed", "Only GET requests are supported.", 405, {}, { Allow: "GET, HEAD" });
       if (request.method === "HEAD") return new Response(null, { status: 200, headers: { "Cache-Control": "no-store", "X-FoodScan-Version": VERSION, "Content-Type": "application/json; charset=utf-8" } });
       if (url.pathname === "/api/health") {
@@ -291,7 +292,7 @@ async function productPage(request, env, ctx, code) {
       }
     } catch (e) { console.warn('public canonical lookup:',String(e?.message||'').slice(0,80)); }
   }
-  return secureHtml(html, url, env, rec.status, { "Cache-Control": "no-store", ...rec.cache ? { "X-FoodScan-Cache": rec.cache } : {}, ...!indexable ? { "X-Robots-Tag": "noindex, follow" } : {}, ...rec.status === 503 ? { "Retry-After": "60" } : {} }, request.cf?.country);
+  return secureHtml(html, url, env, rec.status, { "Cache-Control": "no-store", ...rec.cache ? { "X-FoodScan-Cache": rec.cache } : {}, ...!indexable ? { "X-Robots-Tag": "noindex, follow" } : {}, ...rec.status === 503 ? { "Retry-After": "60" } : {} }, request.cf?.country, request.headers.get("Accept-Language"));
 }
 function compareDocument(shell, rawA, rawB, { origin, a, b }) {
   const path = `/compare/${a}/${b}`, pa = parsed(rawA, a), pb = parsed(rawB, b);
@@ -314,7 +315,7 @@ async function comparePage(request, env, ctx, a, b) {
   const url = new URL(request.url), origin = siteOrigin(url, env);
   const [shell, ra, rb] = await Promise.all([shellFor(env, url), recordFor(request, env, ctx, a), recordFor(request, env, ctx, b)]);
   const status = ra.status === 404 || rb.status === 404 ? 404 : ra.status === 200 && rb.status === 200 ? 200 : 503;
-  return secureHtml(compareDocument(shell, ra.raw, rb.raw, { origin, a, b }), url, env, status, { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, follow", ...status === 503 ? { "Retry-After": "60" } : {} }, request.cf?.country);
+  return secureHtml(compareDocument(shell, ra.raw, rb.raw, { origin, a, b }), url, env, status, { "Cache-Control": "no-store", "X-Robots-Tag": "noindex, follow", ...status === 503 ? { "Retry-After": "60" } : {} }, request.cf?.country, request.headers.get("Accept-Language"));
 }
 var budget = { product: [], search: [], index: [] };
 var fairness = /* @__PURE__ */ new Map();
@@ -355,7 +356,17 @@ function siteOrigin(url, env) {
 function preview(url, env) {
   return env.NOINDEX === "1" || url.hostname.endsWith(".pages.dev") || env.PUBLIC_ORIGIN && siteOrigin(url, env) !== url.origin;
 }
-async function secureHtml(html, url, env, status = 200, extra = {}, country = "") {
+function fsPageLanguage(accept) {
+  for (const part of String(accept || "").slice(0, 200).split(",")) { const l = part.trim().slice(0, 2).toLowerCase(); if (["en", "el", "fr", "de", "es", "it"].includes(l)) return l; }
+  return "en";
+}
+/* 111: the three short sentences that the page shows before its code runs, in the visitor's language: the same words as the first screen itself (fs-first), so nothing changes when it takes over. */
+var FS_BOOT = { el: ["Ποιο να πάρω;", "Εξαρτάται για ποιον είναι.", "Σκάναρε το δικό σου"], fr: ["Lequel prendre ?", "Tout dépend pour qui.", "Scanne le tien"], de: ["Welches soll ich nehmen?", "Es kommt darauf an, für wen.", "Deins scannen"], es: ["¿Cuál me llevo?", "Depende de para quién es.", "Escanea el tuyo"], it: ["Quale prendo?", "Dipende per chi è.", "Scansiona il tuo"] };
+function fsBootWords(html, lang) {
+  const w = FS_BOOT[lang]; if (!w || !html.includes('n-home--boot')) return html;
+  return html.replace("<h1>Which one should I take?</h1>", () => `<h1 lang="${lang}">${w[0]}</h1>`).replace('<p class="f-for">It depends who it is for.</p>', () => `<p class="f-for" lang="${lang}">${w[1]}</p>`).replace('href="#/scan">Scan yours</a>', () => `href="#/scan" lang="${lang}">${w[2]}</a>`);
+}
+async function secureHtml(html, url, env, status = 200, extra = {}, country = "", accept = "") {
   const scripts = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
   const hashes = await Promise.all(scripts.map(async (m) => {
     const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(m[1])));
@@ -363,6 +374,10 @@ async function secureHtml(html, url, env, status = 200, extra = {}, country = ""
   }));
   const csp = CSP.replace("script-src 'self'", `script-src 'self'${hashes.length ? " " + hashes.join(" ") : ""}`);
   if (preview(url, env)) html = html.replace(/<meta name="robots" content="[^"]*">/, '<meta name="robots" content="noindex, follow">');
+  // 111: the page asks for the visitor's sentences together with its code, not after it. The page names the files in a note (tools/bundle.mjs); the
+  // browser's first language that FoodScan has decides, as in the app itself. English needs no file.
+  html = html.replace(/<!--fs-lang (\/assets\/b-[0-9a-f]+\/l-)\*\.js-->/, (_, at) => { const l = fsPageLanguage(accept); return l === "en" ? "" : `<link rel="modulepreload" href="${at}${l}.js">`; });
+  html = fsBootWords(html, fsPageLanguage(accept));
   const where = String(country || "").toUpperCase();
   if (/^[A-Z]{2}$/.test(where)) html = html.replace("</head>", `<meta name="fs-country" content="${where}">
 </head>`);
@@ -376,7 +391,7 @@ async function siteDocument(request, env) {
   if (url.pathname === '/sitemap.xml' && FSC_ENABLED(env) && !preview(url,env))
     text2 = text2.replace('</sitemapindex>', `<sitemap><loc>${origin}/sitemap-catalog.xml</loc></sitemap></sitemapindex>`);
   const type = asset.headers.get("Content-Type") || "";
-  if (type.includes("text/html") || /(?:\/|\.html)$/.test(url.pathname)) return secureHtml(text2, url, env, asset.status, {}, request.cf?.country);
+  if (type.includes("text/html") || /(?:\/|\.html)$/.test(url.pathname)) return secureHtml(text2, url, env, asset.status, {}, request.cf?.country, request.headers.get("Accept-Language"));
   if (url.pathname === "/robots.txt") text2 = `${preview(url, env) ? "User-agent: *\nDisallow: /\n" : "User-agent: *\nAllow: /\nDisallow: /api/\n"}Sitemap: ${origin}/sitemap.xml
 `;
   const headers = new Headers(asset.headers);

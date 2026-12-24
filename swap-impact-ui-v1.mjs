@@ -5,13 +5,13 @@
 import {METRICS,basisOK,reportedOK,nutritionEvidence,impactPeriods,confirmImpactBasis,projectionScale,PERIODS,PERIOD_DAYS,REFERENCE_INTAKE,RI_SOURCE,referenceShare,leadNutrient,sugarCubes,SUGAR_CUBE_G,SALT_TSP_G,gradeSteps} from './swap-impact-core-v1.mjs';
 import {SUGAR_SOURCE,sugarScale} from './daily-v98-core.mjs';
 import {TRACK_KEY,trackSwap,untrackSwap,validSwaps,swapId} from './swap-tracker-core-v1.mjs';
-import {parseProduct,dataQuality,validBarcode,ns23Kinds,photoSet,assessGrade} from './assets/domain-v117.mjs';
-import {compatibleFoods,discoveryFamily,sourceEvidenceIssues} from './assets/comparison-guards-v117.mjs';
-import {d as legacyFamily} from './assets/chunk-AHTU2MHF-v117.js';
-import {h as normalizeProfile,o as checkProfile} from './assets/chunk-TTXUOT36-v117.js';
-import {peekProduct} from './assets/chunk-BIWX2LG4-v117.js';
+import {parseProduct,dataQuality,validBarcode,ns23Kinds,photoSet,assessGrade} from './assets/domain-v118.mjs';
+import {compatibleFoods,discoveryFamily,sourceEvidenceIssues} from './assets/comparison-guards-v118.mjs';
+import {d as legacyFamily} from './assets/chunk-AHTU2MHF-v118.js';
+import {h as normalizeProfile,o as checkProfile} from './assets/chunk-TTXUOT36-v118.js';
+import {peekProduct} from './assets/chunk-BIWX2LG4-v118.js';
 import {detectMarket} from './prices/market-v83.mjs';
-import {marketCatalogue,snapshotUsable} from './assets/market-catalogue-v117.mjs';
+import {marketCatalogue,snapshotUsable} from './assets/market-catalogue-v118.mjs';
 const E={
   loading:'Checking product records…',
   retry:'Try again',
@@ -433,7 +433,7 @@ export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,plac
     if(a.impactBasisConfirmed||b.impactBasisConfirmed)panel.append(resetBasis());
     return;
    }
-   if(!good(a)||!good(b)||!same(a,b)){panel.append(el('p','fsi-status',t.blocked));return;}
+   if(!good(a)||!good(b)||!same(a,b)){blocked(t.blocked);return;}
    const sourceServing=a.servingUnit===a.basis&&Number.isFinite(a.servingAmount)&&a.servingAmount>=1&&a.servingAmount<=1000;
    if(amount===undefined)amount=sourceServing?a.servingAmount:100;
    const left=nutritionEvidence(a), right=nutritionEvidence(b);

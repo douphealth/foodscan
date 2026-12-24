@@ -1,6 +1,6 @@
 // worker/_worker.js
 /* FoodScan 79.0.0: ONE release number for the HTML, /api/health, /api/prices/health, the price files, the service worker and the release notes. */
-var VERSION = "110.0.0";
+var VERSION = "111.0.0";
 var BUILD = "9900-daily-portions";
 var CACHE_SCHEMA = "p23-greece-catalogue";
 var SITE = "https://food-scan.gearuptofit.com".startsWith("__") ? "" : "https://food-scan.gearuptofit.com";
@@ -15,7 +15,11 @@ var seenEvents = /* @__PURE__ */ new Map();
 var ORIGIN = "https://world.openfoodfacts.org";
 var INDEX_ORIGIN = "https://search.openfoodfacts.org/search";
 var FIELDS = "code,product_name,product_name_en,product_name_el,product_name_de,product_name_fr,product_name_it,product_name_es,generic_name,generic_name_en,generic_name_el,abbreviated_product_name,brands,image_front_small_url,image_front_url,image_url,quantity,product_quantity,product_quantity_unit,serving_size,serving_quantity,serving_quantity_unit,nutriments,nutrition_data_per,nutrition_data_prepared_per,nutriscore_grade,nutriscore_score,nutriscore,nutrition_grades,nova_group,ingredients_text,ingredients_text_en,ingredients_text_fr,ingredients_text_el,ingredients_text_de,ingredients_text_it,ingredients_text_es,ingredients_text_pt,ingredients_text_nl,lang,allergens_tags,traces_tags,last_modified_t,labels_tags,ingredients_analysis_tags,categories_tags,countries_tags,additives_n,additives_tags,pnns_groups_1,pnns_groups_2,data_quality_errors_tags,product_type,obsolete";
-var INDEX_FIELDS = "nutriscore,nutrition_grades,nutrition_data_per,product_quantity_unit,serving_quantity_unit,ingredients_text_el,lang,data_quality_errors_tags,product_type,obsolete,code,product_name,product_name_en,product_name_el,generic_name,brands,image_front_small_url,image_front_url,quantity,nutriments,nutriscore_grade,nutriscore_score,nova_group,ingredients_text,ingredients_text_en,additives_n,additives_tags,allergens_tags,traces_tags,labels_tags,ingredients_analysis_tags,categories_tags,countries_tags,last_modified_t,unique_scans_n";
+/* 111: the search service (search.openfoodfacts.org) names its lists categories, countries, labels, allergens, traces, additives. Until 110 they were asked for as categories_tags and so on:
+ * it leaves out a name it does not know without an error, so no search row had a category, a country or an allergen, and brands came as "xx:nestle". */
+var INDEX_PLAIN = "code,product_name,product_name_en,product_name_el,generic_name,brands,quantity,lang,obsolete,nutriments,nutriscore_grade,nutriscore_score,nutrition_grades,nutrition_data_per,nova_group,ingredients_text,ingredients_text_en,ingredients_text_el,additives_n,ingredients_analysis_tags,data_quality_errors_tags,image_front_small_url,image_front_url,product_quantity_unit,serving_quantity_unit,last_modified_t,unique_scans_n,completeness,product_type";
+var INDEX_LISTS = { categories: "categories_tags", countries: "countries_tags", labels: "labels_tags", allergens: "allergens_tags", traces: "traces_tags", additives: "additives_tags" };
+var INDEX_FIELDS = INDEX_PLAIN + "," + Object.keys(INDEX_LISTS).join(",");
 var SEARCH_LANGS = "en,fr,de,es,it,el,pt,nl";
 var MAX_BODY = 6e5;
 var DEADLINE_MS = 8500;
@@ -518,9 +522,10 @@ async function upstreamJSON(href, env, origin, which, ip = "unknown") {
 var usable = (p) => p && validBarcode2(String(p.code || "")) && !["beauty", "petfood", "product"].includes(p.product_type) && p.obsolete !== "on" && String(p.obsolete) !== "1";
 var pick = (p, fields) => Object.fromEntries(fields.split(",").filter((k) => Object.hasOwn(p, k)).map((k) => [k, p[k]]));
 function fromIndex(hit2) {
-  const record = pick(hit2, INDEX_FIELDS);
+  const record = pick(hit2, INDEX_PLAIN);
+  for (const [from, to] of Object.entries(INDEX_LISTS)) if (from in hit2 || to in hit2) { const list = hit2[from] ?? hit2[to]; record[to] = Array.isArray(list) ? list.filter((x) => typeof x === "string") : []; }
   record.code = String(hit2.code);
-  record.brands = Array.isArray(hit2.brands) ? hit2.brands.join(", ") : String(hit2.brands || "");
+  record.brands = (Array.isArray(hit2.brands) ? hit2.brands : [hit2.brands]).filter(Boolean).map((b) => String(b).replace(/\bxx:/g, "")).join(", ");
   record.partial = true; // Search projections are never authoritative product records.
   return record;
 }
@@ -559,10 +564,12 @@ async function firstWorking(providers) {
       empty = value;
     } catch (e) {
       last = e;
-      if (["local_rate_limited","rate_limited","upstream_busy"].includes(e.code)) break;
+      // 111: a busy or refusing source is not the end: the next one is asked. Only our own limit stops here.
+      if (e.code === "local_rate_limited") break;
     }
   }
-  if (empty) return empty;
+  // one source refused and the other had nothing: that is not "nothing exists", so the refusal is said
+  if (empty && !last) return empty;
   throw last || new SearchFailure("upstream_network", 502);
 }
 function searchError(exception) {
@@ -642,7 +649,7 @@ function categorySearch(request,env,ctx) {
  if(!/^[a-z]{2}:[a-z0-9][a-z0-9-]{1,100}$/.test(category))return error("invalid_category","Choose a source-listed food category.",400);
  if(country&&!/^[a-z][a-z-]{2,40}$/.test(country))return error("invalid_country","Choose a source-listed country.",400);
  if(!page)return error("invalid_page","Page must be from 1 to 50.",400);
- const query=`categories_tags:"${category}"${country?` AND countries_tags:"en:${country}"`:""}`;
+ const query=`categories:"${category}"${country?` AND countries:"en:${country}"`:""}`;
  const viaIndex=()=>indexSearch(env,url.origin,query,"-unique_scans_n",24,ip,page);
  const viaOff=()=>offSearch(env,url.origin,{categories_tags:category,sort_by:"nutriscore_score",...(country?{countries_tags:`en:${country}`}:{})},24,false,ip,page);
  return cachedSearch(request,ctx,"category",`${encodeURIComponent(category)}/${country||"any"}/${full?"full":"fast"}/${page}`,async()=>{

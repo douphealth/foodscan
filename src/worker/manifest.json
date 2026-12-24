@@ -84,8 +84,8 @@
   },
   {
    "file": "src/worker/core.js",
-   "lines": 751,
-   "bytes": 42533
+   "lines": 758,
+   "bytes": 43489
   },
   {
    "file": "src/worker/prices.js",
@@ -98,9 +98,14 @@
    "bytes": 47713
   },
   {
+   "file": "src/worker/photo.js",
+   "lines": 75,
+   "bytes": 11892
+  },
+  {
    "file": "src/worker/routes.js",
-   "lines": 931,
-   "bytes": 64957
+   "lines": 946,
+   "bytes": 67066
   },
   {
    "file": "src/worker/catalog-extension.js",
@@ -119,9 +124,9 @@
   },
   {
    "file": "src/worker/tail.js",
-   "lines": 139,
-   "bytes": 13360
+   "lines": 152,
+   "bytes": 14605
   }
  ],
- "sha256": "b95ba9892e95c3c06f4804f03041d8600b07613c692e92a037523731ffc2cca2"
+ "sha256": "ae570c9a6abb830482928f1037037a3a31058f2415e7ecdba9c30eb3f560e6d6"
 }

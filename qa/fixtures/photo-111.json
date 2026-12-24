@@ -1,0 +1,342 @@
+{
+ "note": "What the two readers really gave for photos from Open Food Facts (ODbL / CC BY-SA), December 2026, and what is printed on the pack (read by eye).",
+ "server": {
+  "20069308": "{\"columns\":[\"Amount per serving\"],\"rows\":[{\"label\":\"Calories\",\"cells\":[\"130\"]},{\"label\":\"Total Fat\",\"cells\":[\"5g\"]},{\"label\":\"Sat. Fat\",\"cells\":[\"1g\"]},{\"label\":\"Trans Fat\",\"cells\":[\"0g\"]},{\"label\":\"Cholest.\",\"cells\":[\"0mg\"]},{\"label\":\"Sodium\",\"cells\":[\"0mg\"]},{\"label\":\"Total Carb.\",\"cells\":[\"20g\"]},{\"label\":\"Fiber\",\"cells\":[\"1g\"]},{\"label\":\"Total Sugars\",\"cells\":[\"18g\"]},{\"label\":\"incl. Added Sugars\",\"cells\":[\"18g\"]},{\"label\":\"Protein\",\"cells\":[\"2g\"]},{\"label\":\"Vit. D\",\"cells\":[\"0% DV\"]},{\"label\":\"Calcium\",\"cells\":[\"0% DV\"]},{\"label\":\"Iron\",\"cells\":[\"6% DV\"]},{\"label\":\"Potas\",\"cells\":[\"2% DV\"]}]}",
+  "20072827": "{\"columns\":[\"pro 100 g\",\"pro 100 g\"],\"rows\":[{\"label\":\"Energie\",\"cells\":[\"1089 kJ\",\"261 kcal\",\"13%\"]},{\"label\":\"Fett\",\"cells\":[\"16,0 g\",\"23%\"]},{\"label\":\"davon gesättigte Fettsäuren\",\"cells\":[\"11,0 g\",\"55%\"]},{\"label\":\"Kohlenhydrate\",\"cells\":[\"< 0,1 g\",\"< 1%\"]},{\"label\":\"davon Zucker\",\"cells\":[\"< 0,1 g\",\"< 1%\"]},{\"label\":\"Eiweiß\",\"cells\":[\"28,0 g\",\"56%\"]},{\"label\":\"Salz\",\"cells\":[\"1,80 g\",\"30%\"]}]}",
+  "00455084": "{\"columns\":[\"per 100g\",\"per 25g pack\"],\"rows\":[{\"label\":\"Energy kJ/Énergie/Energetická hodnota\",\"cells\":[\"1657\",\"414\"]},{\"label\":\"Energy kcal/Énergie/Energetická hodnota\",\"cells\":[\"394\",\"99\"]},{\"label\":\"Fat/Matières grasses/Tuky\",\"cells\":[\"14.0g\",\"3.5g\"]},{\"label\":\"of which saturates/dont acides gras saturés/z toho nasycené mastné kyseliny\",\"cells\":[\"4.6g\",\"1.2g\"]},{\"label\":\"Carbohydrate/Glucides/Sacharidy\",\"cells\":[\"<0.5g\",\"0.1g\"]},{\"label\":\"of which sugars/dont sucres/z toho cukry\",\"cells\":[\"<0.5g\",\"0.1g\"]},{\"label\":\"Fibre/Fibres alimentaires/Vláknina\",\"cells\":[\"<0.1g\",\"<0.1g\"]},{\"label\":\"Protein/Protéines/Bílkoviny\",\"cells\":[\"67.0g\",\"16.8g\"]},{\"label\":\"Salt/Sel/Sůl\",\"cells\":[\"10.20g\",\"2.50g\"]}]}",
+  "00457651": "{\"columns\":[\"per 100g\"],\"rows\":[{\"label\":\"Energy\",\"cells\":[\"1061kJ/250kcal\"]},{\"label\":\"Fat\",\"cells\":[\"<0.5g\"]},{\"label\":\"of which saturates\",\"cells\":[\"0.3g\"]},{\"label\":\"Carbohydrate\",\"cells\":[\"60.9g\"]},{\"label\":\"of which sugars\",\"cells\":[\"48.1g\"]},{\"label\":\"starch\",\"cells\":[\"12.8g\"]},{\"label\":\"Fibre\",\"cells\":[\"0.7g\"]},{\"label\":\"Protein\",\"cells\":[\"<0.5g\"]},{\"label\":\"Salt\",\"cells\":[\"0.02g\"]}]}",
+  "4056489933670": "{\"columns\":[\"Typical values per 100g\"],\"rows\":[{\"label\":\"Energy\",\"cells\":[\"883kJ/210kcal\"]},{\"label\":\"Fat\",\"cells\":[\"6.7g\"]},{\"label\":\"of which saturates\",\"cells\":[\"1.5g\"]},{\"label\":\"Carbohydrate\",\"cells\":[\"29.5g\"]},{\"label\":\"of which sugars\",\"cells\":[\"0.9g\"]},{\"label\":\"Fibre\",\"cells\":[\"5.4g\"]},{\"label\":\"Protein\",\"cells\":[\"5.3g\"]},{\"label\":\"Salt\",\"cells\":[\"0.90g\"]}]}",
+  "5201080113238": "{\"columns\":[\"ανά 100g\",\"ανά μερίδα**\"],\"rows\":[{\"label\":\"Ενέργεια\",\"cells\":[\"422kJ/100kcal\",\"42kJ/10kcal\"]},{\"label\":\"Λιπαρά\",\"cells\":[\"4,6g\",\"<0,5g\"]},{\"label\":\"εκ των οποίων κορεσμένα\",\"cells\":[\"0,2g\",\"<0,1g\"]},{\"label\":\"Υδατάνθρακες\",\"cells\":[\"9,5g\",\"1,0g\"]},{\"label\":\"εκ των οποίων σάκχαρα\",\"cells\":[\"7,4g\",\"0,7g\"]},{\"label\":\"Πρωτεΐνες\",\"cells\":[\"3,9g\",\"<0,5g\"]},{\"label\":\"Αλάτι\",\"cells\":[\"4,5g\",\"0,45g\"]}]}",
+  "0281569007949": "{\"columns\":[\"Per 100 g\"],\"rows\":[{\"label\":\"Brennwert / Energia / Energie / Energie / Valor energetico\",\"cells\":[\"432 kJ / 104 kcal\"]},{\"label\":\"Fett / Grassi / Matières grasses / Vetten / Grasas\",\"cells\":[\"7,0 g\"]},{\"label\":\"davon gesättigte Fettsäuren / di cui acidi grassi saturi / dont acides gras saturés / waarvan verzadigde vetzuren / de las cuales saturadas\",\"cells\":[\"1,5 g\"]},{\"label\":\"Kohlenhydrate / Carboidrati / Glucides / Koolhydraten / Hidratos de carbono\",\"cells\":[\"4,6 g\"]},{\"label\":\"davon Zucker / di cui zuccheri / dont sucres / waarvan suikers / de los cuales azúcares\",\"cells\":[\"6,2 g\"]},{\"label\":\"Ballaststoffe / Fibre / Fibres alimentaires / Vezels / Fibra alimentaria\",\"cells\":[\"3,2 g\"]},{\"label\":\"Eiweiß / Proteine / Protéines / Eiwitten / Proteínas\",\"cells\":[\"3,1 g\"]},{\"label\":\"Salz / Sale / Sel / Zout / Sal\",\"cells\":[\"2,5 g\"]},{\"label\":\"\",\"cells\":[\"0,87 g\"]}]}",
+  "5201004028280": "{\"columns\":[\"Ανά / Per 100g\",\"Ανά μπισκότο / Per biscuit 17,2g\"],\"rows\":[{\"label\":\"ΕΝΕΡΓΕΙΑ / ENERGY\",\"cells\":[\"1842kJ/ 442kcal\",\"317kJ/ 76kcal\"]},{\"label\":\"ΛΙΠΑΡΑ / FAT\",\"cells\":[\"22g\",\"3,8g\"]},{\"label\":\"ΕΚ ΤΩΝ ΟΠΟΙΩΝ / OF WHICH\",\"cells\":[\"\",\"\"]},{\"label\":\"ΚΟΡΕΣΜΕΝΑ / SATURATES\",\"cells\":[\"3,8g\",\"0,7g\"]},{\"label\":\"ΜΟΝΟΑΚΟΡΕΣΤΑ / MONO-UNSATURATES\",\"cells\":[\"15g\",\"2,6g\"]},{\"label\":\"ΠΟΛΥΑΚΟΡΕΣΤΑ / POLYUNSATURATES\",\"cells\":[\"2,4g\",\"0,4g\"]},{\"label\":\"ΥΔΑΤΑΝΘΡΑΚΕΣ / CARBOHYDRATE\",\"cells\":[\"56g\",\"9,7g\"]},{\"label\":\"ΕΚ ΤΩΝ ΟΠΟΙΩΝ / OF WHICH\",\"cells\":[\"\",\"\"]},{\"label\":\"ΣΑΚΧΑΡΑ / SUGARS\",\"cells\":[\"1,0g\",\"0,2g\"]},{\"label\":\"ΠΟΛΥΟΛΕΣ / POLYOLS\",\"cells\":[\"19g\",\"3,3g\"]},{\"label\":\"ΕΔΩΔΙΜΕΣ ΙΝΕΣ / FIBRE\",\"cells\":[\"8,0g\",\"1,4g\"]},{\"label\":\"ΠΡΩΤΕΙΝΕΣ / PROTEIN\",\"cells\":[\"7,8g\",\"1,3g\"]},{\"label\":\"ΑΛΑΤΙ / SALT\",\"cells\":[\"0,47g\",\"0,08g\"]}]}",
+  "00448468": "{\"columns\":[\"per 100g\"],\"rows\":[{\"label\":\"Energy\",\"cells\":[\"230kJ/55kcal\"]},{\"label\":\"Fat\",\"cells\":[\"12g\"]},{\"label\":\"of which saturates\",\"cells\":[\"0.18g\"]},{\"label\":\"Carbohydrate\",\"cells\":[\"8.7g\"]},{\"label\":\"Sugars\",\"cells\":[\"6.9g\"]},{\"label\":\"of which Added Sugars\",\"cells\":[\"2.1g\"]},{\"label\":\"Fibre\",\"cells\":[\"2g\"]},{\"label\":\"Protein\",\"cells\":[\"1.3g\"]},{\"label\":\"Sodium\",\"cells\":[\"0.17g\"]},{\"label\":\"Salt\",\"cells\":[\"0.43g\"]}]}",
+  "0286514010500": "{\"columns\":[\"POUR 100 g\"],\"rows\":[{\"label\":\"Energie\",\"cells\":[\"9999 kJ\",\"9999 kCal\"]},{\"label\":\"Matières grasses\",\"cells\":[\"1656 g\"]},{\"label\":\"Dont acides gras saturés\",\"cells\":[\"1056 g\"]},{\"label\":\"Glucides\",\"cells\":[\"3240 g\"]},{\"label\":\"Dont sucres\",\"cells\":[\"1064 g\"]},{\"label\":\"Protéines\",\"cells\":[\"616 g\"]},{\"label\":\"Sel\",\"cells\":[\"71.2 g\"]}]}",
+  "0268033008466": "{\"columns\":[\"POUR 100g\"],\"rows\":[{\"label\":\"Energie\",\"cells\":[\"1140 kJ/268 kcal\"]},{\"label\":\"Matières grasses\",\"cells\":[\"0,9 g\"]},{\"label\":\"- Dont acides gras saturés\",\"cells\":[\"1,5 g\"]},{\"label\":\"Glucides\",\"cells\":[\"65 g\"]},{\"label\":\"- Dont sucres\",\"cells\":[\"1,5 g\"]},{\"label\":\"Protéines\",\"cells\":[\"8,0 g\"]},{\"label\":\"Sel\",\"cells\":[\"1,5 g\"]}]}",
+  "00445122-cut": "{\n  \"columns\": [\n    \"per 100g (dry)\",\n    \"per 1/4 pack (dry)\",\n    \"per 100g (cooked)\",\n    \"per 1/4 pack (cooked)\",\n    \"% adult RI per 1/4 pack (cooked)\"\n  ],\n  \"rows\": [\n    {\n      \"label\": \"Energy kJ\",\n      \"cells\": [\n        \"1566\",\n        \"98\",\n        \"307\",\n        \"230\"\n      ]\n    },\n    {\n      \"label\": \"Energy kcal\",\n      \"cells\": [\n        \"371\",\n        \"23\",\n        \"73\",\n        \"55\",\n        \"3%\"\n      ]\n    },\n    {\n      \"label\": \"Fat\",\n      \"cells\": [\n        \"8.8g\",\n        \"0.6g\",\n        \"1.9g\",\n        \"1.4g\",\n        \"2%\"\n      ]\n    },\n    {\n      \"label\": \"of which -saturates\",\n      \"cells\": [\n        \"5.1g\",\n        \"0.3g\",\n        \"1.3g\",\n        \"1.0g\",\n        \"5%\"\n      ]\n    },\n    {\n      \"label\": \"-mono-unsaturates\",\n      \"cells\": [\n        \"2.9g\",\n        \"0.2g\",\n        \"0.4g\",\n        \"0.3g\"\n      ]\n    },\n    {\n      \"label\": \"-polyunsaturates\",\n      \"cells\": [\n        \"0.7g\",\n        \"<0.1g\",\n        \"0.2g\",\n        \"0.2g\"\n      ]\n    },\n    {\n      \"label\": \"Carbohydrate\",\n      \"cells\": [\n        \"63.9g\",\n        \"4.0g\",\n        \"9.6g\",\n        \"7.2g\",\n        \"3%\"\n      ]\n    },\n    {\n      \"label\": \"of which -sugars\",\n      \"cells\": [\n        \"25.0g\",\n        \"1.6g\",\n        \"5.0g\",\n        \"3.8g\",\n        \"4%\"\n      ]\n    },\n    {\n      \"label\": \"-Starch\",\n      \"cells\": [\n        \"38.9g\",\n        \"2.4g\",\n        \"4.5g\",\n        \"3.4g\"\n      ]\n    },\n    {\n      \"label\": \"Fibre\",\n      \"cells\": [\n        \"2.1g\",\n        \"<0.5g\",\n        \"<0.5g\",\n        \"<0.5g\"\n      ]\n    },\n    {\n      \"label\": \"Protein\",\n      \"cells\": [\n        \"8.1g\",\n        \"0.5g\",\n        \"4.0g\",\n        \"3.0g\",\n        \"6%\"\n      ]\n    },\n    {\n      \"label\": \"Salt\",\n      \"cells\": [\n        \"7.",
+  "5012501081100-blurred": "{\n  \"columns\": [\n    \"PER 100 g OF PRODUCT\",\n    \"PER SERVING (PIECE)\",\n    \"% RI PER SERVING\"\n  ],\n  \"rows\": [\n    {\n      \"label\": \"ENERGY kJ/kcal\",\n      \"cells\": [\n        \"2345/560\",\n        \"892/213\",\n        \"11\"\n      ]\n    },\n    {\n      \"label\": \"FAT g\",\n      \"cells\": [\n        \"34.6\",\n        \"13.2\",\n        \"19\"\n      ]\n    },\n    {\n      \"label\": \"of which SATURATES g\",\n      \"cells\": [\n        \"18.5\",\n        \"7.0\",\n        \"35\"\n      ]\n    },\n    {\n      \"label\": \"CARBOHYDRATE g\",\n      \"cells\": [\n        \"55.7\",\n        \"21.1\",\n        \"8\"\n      ]\n    },\n    {\n      \"label\": \"of which SUGARS g\",\n      \"cells\": [\n        \"42.3\",\n        \"16.0\",\n        \"18\"\n      ]\n    },\n    {\n      \"label\": \"PROTEIN g\",\n      \"cells\": [\n        \"7.5\",\n        \"2.8\",\n        \"6\"\n      ]\n    },\n    {\n      \"label\": \"SALT g\",\n      \"cells\": [\n        \"0.85\",\n        \"0.32\",\n        \"6\"\n      ]\n    }\n  ]\n}"
+ },
+ "device": {
+  "20035563": "e  fdelde  evoedingswaarde/valeurs nutritionnelles moyennes\n0/100g  0/459  %RI\nEnergie/Énergie  1591 kJ/379 kcal  716 k/170 kcal  9%\nVetten/Matières grasses  11,6g  5,29  7%\nwaarvan verzadigde vetzuren/\noolh  des gras saturés  6.7g  3,0g  15%\n14,19  5%\nydraten/Glucides  31,49  0.9g  1%\n199  2259  45%\nZn suikoteines\nwaayan  suikers/dont sucres  50,0g  0.23g  4%\nLoU1/se\n0,50g\nverpakkino",
+  "20047238": "Nährwerte\nLiDL\n0/100g|  0/Portion 30g  %RI\nEnergie  2677k]/648 kcal  804kJ/195 kcal 1  10%\nFett  58,3g  17,5g 25%\ndavon gesättigte\nFettsäuren  6,3g  1,9g 10%\ndavon einfach ungesättigte Fettsäuren  33,4g  10,0g\ndavon mehrfach ungesättigte Fettsäuren  18,6g  5,6g\nKohlenhydrate  6,6g  2,0g  <1%\ndavon Žucker  4,2g  1,3g  1%\nBallaststoffe  8,3g  2,5g\nEiweiß  20,1g  6,0g  12%\nSalz  0,01gl  <0,01g  <1%\nRI (reference intake) = Referenzmenge für einen,\ndurchschittlichen Erwachsenen (8400 k]/2000 kcal)\nInhalt ergibt ca, 6,6 Portionen à 30 g.",
+  "20072827": "Durchschnittliche\nNährwerte  %-RM**\npro 100g  pro 100g\nEnergie  1089kJ\n261 kcal  13%\nFett  16,0g  23%\ndavon gesättigte\nFettsäüren  11,0g  55%\nKohlenhydrate  <0,1g  <1%\ndavon Żucker  <0,1g  <1%\nEiweiß  28,0g  56%\nSalz  1,80g  30%\nRM: Referenzmenge für einen\ndurchschnittlichen\nErwachsenen (8400kJ/2000kcal).",
+  "4056489771456": "Διατροφική δήλωση/Nutrition declaration /100g\nΕέργεια/Energy  287 1/69kcal\nΛιπαρά/Fat  4.09\nεκ των οποίων κορεσμένα/of whίch sαturates  269\nΥδατάνθρακες/Carbohydrate  389\nεκτων οποων σάκχαρα/of whίκh sugαrςs  3.89\nΕδώδιμες ίνες/Fibre\nΠρωτείνες/Protein  449\nPan/Salt  0.089",
+  "5201080113238": "Μέση Διατροφική Αξία: ανα 100; ανα μερίδα**, %*\nανά μερίδα**, Ενέργεια: 422kJ/100kcal; 42kJ/10kcal;\n<1%, Λιπαρά: 4,6g; <0,5g; <1%, εκ των οποίων\nκορεσμένα: 0,2g; <0, 1g; <1%, Υδατάνθρακες: 9,5g;\n1,0g; <1%, εκ των οποίων σάκχαρα: 7,4g; 0,7g; <1%,\nΠρωτείνες: 3,9g; <0,5g; <1%, Αλάτι: 4,5g: 0,45g; 8%",
+  "2002391493001": "durchschnittliche Nahrwerte pro 100g\nEnergie&STABU:885kJ/213kcal\nFett16g\n- davon gesättigte Fettsäuren9,4g\nKohlenhydrate14g\n- davon Zucker12g\nElweiß2,5g\nSalz0,01g",
+  "0285552027686": "SAINT ALBRAY\nFromage au lait de v.ache pasteurisé.\n8\nIngr.: LAIT (Origine : France) sel,\nferments, colorants de croûtie: E160a\net E160e. Traces éventuelles de lait de\nebis et de chèvre. Valeurs nutri. moyerines pour\n100g : Energie : 1319 kJ (318 kcal) , Mat. grasses  2S9S\n26g (dont saturées : 18g) ; Glucides :<0.5g (dont\nsucres :<0,5g); Protéines : 21g ; Sel : 1.5g. Senvice conso.  87\nSt ALBRAY: Fromageries des Čhaumes, 64110 Jurançon.\nFR\n(35.068.004\nA conserver entre +2°C et +6°℃  CE\nLot:000856897 17:10 A  Poids net:  0.259kg\nPrix de l’unité:  4.22€  A consommer jusqu'au.:20/01/18\nPrix au kg: 16.30€/kg  Emballé par Fromapac - 35220 Chateaubourg",
+  "0281569002487": "ZIONE NUTRIZIONALE\nNNDOEDINGSWAARDEN  ProlPerl\nady  us  A\nnwet/Eega  Eege/Enevgel  PouriPerl\neraegreke  Por 100 g\n/6aw7  Moceresgrasses  /won  @asas  633kJ1\noegottgteFetesuren/dicuiacdigrassi satun/  151 kcal\natsgas stures/ waarvaaveradgde vetzuren  8,28\nscuaes saturades\nmtyorate/Carboidrati/Gektes/Koolhydraten/  3.88\ntosde cardovo\nZucker/dicu zuccthevi/dvnt sicres\nonsekers/de los cuales ateares  13,3g\nswofte/Fibre/Fibres alnentaires!  15g\nFa alimentana\nProteine/Protees  Ewitten/ Proteinas  5,6g\n10s\nSal\n0,9g",
+  "5200116091106": "Διαθρεπτική Επισήμανση  ανά 100g\nΕνέργεια  211kcal / 888kJ\nΠρωτείνες  4.7g\nΥδατάνθρακες  32g\nεκ των οποίων σάκχαρα  4.4g\nΛιπαρές ύλες  7,91g\nεκ των οποίων κορεσμένα\nλιπαρά οξέα  3.29\nΑλάτι  1.7g",
+  "00454964": "Chocolate sponge cake layered with salted caramel sauce, covered with salted caramel buttercream, finished with  910g\na chocolate flavour drizzle, chocolate decorations, fudge cubes and milk chocolate coated shortcake biscuit balls\nFor best before date: see top of pack.  Our ingredients: Salted Catamel Buttercream (26%)(Sugat, Butter (Cows Milk), Satted Caramel Sauce (4%)\nStore in a cool, dry place away from strong light and odours.  (Double Cream (Cows' Milk), Datk Brown Sugat, Sugar, Butter (Cows' Milk), Cornflour, Salt). Caramelised\nSugar Syrup. Sal), Pasteurised Free Range Egg. Fortified Wheat Flour (Wheat Flour, Calcium Carbonate.\nOnce opened, store in an airtight container for best quality and  lron, Niacin, Thamin), Salted Cararmel Sauce (10%) (Double Cream (Cows Milk). Dark Brown Suga. Sugar,\nuse within 3 days.  Butter Cows' Milk). Conflour, Salt), Sugat, Rapeseed oil, hucose Syrup, Partialy Irverted Sugar Syup.\nHow to cut: Remove cake from carton. Place cake on a flat surface  Fat Reduced Cocoa Powde, Humectant Vegetable Glycerine, Palrn Ol, Fudge Cubes (Sugar, Glucose Syrup.\nand with a sharp, long-bladed knife slice in a vertical direction.  Sweetened Condensed Cows' Milk (Cows Milk, Sugar), Palm OIl, Butter (Cows Mik) Emulsifer Mono- and\nClean the blade between each slice.  Diglycerides of Fatty Acids; Hurmectant Vegetable Glycerine, Sal), Dextrose, Milk Chocolate Coated\nShortcake Biscuit Bals (Milk Chocolate (Sugar, Cocoa Buttes, Cocoa Mass, Skirmmed Cows' Milk Powder,\nNutrition  Lactose (Cows' Milk), Whey Powder (Cows' Milk), Cows' Milk Fat, Emulsifier: Soya Lecithin), Fortified Wheat\nTypical values  per 100g  per slice  % adult RI  adut RI  Flour (Wheat Flout, Calciurm Carbonate, Iron, Nacin, Thiarmin). Sugas, Rapeseed Ol, Palm Oil, Wheat Gluten,\nEnergy k)  1789  1163  per slice  8400  Salt, Raising Agents: Sodium Bicarbonate, Ammoniurm Bicarbonate, Glazing Agent Acacia Gurm), Milk\nChocolate Curls (Sugat, Cocoa Butter, Whole Cows\" Milk Powder, ocoa Mass, Lactose (Cows' Milk), Whey\nEnerou kcal  427  278  14%  2000  Powder Cows'Mik), Emulsifier: Soya Lecithin, Vanilla Extract). Mik Chocolate Trangle (Sugar, Cocoa Butter,\n70g  Cocoa Mass, Skimmed Cows Milk Powder, Cows' Milk Fat, Lactose (Cows Milk), Emulsifier: Soya Lecithin),\nofwnch  Cararmel Flavoured White Chocolate Triangle (Sugar, Cocoa Butter, Whole Cows Milk Powder, Skirmmed\n20g  Cows Milk Powder, Whey Powder (Cows' Milk), Caramelised Sugar, Cows' Milk Fat, Emulsifier: Sunflower\nmono-unsaturates  80g  52g  Lecithin, Cocoa Mass, Salt, Flavouring, Raising Agents: Sodiun Bicarbonate, Disodium Diphosphuate\n- polyunsaturates  25g  16g\nCarbohydrate  56.4g  3679  14%  260g  Emulsifiers: Mono- and Diglycerides of Fatty Acids, Sodium Stearoy-2-Lactylate, Polyglycerol Esters of Fatty\nof which  Acids, Soya Lecithin, Polyglycerol Polyricinoleate Skimmed Cows Milk Powder,Palm Kemel Ol. Salt, Whey\n90g  Powder (Cows Milk), Preservative Potassturm Sorbate: Cane Molases, Fermented Matze Statch, Flavouring.\nSlarch  198g  129g\nFibre  -0.59  <05g  Allergy advice: For allergens, including cereals contatning gluten,\nProtein  229  14g  3%  50g  see ingredients in bold. Also, not suitable for customers with an allergy\nSalt  0.69g  045g  8%  6g  to peanuts or nuts due to rmanufacturing methods.\nRI = Reference Intakes of an average adult (8400kJ/2000kcal)  We're sure you'l love this product\nCARTON Recycle  Try me!  If you don't, simply retum for a full refund.\nOr, call our careline 0800 636262  810143  P0z73 01.22\nYour statutory rights are not affected.\nCAKE BOARD Recycle  Packed in the UK for Sainsburys Supemarkets ttd,\nLondon, ECIN 2HT and Sainsbury's Supermarkets Ltd,\nUpper Galwally, Belfast, BT8 6FX.\nWant to find out more?\nsainsburys.co.uk  <100452964"
+ },
+ "lists": {
+  "5201008005119": "{\"list\": true, \"language\": \"el\", \"ingredients\": \"Ζαχαρή, φυτικό λίπος (παλμικό, παλμκερνέλ), ζάχαρη, άμυλο αραβοϊτού, γαλακτοϋπο उत्पाητής, [?] σε σκόνη (4%), γάλα άπαχο σε σκόνη (περιέχει λακτόζη), ορός γάλακτος σε σκόνη (περιέχει λακτόζη), [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?], [?",
+  "5012501081100": "{\"list\": true, \"language\": \"el\", \"ingredients\": \"ΣΟΚΟΛΑΤΑ ΓΑΛΑΚΤΟΣ 37% (ΖΑΧΑΡΗ, ΒΟΥΤΥΡΟ ΚΑΚΑΟ, ΓΑΛΑ ΣΕ ΣΚΟΝΗ, ΜΑΖΑ ΚΑΚΑΟ, ΓΑΛΑΚΤΟΜΑΤΟΠΟΙΗΤΗΣ ΛΕΚΙΘΙΝΗ ΣΟЈΑΣ, ΑΡΟΜΑΤΙΚΗ ΒΑΝΙΛΛΗ), ΖΑΧΑΡΗ, ΦΥΤΙΚΗ ΛΙΠΑΡΗ ΥΛΗ (ΦΟΙΝΙΚΕΛΑΙΟ, ΒΑΜΒΑΚΕΛΑΙΟ), ΑΛΕΥΡΟ ΣΙΤΟΥ, ΦΟΥΝΤΟΥΚΙΑ 8%, ΣΚΟΝΗ ΚΑΚΑΟ (10-12% ΛΙΠΟΣ), ΑΜΥΓΔΑΛΑ, ΜΕΣΟ ΟΞΙΝΗΣ ΚΙΤΡΙΚΟ ΟΞΥ, ΜΕΣΟ ΔΙΟΓΚΩΣΗΣ ΟΞΙΝΟ ΑΝΑΡΟΡΑΚΙΟ ΝΑΤΡΙΟ, ΓΑΛΑΚΤΟΜΑΤΟΠΟΙΗΤΕΣ: ΛΕΚΙΘΙΝΗ ΣΟЈΑΣ, ΜΟΝΟ- ΚΑΙ ΔΙΓΛΥΚΕΡΙΔΙΑ ΛΙΠΑΡΩΝ ΟΞΕΩΝ, ΑΡΟΜΑΤΙΚΗ ΥΛΗ: ΒΑΝΙΛΛΗ.\", \"contains\": \"ΜΠΟΡΕΙ ΝΑ ΠΕΡΙΕΧΕΙ ΙΧΝΗ ΑΡΑΧΙΔΩΝ (ΑΡΑΠΙΚΑ ΦΙΣΤΙΚΙΑ).\", \"complete\": true}",
+  "4056489933670": "{\"list\": true, \"language\": \"en\", \"ingredients\": \"Turmeric, Wheat Flour Tortilla (Wheat Flour [Wheat Flour, Calcium Carbonate, Iron, Niacin, Thiamin], Water, Vegetable Oils [Palm, Rapeseed], Turmeric Powder, Raising Agents: Sodium Carbonates, Diphosphates; Sugar, Salt, Emulsifier: Mono- and Diglycerides of Fatty Acids; Acidity Regulator: Malic Acid], Flour Treatment Agent: L-Cysteine), 19% Carrot and Coriander Falafel (Chickpeas, Carrot, Onion, Wheat Flour [Wheat Flour, Calcium Carbonate, Iron, Niacin, Thiamin], Potato Flakes, Rapeseed Oil, Coriander, Cumin Powder, Salt, Parsley, Ground Coriander, Raising Agents: Sodium Carbonates, Diphosphates; Chickpeas, Hummus (Cooked Chickpeas, Water, Lemon Juice, Sesame Oil, Garlic Powder, Salt), Mango Chutney (Mango, Sugar, White Onions, White Vinegar, Spices, Gelling Agents: Pectins; Salt), Garlic, Carrot, Baby Leaf Spinach)\", \"contains\": \"Allergy Advice: For allergens, see ingredients. Contains Gluten, see ingredients in bold.\", \"complete\": true}"
+ },
+ "truth": {
+  "20035563": {
+   "v": {
+    "kj": 1591,
+    "kcal": 379,
+    "fat": 11.6,
+    "saturatedFat": 6.7,
+    "carbohydrates": 31.4,
+    "sugars": 1.9,
+    "fiber": null,
+    "protein": 50,
+    "salt": 0.5
+   },
+   "per": "100",
+   "serving": null
+  },
+  "20047238": {
+   "v": {
+    "kj": 2677,
+    "kcal": 648,
+    "fat": 58.3,
+    "saturatedFat": 6.3,
+    "carbohydrates": 6.6,
+    "sugars": 4.2,
+    "fiber": 8.3,
+    "protein": 20.1,
+    "salt": 0.01
+   },
+   "per": "100",
+   "serving": null
+  },
+  "20069308": {
+   "v": {
+    "kj": null,
+    "kcal": 130,
+    "fat": 5,
+    "saturatedFat": 1,
+    "carbohydrates": 20,
+    "sugars": 18,
+    "fiber": 1,
+    "protein": 2,
+    "salt": 0
+   },
+   "per": "serving",
+   "serving": 29
+  },
+  "20072827": {
+   "v": {
+    "kj": 1089,
+    "kcal": 261,
+    "fat": 16,
+    "saturatedFat": 11,
+    "carbohydrates": 0.1,
+    "sugars": 0.1,
+    "fiber": null,
+    "protein": 28,
+    "salt": 1.8
+   },
+   "per": "100",
+   "serving": null
+  },
+  "00455084": {
+   "v": {
+    "kj": 1657,
+    "kcal": 394,
+    "fat": 14,
+    "saturatedFat": 4.6,
+    "carbohydrates": 0.5,
+    "sugars": 0.5,
+    "fiber": 0.1,
+    "protein": 67,
+    "salt": 10.2
+   },
+   "per": "100",
+   "serving": 25
+  },
+  "00457651": {
+   "v": {
+    "kj": 1061,
+    "kcal": 250,
+    "fat": 0.5,
+    "saturatedFat": 0.3,
+    "carbohydrates": 60.9,
+    "sugars": 48.1,
+    "fiber": 0.7,
+    "protein": 0.5,
+    "salt": 0.02
+   },
+   "per": "100",
+   "serving": null
+  },
+  "4056489933670": {
+   "v": {
+    "kj": 883,
+    "kcal": 210,
+    "fat": 6.7,
+    "saturatedFat": 1.5,
+    "carbohydrates": 29.5,
+    "sugars": 0.9,
+    "fiber": 5.4,
+    "protein": 5.3,
+    "salt": 0.9
+   },
+   "per": "100",
+   "serving": null
+  },
+  "5201080113238": {
+   "v": {
+    "kj": 422,
+    "kcal": 100,
+    "fat": 4.6,
+    "saturatedFat": 0.2,
+    "carbohydrates": 9.5,
+    "sugars": 7.4,
+    "fiber": null,
+    "protein": 3.9,
+    "salt": 4.5
+   },
+   "per": "100",
+   "serving": null
+  },
+  "0281569007949": {
+   "v": {
+    "kj": 432,
+    "kcal": 104,
+    "fat": 7,
+    "saturatedFat": 4.6,
+    "carbohydrates": 6.2,
+    "sugars": 3.2,
+    "fiber": 3.1,
+    "protein": 2.5,
+    "salt": 0.87
+   },
+   "per": "100",
+   "serving": null
+  },
+  "5201004028280": {
+   "v": {
+    "kj": 1842,
+    "kcal": 442,
+    "fat": 22,
+    "saturatedFat": 3.8,
+    "carbohydrates": 56,
+    "sugars": 1,
+    "fiber": 8,
+    "protein": 7.8,
+    "salt": 0.47
+   },
+   "per": "100",
+   "serving": null
+  },
+  "00448468": {
+   "v": {
+    "kj": 230,
+    "kcal": 55,
+    "fat": 1.2,
+    "saturatedFat": 0.18,
+    "carbohydrates": 8.7,
+    "sugars": 6.9,
+    "fiber": 2,
+    "protein": 1.3,
+    "salt": 0.43
+   },
+   "per": "100",
+   "serving": null
+  },
+  "0268033008466": {
+   "v": {
+    "kj": 1140,
+    "kcal": 268,
+    "fat": 0.9,
+    "saturatedFat": 1.5,
+    "carbohydrates": 55,
+    "sugars": 1.5,
+    "fiber": null,
+    "protein": 8,
+    "salt": 1.5
+   },
+   "per": "100",
+   "serving": null
+  },
+  "00445122": {
+   "v": {
+    "kj": 1566,
+    "kcal": 371,
+    "fat": 8.8,
+    "saturatedFat": 5.1,
+    "carbohydrates": 63.9,
+    "sugars": 25,
+    "fiber": 2.1,
+    "protein": 8.1,
+    "salt": 7.05
+   },
+   "per": "100",
+   "serving": null
+  },
+  "5012501081100": {
+   "v": {
+    "kj": 2345,
+    "kcal": 560,
+    "fat": 34.6,
+    "saturatedFat": 18.5,
+    "carbohydrates": 55.7,
+    "sugars": 43.7,
+    "fiber": null,
+    "protein": 7.5,
+    "salt": 0.165
+   },
+   "per": "100",
+   "serving": null
+  },
+  "4056489771456": {
+   "v": {
+    "kj": 287,
+    "kcal": 69,
+    "fat": 4,
+    "saturatedFat": 2.6,
+    "carbohydrates": 3.8,
+    "sugars": 3.8,
+    "fiber": 0,
+    "protein": 4.4,
+    "salt": 0.08
+   },
+   "per": "100",
+   "serving": null
+  },
+  "2002391493001": {
+   "v": {
+    "kj": 885,
+    "kcal": 213,
+    "fat": 16,
+    "saturatedFat": 9.4,
+    "carbohydrates": 14,
+    "sugars": 12,
+    "fiber": null,
+    "protein": 2.5,
+    "salt": 0.01
+   },
+   "per": "100",
+   "serving": null
+  },
+  "0285552027686": {
+   "v": {
+    "kj": 1319,
+    "kcal": 318,
+    "fat": 26,
+    "saturatedFat": 18,
+    "carbohydrates": 0.5,
+    "sugars": 0.5,
+    "fiber": null,
+    "protein": 21,
+    "salt": 1.5
+   },
+   "per": "100",
+   "serving": null
+  },
+  "0281569002487": {
+   "v": {
+    "kj": 633,
+    "kcal": 151,
+    "fat": 8.2,
+    "saturatedFat": 3.8,
+    "carbohydrates": 13.3,
+    "sugars": 1.5,
+    "fiber": 1,
+    "protein": 5.6,
+    "salt": 0.9
+   },
+   "per": "100",
+   "serving": null
+  },
+  "5200116091106": {
+   "v": {
+    "kj": 888,
+    "kcal": 211,
+    "fat": 7.91,
+    "saturatedFat": 3.2,
+    "carbohydrates": 32,
+    "sugars": 4.4,
+    "fiber": null,
+    "protein": 4.7,
+    "salt": 1.7
+   },
+   "per": "100",
+   "serving": null
+  },
+  "00454964": {
+   "v": {
+    "kj": 1789,
+    "kcal": 427,
+    "fat": 21.3,
+    "saturatedFat": 9.8,
+    "carbohydrates": 56.4,
+    "sugars": 36.6,
+    "fiber": 0.5,
+    "protein": 2.2,
+    "salt": 0.69
+   },
+   "per": "100",
+   "serving": null
+  }
+ },
+ "deviceLists": {
+  "00457651": "Our ingredients\nSugar, Strawberries, Gelling Agent: Pectins;\nAcidity Regulator: Citric Acid, Sodium itrates",
+  "0268367020011": "Ingrédlents : pâte: Farine BLE, huiles et matières\ngrasses végétales, eau, dextrose, levure, sucre,\nfarine de s0JA, sel; poudres a lever(E45ó,E500),\némulsifants(E471,É481,E472e), LAIT, aôme, colorant\n(béta-carotène),agent de traltement de la farine(\nacide ascorbique).,Nappage:Chocolat au LAIT (sucre,\ncacao en poudre, beurre de cacao, po:dre de LAIT\nécrémé, matière grasso(anhydre du LAIT,\nómulsifiants(lécithine, E476),arôm e).,Contient :\nGLUTEN,LAIT, SOJA.,Prodult dans une isine qul\nutlllse OÉUFS, NOIX.,",
+  "5200116091106": "Σύνθεση:Ζύμη πίτσας 65% (αλεύρι σίτου, νερό, μαγιά, ζάχαρη,\nηλιέλαιο, δεξτρόζη, γλουτένη σίτου, Γαλακτωματοποιητές μονο-και\nδιγλυκερίδια λιπαρών οξέων, στεατουλο-2-γαλακτυλικό νάτριο,\nαντιοξειδωτικό: ασκορβικό οξύ, ρυθμιστής οξύτητας: κιτρικό οξύ,\nένζυμα αρτοποιίας), Φυτικό προϊόν 20% (Νερό, Φοινικέλαιο (22%),\nΆμυλο, Τροποποιημένο Άμυλο, Αλάτι, Αρωματική ύλη, Χρωστική\nουσία: β- καροτένιο, Συντηρητικό: Σορβικό οξύ.) Τοματοπολτός 8%\n(τοματοπολτός, ρυθμιστής οξύτητας: κιτρικό οξύ), Πιπεριά 4%, Ελιά\nπράσινη 3%, Μπαχαρικά (ρίγανη, αλάτι, μαύρο πιπέρι, ζάχαρη)\nΤο προϊόν είναι απαλλαγμένο από κρέας - αλλαντικά"
+ }
+}

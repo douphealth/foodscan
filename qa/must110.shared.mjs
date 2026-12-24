@@ -4,7 +4,7 @@ import assert from 'node:assert/strict'; import fs from 'node:fs'; import path f
 const store = new Map(); globalThis.localStorage = { getItem: k => store.has(k) ? store.get(k) : null, setItem: (k, v) => store.set(k, String(v)), removeItem: k => store.delete(k), key: i => [...store.keys()][i] ?? null, get length() { return store.size; } };
 globalThis.document ||= { getElementById: () => null, querySelector: () => null, documentElement: { lang: 'el', dataset: {} }, addEventListener() {} }; globalThis.addEventListener ||= () => {}; globalThis.dispatchEvent ||= () => true; globalThis.CustomEvent ||= class { constructor(t, o) { this.type = t; this.detail = o?.detail; } }; globalThis.matchMedia ||= () => ({ matches: false }); globalThis.location ||= { hash: '', pathname: '/', origin: 'http://x' };
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), A = f => import('../assets/' + f), read = f => fs.readFileSync(path.join(ROOT, 'assets', f), 'utf8');
-const L = await A('chunk-6K6QREZY-v117.js'), T = await A('chunk-TTXUOT36-v117.js'), C = await A('fs-core-v117.mjs'), SH = await A('fs-shelf-v117.mjs'), ST = await A('fs-store-v117.mjs'), M = await A('fs-must-v117.mjs'), UI = await A('fs-ui-v117.js'), P = await A('fs-product-v117.js'), SC = await A('fs-scan-v117.js'), FX = await A('fs-fix-v117.js'), { parseProduct } = await A('domain-v117.mjs'), { familyOf } = await A('fs-facts-v117.mjs'), { ownProduct, cleanFix } = await A('fs-fast-v117.mjs');
+const L = await A('chunk-6K6QREZY-v118.js'), T = await A('chunk-TTXUOT36-v118.js'), C = await A('fs-core-v118.mjs'), SH = await A('fs-shelf-v118.mjs'), ST = await A('fs-store-v118.mjs'), M = await A('fs-must-v118.mjs'), UI = await A('fs-ui-v118.js'), P = await A('fs-product-v118.js'), SC = await A('fs-scan-v118.js'), FX = await A('fs-fix-v118.js'), { parseProduct } = await A('domain-v118.mjs'), { familyOf } = await A('fs-facts-v118.mjs'), { ownProduct, cleanFix } = await A('fs-fast-v118.mjs');
 const LANGS = ['el', 'en', 'fr', 'de', 'es', 'it'], speak = async l => { await L.f(l); await UI.loadWords(); assert.equal(UI.lang(), l); };
 
 /* how often, how much: the app's own phrases and the plain words for them, in each language */
@@ -15,7 +15,9 @@ const OFTEN = {
   de: /jeden tag|täglich|ab und zu|selten|\boft\b|portion|\bwenig(?! salz| zucker| eiwei)|vom tag|am tag/i,
   es: /cada día|a diario|de vez en cuando|rara vez|a menudo|ración|\bpoco\b(?! az| sal)|del día|al día/i,
   it: /ogni giorno|tutti i giorni|ogni tanto|di rado|spesso|porzion|\bpoco\b(?! zuc| sale)|del giorno|al giorno/i };
-const advice = (t, l) => OFTEN[l].exec(String(t).replace(/<[^>]*>/g, ' ')) || (l !== 'el' && OFTEN.en.exec(String(t).replace(/<[^>]*>/g, ' ')));
+/* 111: the words quoted from the pack's own ingredient list are not ours ("soya in varying proportions") */
+const QUOTE = [['Its ingredient list says: ', '.'], ['Στα συστατικά του γράφει: ', '.'], ...(await A('fs-words-v118.mjs')).WORDS['Its ingredient list says: {w}.'].map(x => x.split('{w}'))], quoted = t => { for (const [a, b] of QUOTE) t = t.split(a).map((x, i) => i ? x.slice(x.indexOf(b) + 1) : x).join(' '); return t; };
+const advice = (t0, l, t = quoted(String(t0))) => OFTEN[l].exec(String(t).replace(/<[^>]*>/g, ' ')) || (l !== 'el' && OFTEN.en.exec(String(t).replace(/<[^>]*>/g, ' ')));
 const PACK = { el: /^Δεν γράφει .+\. Κοίτα και τη συσκευασία\.$/, en: /Check the pack too\.$/, fr: /Regarde aussi l’emballage\.$/, de: /Schau auch auf die Packung\.$/, es: /Mira también el envase\.$/, it: /Guarda anche la confezione\.$/ };
 const plain = t => (typeof t === 'object' && t ? t.__raw ?? JSON.stringify(t) : String(t ?? ''));
 
@@ -35,9 +37,11 @@ function said({ p, a, family }) {
 const sign = (f, rules) => { const c = T.o(f.p, rules), l = C.labelOf(c); return [l.state, f.a.grade, f.a.status, f.a.doubts?.length ? 1 : 0, !!String(f.p.ingredients || '').trim(), l.hits.map(h => h.kind + h.key), l.traces.map(h => h.key), l.open.avoids, l.open.diet].join('|'); };
 /* The record is checked once for each food and setting; both runs below use it. */
 const GROUPS = new Map(); const groups = r => { if (!GROUPS.has(r.name)) { const reps = new Map(), n = {}; for (const f of ALL) { const k = sign(f, { avoids: r.avoids, diet: r.diet, country: 'greece' }), s = k.split('|')[0]; n[s] = (n[s] || 0) + 1; if (!reps.has(k)) reps.set(k, f); } GROUPS.set(r.name, { reps, n }); } return GROUPS.get(r.name); };
+/* tools/qa-parts.mjs deals the settings out to several runs at the same time: QA_SHARD=2/4 is the second quarter. Without it one run does them all. */
+const [K, OF] = (process.env.QA_SHARD || '1/1').split('/').map(Number);
 async function run(prepare) {
   const seen = { foods: 0, kinds: 0, by: {} }, bad = [];
-  for (const r of SETTINGS) {
+  for (const r of SETTINGS.filter((_, i) => i % OF === K - 1)) {
     prepare(r); const { reps, n } = groups(r); seen.foods += ALL.length; for (const s in n) seen.by[s] = (seen.by[s] || 0) + n[s];
     for (const l of LANGS) { await speak(l); for (const f of reps.values()) { seen.kinds++; const { x, texts } = said(f); const none = C.labelOf(T.o(f.p, { ...r, country: 'greece' })).state === 'nohit'; if (none ? M.silent(f.p) || x.ans.must || !x.ans.pack || x.ans.h !== P.packLine(r.avoids, r.diet, !ST.profile().avoids.length && ST.profile().diet === 'none') || !PACK[l].test(x.ans.h) || !x.ans.sub : !M.silent(f.p) || !x.ans.must) bad.push([r.name, l, f.p.barcode, none ? 'title is not the pack line' : 'not marked', x.ans.h]); for (const [where, t] of Object.entries(texts)) { const m = advice(t, l); if (m) bad.push([r.name, l, f.p.barcode, where, m[0], plain(t).replace(/<[^>]*>/g, ' ').slice(0, 90)]); } } }
   }

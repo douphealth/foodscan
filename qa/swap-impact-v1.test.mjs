@@ -35,7 +35,7 @@ test('integration is lazy, profile guarded, versioned and does not change grade 
  assert.match(daily,/import\('\.\/swap-impact-ui-v1\.mjs'\)/);
  assert.match(daily,/ensureProductImpact\(view, r\.code\)/);
  assert.match(ui,/profileOK\(b\)/);assert.match(ui,/a\.basis!==b\.basis/);
- assert.match(sw,/foodscan-110\.0\.0/);
+ assert.match(sw,/foodscan-111\.0\.0/);
 });
 
 test('the cache, the reload handshake and the worker carry one release name',async()=>{
@@ -44,7 +44,7 @@ test('the cache, the reload handshake and the worker carry one release name',asy
  const cache=sw.match(/const CACHE = '([^']+)'/)[1],build=native.match(/export const BUILD = '([^']+)'/)[1],version=worker.match(/var VERSION = "([^"]+)"/)[1];
  assert.equal(cache,build);assert.equal(cache,'foodscan-'+version);
  assert.match(native,/b === BUILD/);
- for(const path of ['/swap-impact-core-v1.mjs','/swap-impact-ui-v1.mjs','/swap-tracker-core-v1.mjs']){assert.ok(sw.includes("'"+path+"'"));assert.ok(JSON.parse(routes).exclude.includes(path));}
+ for(const path of ['/swap-impact-core-v1.mjs','/swap-impact-ui-v1.mjs','/swap-tracker-core-v1.mjs']){assert.ok(sw.includes("'"+path+"'")||await (await import('./helpers.mjs')).inBundle(path),path);assert.ok(JSON.parse(routes).exclude.includes(path));}
 });
 
 test('week and month show both benefits and costs; neutral energy is not a health verdict',()=>{
@@ -120,7 +120,7 @@ test('cross-unit, unknown, disputed and impossible figures do not produce projec
  assert.equal(confirmedBasis({...conflict,basis:'g',nutritionPer:'100ml',quantity:'330 ml'}),false);
 });
 test('the live Coca-Cola record (nutrition_data_per 100g, 330 ml can) reaches the Swap Lab chart',async()=>{
- const {parseProduct}=await import('../assets/domain-v117.mjs');
+ const {parseProduct}=await import('../assets/domain-v118.mjs');
  const raw={code:'5449000000996',product_name:'Coca-Cola Original',brands:'Coca-Cola',quantity:'330 ml',serving_size:'330 ml',serving_quantity:330,serving_quantity_unit:'ml',product_quantity_unit:'ml',
   nutrition_data_per:'100g',categories_tags:['en:beverages','en:carbonated-drinks','en:sodas','en:colas'],
   nutriments:{'energy-kcal_100g':42,energy_100g:180,carbohydrates_100g:10.6,sugars_100g:10.6,fat_100g:0,'saturated-fat_100g':0,proteins_100g:0,salt_100g:0,sodium_100g:0}};

@@ -1,6 +1,6 @@
 /* 110: the barcode reader, on pictures with a known answer (the full measurement is tools/codes-lab.mjs). */
 import test from 'node:test'; import assert from 'node:assert/strict'; import { performance } from 'node:perf_hooks';
-import { readCodes, bars, checkDigit, Agree } from '../assets/fs-codes-v117.mjs';
+import { readCodes, bars, checkDigit, Agree } from '../assets/fs-codes-v118.mjs';
 /** Draws codes on grey paper: each { code, x, y, module, h, turn }. blur in pixels, light 0..1. */
 function picture(list, { w = 1280, h = 720, blur = 0, light = 1, noise = 0 } = {}) {
   let g = new Float32Array(w * h).fill(200); let s = 9; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;

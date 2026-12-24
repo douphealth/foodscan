@@ -1,0 +1,585 @@
+{
+ "source": "Open Food Facts (search.openfoodfacts.org), ODbL 1.0",
+ "fetched": "2026-12-24",
+ "question": "https://search.openfoodfacts.org/search?langs=en%2Cfr%2Cde%2Ces%2Cit%2Cel%2Cpt%2Cnl&fields=code%2Cproduct_name%2Cproduct_name_en%2Cproduct_name_el%2Cgeneric_name%2Cbrands%2Cquantity%2Clang%2Cobsolete%2Cnutriments%2Cnutriscore_grade%2Cnutriscore_score%2Cnutrition_grades%2Cnutrition_data_per%2Cnova_group%2Cingredients_text%2Cingredients_text_en%2Cingredients_text_el%2Cadditives_n%2Cingredients_analysis_tags%2Cdata_quality_errors_tags%2Cimage_front_small_url%2Cimage_front_url%2Cproduct_quantity_unit%2Cserving_quantity_unit%2Clast_modified_t%2Cunique_scans_n%2Ccompleteness%2Ccategories%2Ccountries%2Clabels%2Callergens%2Ctraces%2Cadditives&q=categories%3A%22en%3Asoups%22+AND+nutriscore_grade%3A%28a+OR+b+OR+c%29+AND+countries%3A%22en%3Aunited-states%22&page_size=40&page=1&sort_by=-unique_scans_n",
+ "hits": [
+  {
+   "code": "3036811460259",
+   "obsolete": false,
+   "categories": [
+    "en:plant-based-foods-and-beverages",
+    "en:plant-based-foods",
+    "en:fruits-and-vegetables-based-foods",
+    "en:meals",
+    "en:soups",
+    "en:vegetable-soups",
+    "en:cream-soups",
+    "en:cream-of-vegetable-soups"
+   ],
+   "labels": [
+    "en:no-colorings",
+    "en:no-flavour-enhancer",
+    "en:no-preservatives",
+    "fr:fruits-et-legumes-de-france",
+    "en:made-in-france",
+    "en:no-dyes-or-preservatives",
+    "fr:legumes-de-france"
+   ],
+   "brands": [
+    "xx:Liebig"
+   ],
+   "lang": "fr",
+   "quantity": "75 cl",
+   "product_quantity_unit": "ml",
+   "countries": [
+    "en:france",
+    "en:united-states"
+   ],
+   "unique_scans_n": 103,
+   "nutrition_grades": "b",
+   "nova_group": 3,
+   "additives_n": 0,
+   "allergens": [
+    "en:celery",
+    "en:gluten",
+    "en:milk"
+   ],
+   "ingredients_analysis_tags": [
+    "en:palm-oil-free",
+    "en:non-vegan",
+    "en:vegetarian"
+   ],
+   "serving_quantity_unit": "g",
+   "nutrition_data_per": "100ml",
+   "nutriments": {
+    "energy-kj_100g": 124.1,
+    "energy-kcal_100g": 30,
+    "sugars_100g": 1.4,
+    "saturated-fat_100g": 0.8,
+    "salt_100g": 0.64,
+    "fiber_100g": 1.6,
+    "proteins_100g": 0.7,
+    "fat_100g": 1.4,
+    "carbohydrates_100g": 2.8
+   },
+   "nutriscore_grade": "b",
+   "traces": [
+    "en:celery",
+    "en:eggs",
+    "en:gluten",
+    "en:milk"
+   ],
+   "nutriscore_score": 2,
+   "completeness": 0.9,
+   "last_modified_t": 1773936984,
+   "product_name": "Velouté de légumes",
+   "generic_name": "Velouté de legumes",
+   "ingredients_text": "Eau, carotte 26%, poireau 10%, oignon 5,7%, pomme de terre 5,7%, purée de tomates 2,1%, potiron, céleri-rave, beurre de cuisine, crème fraîche, sel, extrait naturel de poivre,",
+   "ingredients_text_en": "water, carrot 26%, leek 10%, onion 5.7%, potato 5.7%, tomato puree 2.1%, pumpkin, celeriac, cooking butter, fresh cream, salt, natural pepper extract,",
+   "image_front_url": "https://images.openfoodfacts.org/images/products/303/681/146/0259/front_fr.64.400.jpg",
+   "image_front_small_url": "https://images.openfoodfacts.org/images/products/303/681/146/0259/front_fr.64.200.jpg",
+   "_score": null
+  },
+  {
+   "code": "0051000000118",
+   "obsolete": false,
+   "categories": [
+    "en:plant-based-foods-and-beverages",
+    "en:plant-based-foods",
+    "en:fruits-and-vegetables-based-foods",
+    "en:meals",
+    "en:soups",
+    "en:vegetable-soups",
+    "en:tomato-soups"
+   ],
+   "labels": [
+    "en:green-dot",
+    "en:Verified"
+   ],
+   "brands": [
+    "xx:Campbell's"
+   ],
+   "lang": "en",
+   "quantity": "10.75oz",
+   "product_quantity_unit": "g",
+   "countries": [
+    "en:germany",
+    "en:united-states"
+   ],
+   "unique_scans_n": 29,
+   "nutrition_grades": "c",
+   "nova_group": 4,
+   "additives": [
+    "en:e330",
+    "en:e340",
+    "en:e340i"
+   ],
+   "additives_n": 2,
+   "allergens": [
+    "en:celery",
+    "en:gluten"
+   ],
+   "ingredients_analysis_tags": [
+    "en:palm-oil-free",
+    "en:maybe-vegan",
+    "en:maybe-vegetarian"
+   ],
+   "serving_quantity_unit": "ml",
+   "nutrition_data_per": "100g",
+   "nutriments": {
+    "energy-kj_100g": 325,
+    "energy-kcal_100g": 75,
+    "sugars_100g": 10,
+    "saturated-fat_100g": 0,
+    "salt_100g": 1,
+    "fiber_100g": 1.66666666666667,
+    "proteins_100g": 1.66666666666667,
+    "fat_100g": 0,
+    "carbohydrates_100g": 16.6666666666667
+   },
+   "nutriscore_grade": "c",
+   "nutriscore_score": 4,
+   "completeness": 0.8,
+   "last_modified_t": 1785867772,
+   "product_name": "Tomato Soup",
+   "product_name_en": "Tomato Soup",
+   "generic_name": "Tomato Soup",
+   "ingredients_text": "tomato puree (water, tomato paste), high fructose corn syrup, wheat flour, water, salt, potassium chloride, citric acid, natural flavoring, ascorbic acid (vitamin c), monopotassium phosphate, celery extract, garlic oil",
+   "ingredients_text_en": "tomato puree (water, tomato paste), high fructose corn syrup, wheat flour, water, salt, potassium chloride, citric acid, natural flavoring, ascorbic acid (vitamin c), monopotassium phosphate, celery extract, garlic oil",
+   "image_front_url": "https://images.openfoodfacts.org/images/products/005/100/000/0118/front_en.114.400.jpg",
+   "image_front_small_url": "https://images.openfoodfacts.org/images/products/005/100/000/0118/front_en.114.200.jpg",
+   "_score": null
+  },
+  {
+   "code": "0051000012616",
+   "obsolete": false,
+   "categories": [
+    "en:plant-based-foods-and-beverages",
+    "en:plant-based-foods",
+    "en:fruits-and-vegetables-based-foods",
+    "en:vegetable-based-foods-and-beverages",
+    "en:canned-foods",
+    "en:meals",
+    "en:vegetables-based-foods",
+    "en:mushrooms-and-their-products",
+    "en:soups",
+    "en:canned-meals",
+    "en:canned-soups",
+    "en:cream-soups",
+    "en:cream-of-mushroom-soups"
+   ],
+   "labels": [
+    "en:no-preservatives",
+    "en:contains-gmos"
+   ],
+   "brands": [
+    "xx:Campbell's"
+   ],
+   "lang": "en",
+   "quantity": "10.5 oz (298 g)",
+   "product_quantity_unit": "g",
+   "countries": [
+    "en:bolivia",
+    "en:france",
+    "en:united-states"
+   ],
+   "unique_scans_n": 25,
+   "nutrition_grades": "c",
+   "nova_group": 4,
+   "additives": [
+    "en:e621"
+   ],
+   "additives_n": 1,
+   "allergens": [
+    "en:gluten",
+    "en:milk",
+    "en:soybeans"
+   ],
+   "ingredients_analysis_tags": [
+    "en:palm-oil-free",
+    "en:non-vegan",
+    "en:vegetarian-status-unknown"
+   ],
+   "serving_quantity_unit": "g",
+   "nutrition_data_per": "100g",
+   "nutriments": {
+    "energy-kj_100g": 357.5,
+    "energy-kcal_100g": 83.3333333333333,
+    "sugars_100g": 0.833333333333333,
+    "saturated-fat_100g": 0.833333333333333,
+    "salt_100g": 1.79166666666667,
+    "fiber_100g": 0,
+    "proteins_100g": 1.66666666666667,
+    "fat_100g": 5.83333333333333,
+    "carbohydrates_100g": 6.66666666666667
+   },
+   "nutriscore_grade": "c",
+   "nutriscore_score": 9,
+   "completeness": 0.9,
+   "last_modified_t": 1790287089,
+   "product_name": "Cream Of Mushroom Soup",
+   "product_name_en": "Cream Of Mushroom Soup",
+   "generic_name": "canned condensed cream of mushroom soup.",
+   "ingredients_text": "Water, mushrooms, vegetable oil (corn, canola, soybean), modified cornstarch, wheat flour, salt, cream, whey, soy protein concentrate, monosodium glutamate, yeast extract, dried garlic, natural flavoring.",
+   "ingredients_text_en": "Water, mushrooms, vegetable oil (corn, canola, soybean), modified cornstarch, wheat flour, salt, cream, whey, soy protein concentrate, monosodium glutamate, yeast extract, dried garlic, natural flavoring.",
+   "image_front_url": "https://images.openfoodfacts.org/images/products/005/100/001/2616/front_en.98.400.jpg",
+   "image_front_small_url": "https://images.openfoodfacts.org/images/products/005/100/001/2616/front_en.98.200.jpg",
+   "_score": null
+  },
+  {
+   "code": "0041196010886",
+   "obsolete": false,
+   "categories": [
+    "en:canned-foods",
+    "en:meals",
+    "en:soups",
+    "en:canned-meals",
+    "en:canned-soups",
+    "en:Food"
+   ],
+   "labels": [
+    "en:no-antibiotics",
+    "en:no-artificial-flavors"
+   ],
+   "brands": [
+    "xx:progresso"
+   ],
+   "lang": "en",
+   "quantity": "19 oz",
+   "product_quantity_unit": "g",
+   "countries": [
+    "en:france",
+    "en:united-states"
+   ],
+   "unique_scans_n": 18,
+   "nutrition_grades": "c",
+   "nova_group": 4,
+   "additives_n": 0,
+   "allergens": [
+    "en:celery",
+    "en:eggs",
+    "en:gluten",
+    "en:soybeans"
+   ],
+   "ingredients_analysis_tags": [
+    "en:may-contain-palm-oil",
+    "en:non-vegan",
+    "en:non-vegetarian"
+   ],
+   "serving_quantity_unit": "g",
+   "nutrition_data_per": "100g",
+   "nutriments": {
+    "energy-kj_100g": 179.69,
+    "energy-kcal_100g": 43,
+    "sugars_100g": 0.56,
+    "saturated-fat_100g": 0.28,
+    "salt_100g": 1.65,
+    "fiber_100g": 0.37,
+    "proteins_100g": 2.78,
+    "fat_100g": 1.11,
+    "carbohydrates_100g": 5.2
+   },
+   "nutriscore_grade": "c",
+   "nutriscore_score": 7,
+   "completeness": 0.7875,
+   "data_quality_errors_tags": [
+    "en:nutrition-packaging-as-sold-100g-salt-does-not-match-sodium"
+   ],
+   "last_modified_t": 1795873157,
+   "product_name": "Progresso Chicken Noodle",
+   "product_name_en": "Progresso Chicken Noodle",
+   "generic_name": "Chicken Noodle Soup",
+   "ingredients_text": "Chicken broth, carrots, cooked white chicken meat, egg noodles (semolina wheat, wheat flour, egg*), celery. contains less than 2% of: water, modified food starch, chicken fat, hydrolyzed corn protein, salt, egg white*, potassium chloride, carrot puree, onion powder, sugar, soy protein isolate, sodium phosphate, tomato extract, garlic powder, parsley*, chives*, maltodextrin, spice, natural flavor, flavoring, beta carotene (color)",
+   "ingredients_text_en": "Chicken broth, carrots, cooked white chicken meat, egg noodles (semolina wheat, wheat flour, egg*), celery. contains less than 2% of: water, modified food starch, chicken fat, hydrolyzed corn protein, salt, egg white*, potassium chloride, carrot puree, onion powder, sugar, soy protein isolate, sodium phosphate, tomato extract, garlic powder, parsley*, chives*, maltodextrin, spice, natural flavor, flavoring, beta carotene (color)",
+   "image_front_url": "https://images.openfoodfacts.org/images/products/004/119/601/0886/front_en.110.400.jpg",
+   "image_front_small_url": "https://images.openfoodfacts.org/images/products/004/119/601/0886/front_en.110.200.jpg",
+   "_score": null
+  },
+  {
+   "code": "0042272005826",
+   "obsolete": false,
+   "categories": [
+    "en:plant-based-foods-and-beverages",
+    "en:plant-based-foods",
+    "en:fruits-and-vegetables-based-foods",
+    "en:canned-foods",
+    "en:meals",
+    "en:soups",
+    "en:canned-meals",
+    "en:vegetable-soups",
+    "en:canned-soups",
+    "en:reheatable-soups",
+    "en:reheatable-vegetable-soups",
+    "en:lentil-soups"
+   ],
+   "labels": [
+    "en:vegetarian",
+    "en:no-gluten",
+    "en:organic",
+    "en:vegan",
+    "en:no-bisphenol-a",
+    "en:vegan-action"
+   ],
+   "brands": [
+    "xx:Amy's"
+   ],
+   "lang": "en",
+   "quantity": "14.5 oz",
+   "product_quantity_unit": "g",
+   "countries": [
+    "en:united-states"
+   ],
+   "unique_scans_n": 14,
+   "nutrition_grades": "a",
+   "nova_group": 3,
+   "additives_n": 0,
+   "allergens": [
+    "en:celery"
+   ],
+   "ingredients_analysis_tags": [
+    "en:palm-oil-free",
+    "en:vegan",
+    "en:vegetarian"
+   ],
+   "serving_quantity_unit": "g",
+   "nutrition_data_per": "100g",
+   "nutriments": {
+    "energy-kj_100g": 293.72,
+    "energy-kcal_100g": 63.2603406326034,
+    "sugars_100g": 1.95,
+    "saturated-fat_100g": 0.24,
+    "salt_100g": 0.328475,
+    "fiber_100g": 1.95,
+    "proteins_100g": 2.68,
+    "fat_100g": 1.7,
+    "carbohydrates_100g": 9.98
+   },
+   "nutriscore_grade": "a",
+   "nutriscore_score": -5,
+   "completeness": 0.8,
+   "last_modified_t": 1796328629,
+   "product_name": "Lentil Vegetable Soup",
+   "product_name_en": "Lentil Vegetable Soup",
+   "generic_name": "",
+   "ingredients_text": "(vegan): filtered water, organic onions, organic lentils, organic carrots, organic celery, organic potatoes, organic spinach, organic diced tomatoes, organic green beans, organic extra virgin olive oil, organic garlic, sea salt, organic balsamic vinegar, organic black pepper, organic spices, bay leaves,",
+   "ingredients_text_en": "(vegan): filtered water, organic onions, organic lentils, organic carrots, organic celery, organic potatoes, organic spinach, organic diced tomatoes, organic green beans, organic extra virgin olive oil, organic garlic, sea salt, organic balsamic vinegar, organic black pepper, organic spices, bay leaves,",
+   "image_front_url": "https://images.openfoodfacts.org/images/products/004/227/200/5826/front_en.53.400.jpg",
+   "image_front_small_url": "https://images.openfoodfacts.org/images/products/004/227/200/5826/front_en.53.200.jpg",
+   "_score": null
+  },
+  {
+   "code": "3564700551936",
+   "obsolete": false,
+   "categories": [
+    "en:plant-based-foods-and-beverages",
+    "en:plant-based-foods",
+    "en:fruits-and-vegetables-based-foods",
+    "en:vegetable-based-foods-and-beverages",
+    "en:vegetables-based-foods",
+    "en:meals",
+    "en:tomatoes-and-their-products",
+    "en:soups",
+    "en:vegetable-soups",
+    "en:cream-soups",
+    "en:cream-of-vegetable-soups",
+    "en:cream-of-tomato-soups"
+   ],
+   "labels": [
+    "en:no-preservatives",
+    "en:green-dot",
+    "en:no-colorings"
+   ],
+   "brands": [
+    "xx:marque-repere",
+    "xx:Régal Soupe"
+   ],
+   "lang": "fr",
+   "quantity": "2 x 30 cl",
+   "product_quantity_unit": "ml",
+   "countries": [
+    "en:france",
+    "en:united-states"
+   ],
+   "unique_scans_n": 14,
+   "nutrition_grades": "b",
+   "nova_group": 4,
+   "additives": [
+    "en:e14xx"
+   ],
+   "additives_n": 1,
+   "allergens": [
+    "en:milk",
+    "en:soybeans"
+   ],
+   "ingredients_analysis_tags": [
+    "en:palm-oil-free",
+    "en:non-vegan",
+    "en:maybe-vegetarian"
+   ],
+   "serving_quantity_unit": "g",
+   "nutrition_data_per": "100ml",
+   "nutriments": {
+    "energy-kj_100g": 128,
+    "energy-kcal_100g": 30,
+    "sugars_100g": 3.2,
+    "saturated-fat_100g": 0.3,
+    "salt_100g": 0.63,
+    "fiber_100g": 0.9,
+    "proteins_100g": 0.7,
+    "fat_100g": 0.5,
+    "carbohydrates_100g": 6.4
+   },
+   "nutriscore_grade": "b",
+   "traces": [
+    "en:celery",
+    "en:crustaceans",
+    "en:eggs",
+    "en:fish",
+    "en:gluten"
+   ],
+   "nutriscore_score": 2,
+   "completeness": 0.8875,
+   "last_modified_t": 1788508646,
+   "product_name": "Velouté de Tomates",
+   "generic_name": "",
+   "ingredients_text": "Jus de tomates reconstitue a base de concentré 56,7%, eau, amidon modifié de maïs, sirop de glucose déshydraté, sucre, huile de colza, lait écrémé en poudre, sel, extrait d'oignon, extrait de poivre, arôme naturel, extrait de laurier, extrait de thym.",
+   "image_front_url": "https://images.openfoodfacts.org/images/products/356/470/055/1936/front_fr.24.400.jpg",
+   "image_front_small_url": "https://images.openfoodfacts.org/images/products/356/470/055/1936/front_fr.24.200.jpg",
+   "_score": null
+  },
+  {
+   "code": "0051000121141",
+   "obsolete": false,
+   "categories": [
+    "en:canned-foods",
+    "en:meals",
+    "en:soups",
+    "en:canned-meals",
+    "en:broths",
+    "en:canned-soups",
+    "en:Herbs/Spices/Extracts"
+   ],
+   "labels": [
+    "en:no-preservatives"
+   ],
+   "brands": [
+    "xx:Swanson"
+   ],
+   "lang": "en",
+   "quantity": "32oz",
+   "product_quantity_unit": "g",
+   "countries": [
+    "en:united-states"
+   ],
+   "unique_scans_n": 13,
+   "nutrition_grades": "c",
+   "nova_group": 4,
+   "additives_n": 0,
+   "allergens": [
+    "en:celery"
+   ],
+   "ingredients_analysis_tags": [
+    "en:may-contain-palm-oil",
+    "en:non-vegan",
+    "en:non-vegetarian"
+   ],
+   "serving_quantity_unit": "ml",
+   "nutrition_data_per": "100g",
+   "nutriments": {
+    "energy-kj_100g": 14.28,
+    "energy-kcal_100g": 10,
+    "sugars_100g": 0.42,
+    "saturated-fat_100g": 0,
+    "salt_100g": 0.895,
+    "fiber_100g": 0,
+    "proteins_100g": 0.42,
+    "fat_100g": 0,
+    "carbohydrates_100g": 0.42
+   },
+   "nutriscore_grade": "c",
+   "nutriscore_score": 4,
+   "completeness": 0.675,
+   "last_modified_t": 1790004499,
+   "product_name": "Chicken Broth",
+   "product_name_en": "Chicken Broth",
+   "ingredients_text": "Chicken stock, contains less than 2% of: mirepoix (carrots, celery, onions), salt, chicken broth*, cane sugar, natural flavoring, onions*, yeast extract, chicken fat.*dried",
+   "ingredients_text_en": "Chicken stock, contains less than 2% of: mirepoix (carrots, celery, onions), salt, chicken broth*, cane sugar, natural flavoring, onions*, yeast extract, chicken fat.*dried",
+   "image_front_url": "https://images.openfoodfacts.org/images/products/005/100/012/1141/front_en.31.400.jpg",
+   "image_front_small_url": "https://images.openfoodfacts.org/images/products/005/100/012/1141/front_en.31.200.jpg",
+   "_score": null
+  },
+  {
+   "code": "0041196010138",
+   "obsolete": false,
+   "categories": [
+    "en:plant-based-foods-and-beverages",
+    "en:plant-based-foods",
+    "en:fruits-and-vegetables-based-foods",
+    "en:meals",
+    "en:soups",
+    "en:vegetable-soups",
+    "en:reheatable-soups",
+    "en:reheatable-tomato-soup",
+    "en:tomato-soups"
+   ],
+   "labels": [
+    "en:no-gluten",
+    "en:crossed-grain-trademark",
+    "en:no-artificial-flavors",
+    "en:dzg-gluten-free",
+    "en:Genetic engineering"
+   ],
+   "brands": [
+    "xx:progresso"
+   ],
+   "lang": "en",
+   "quantity": "19 oz. (1LB. 3OZ.) 539 g",
+   "product_quantity_unit": "g",
+   "countries": [
+    "en:united-states"
+   ],
+   "unique_scans_n": 12,
+   "nutrition_grades": "b",
+   "nova_group": 4,
+   "additives": [
+    "en:e322",
+    "en:e322i",
+    "en:e330"
+   ],
+   "additives_n": 2,
+   "allergens": [
+    "en:soybeans"
+   ],
+   "ingredients_analysis_tags": [
+    "en:palm-oil-free",
+    "en:maybe-vegan",
+    "en:maybe-vegetarian"
+   ],
+   "serving_quantity_unit": "g",
+   "nutrition_data_per": "100g",
+   "nutriments": {
+    "energy-kj_100g": 189.344262295082,
+    "energy-kcal_100g": 49.1803278688525,
+    "sugars_100g": 3.89344262295082,
+    "saturated-fat_100g": 0.102459016393443,
+    "salt_100g": 0.353483606557377,
+    "fiber_100g": 1.22950819672131,
+    "proteins_100g": 1.02459016393443,
+    "fat_100g": 0.614754098360656,
+    "carbohydrates_100g": 8.19672131147541
+   },
+   "nutriscore_grade": "b",
+   "nutriscore_score": 1,
+   "completeness": 0.7875,
+   "last_modified_t": 1797009514,
+   "product_name": "Tomato Basil",
+   "product_name_en": "Tomato Basil",
+   "generic_name": "Tomato Basil Soup",
+   "ingredients_text": "Tomato puree (water, tomato paste), water, corn syrup solids, corn starch, sugar, soybean oil, modified food starch, salt, potassium chloride, garlic, parsley, dried parsley, basil, natural flavor, citric acid, ascorbic acid, soy lecithin",
+   "ingredients_text_en": "Tomato puree (water, tomato paste), water, corn syrup solids, corn starch, sugar, soybean oil, modified food starch, salt, potassium chloride, garlic, parsley, dried parsley, basil, natural flavor, citric acid, ascorbic acid, soy lecithin",
+   "image_front_url": "https://images.openfoodfacts.org/images/products/004/119/601/0138/front_en.54.400.jpg",
+   "image_front_small_url": "https://images.openfoodfacts.org/images/products/004/119/601/0138/front_en.54.200.jpg",
+   "_score": null
+  }
+ ]
+}

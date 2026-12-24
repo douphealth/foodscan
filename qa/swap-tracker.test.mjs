@@ -120,5 +120,5 @@ test('The older hub file stays whole for tabs still open (109 has its own Home)'
   assert.match(daily, /markSwapped\(getTracked\(\), id, todayKey\(\), on\)/);
   assert.match(daily, /data-fs108-range/);
   for (const x of ['Swapped today', 'Το άλλαξα σήμερα']) assert.ok(daily.includes(x), x);
-  assert.ok(sw.includes("'/swap-tracker-core-v1.mjs'"));
+  assert.ok(sw.includes("'/swap-tracker-core-v1.mjs'") || await (await import('./helpers.mjs')).inBundle('/swap-tracker-core-v1.mjs'));
 });

@@ -101,10 +101,21 @@ async function fs60LocalAlternatives(request,env){
  *    within FS_LIVE_UPGRADE_MS, and wins when it is at least as recent (it carries categories and any later correction).
  *    The catalogue answers when the live record is slow, busy or missing. */
 const FS_LIVE_UPGRADE_MS = 1800;
+/* 111: when Open Food Facts is slow and this data centre still has the last record (kept up to 30 days), that record answers after 1.5 s, marked STALE as it
+ * always was after a failure, and the read goes on in the background and renews the copy. Without a kept record nothing changes. */
+const FS_STALE_AFTER_MS = 1500;
+async function fs111Soon(request, ctx, code, task) {
+  const cache = globalThis.caches?.default; if (!cache) return await task;
+  let timer; const early = await Promise.race([task, new Promise((ok) => { timer = setTimeout(() => ok(null), FS_STALE_AFTER_MS); })]); clearTimeout(timer);
+  if (early) return early;
+  ctx?.waitUntil?.(task.then(() => {}, () => {}));
+  const kept = await staleCopy(cache, new Request(`${new URL(request.url).origin}/api/cache/${CACHE_SCHEMA}/stale/product/${code.padStart(14, "0")}`));
+  return kept ? withCache(kept, "STALE", { "X-FoodScan-Country": request.cf?.country || "" }) : await task;
+}
 function fs101Greek(request) { const c = marketCountry(request); return c === 'greece' || (!c && !request.cf?.country); }
 async function fs101Product(request, env, ctx, code) {
   const refresh = new URL(request.url).searchParams.get('refresh') === '1';
-  if (!fs101Greek(request)) return await productResponse(request, env, ctx, code);
+  if (!fs101Greek(request)) return refresh ? await productResponse(request, env, ctx, code) : await fs111Soon(request, ctx, code, productResponse(request, env, ctx, code));
   if (refresh) {
     /* 109.0.1: ?refresh=1 is the app's background check of a record it already shows. When the source is busy, limited or down, the answer is the dated
      * catalogue record, marked refresh.ok=false with the reason and a Retry-After. With no stored record the failure itself is the answer. */
@@ -114,9 +125,11 @@ async function fs101Product(request, env, ctx, code) {
     const why = (await live.clone().json().catch(() => null))?.error, wait = Math.max(1, Number(live.headers.get('Retry-After')) || 60);
     return json({ ...await stored.json(), refresh: { ok: false, code: why?.code || 'upstream_http', status: live.status, retryAfter: wait } }, 200, { 'X-FoodScan-Cache': 'DATED-CATALOGUE', 'X-FoodScan-Refresh': 'failed', 'Retry-After': String(wait) });
   }
+  // 111: the live record is asked for together with the catalogue file, not after it (the same number of requests; the wait for the slower of the two, not the sum)
+  const live0 = productResponse(request, env, ctx, code); live0.catch(() => {});
   const local = await fs60LocalProduct(request, env, code);
-  if (!local) return await productResponse(request, env, ctx, code);
-  const liveTask = productResponse(request, env, ctx, code).catch(() => null);
+  if (!local) return await fs111Soon(request, ctx, code, live0);
+  const liveTask = live0.catch(() => null);
   if (ctx?.waitUntil) ctx.waitUntil(liveTask.then(() => {}));
   const live = await Promise.race([liveTask, new Promise((ok) => setTimeout(() => ok(null), FS_LIVE_UPGRADE_MS))]);
   if (live && live.status === 200 && live.headers.get('X-FoodScan-Cache') !== 'STALE') {
