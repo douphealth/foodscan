@@ -8,6 +8,7 @@ import { usualRows, wireUsual } from './fs-usual-v118.js';
 import { rowLine, flagSlot, fillFlags } from './fs-answer-v118.js';
 import { credit, guideLines, guideLinks, saveCopy } from './fs-links-v118.mjs';
 import { firstShelf } from './fs-first-v118.js';
+import { bestTeaser } from './fs-best-teaser-v118.js';
 import { k as marketOf } from './chunk-TTXUOT36-v118.js';
 
 /* Four real foods to try, two that surprise. Letters as Open Food Facts reports them (read 23 Dec 2026); the food's own screen always reads the live record. */
@@ -29,6 +30,7 @@ export function renderHome(el) {
     <form class="n-find" data-find role="search"><label class="sr" for="hq">${s('Search a food', 'Ψάξε ένα τρόφιμο')}</label>${icon('search', 22)}<input id="hq" type="search" enterkeyhint="search" autocomplete="off" placeholder="${s('Or write it: yogurt, apple…', 'Ή γράψ’ το: γιαούρτι, μήλο…')}"><button class="n-find__b" aria-label="${s('Search', 'Ψάξε')}">${icon('arrow', 22)}</button></form>
     ${old ? html`<nav class="n-two" aria-label="${s('Your day and your list', 'Η μέρα και η λίστα σου')}"><a href="#/choices"><b>${num(list.length)}</b><span>${s('left to buy', 'για αγορά')}</span></a>${entries().length ? html`<a href="#/day"><b>${num(t.portions)}<small>/${goal}</small></b><span>${s('fruit and veg today', 'φρούτα, λαχανικά σήμερα')}</span></a>` : html`<a href="#/day"><b>${icon('calendar', 24)}</b><span>${s('My day', 'Η μέρα μου')}</span></a>`}</nav>` : ''}
     <div data-usual>${usualRows({ max: 4 })}</div>
+    ${bestTeaser()}
     ${old && back.length ? html`<section><h2>${s('You looked at', 'Τα τελευταία που είδες')}</h2><ul class="n-rows">${back.slice(0, 4).map(h => packRow(h.product, { flag: rowLine(h.product), end: addBtn('pack', h.product.barcode, title(h.product)) }))}</ul><a class="n-line" href="#/choices?t=mine">${icon('clock', 20)}<span>${s('All of them', 'Όλα')}</span>${icon('right', 18)}</a></section>` : ''}
     ${old ? '' : html`<section><h2>${s('Or try one of these', 'Ή δοκίμασε ένα από αυτά')}</h2><ul class="n-try" data-try>${tries()}</ul>${credit()}</section>`}
     <section class="n-keep"><a class="n-line" href="/prices/">${icon('columns', 20)}<span>${s('Supermarket prices', 'Τιμές σούπερ μάρκετ')}</span>${icon('right', 18)}</a>${old ? html`<button type="button" class="n-line" data-act="me:save">${icon('bookmark', 20)}<span>${s('Save a copy', 'Κράτα αντίγραφο')}</span>${icon('right', 18)}</button>` : ''}</section>

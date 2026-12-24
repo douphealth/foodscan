@@ -109,7 +109,7 @@ test('wiring: 109 no longer loads the card, its files stay for open tabs, the wo
   const sw = read('sw.js');
   assert.ok(!sw.includes("'/daily-v98.js'") && fs.existsSync(path.join(ROOT, 'daily-v98.js')), 'the card is kept, not precached');
   for (const f of ['/daily-v98-core.mjs', '/daily-v98.css']) assert.ok(sw.includes(`'${f}'`) || await (await import('./helpers.mjs')).inBundle(f), f + ' is precached for the comparison lab');
-  assert.match(sw, /const CACHE = 'foodscan-111\.1\.0'/);
+  assert.match(sw, /const CACHE = 'foodscan-112\.0\.0'/);
   const routes = JSON.parse(read('_routes.json'));
   for (const f of ['/daily-v98.js', '/daily-v98-core.mjs', '/daily-v98.css']) assert.ok(routes.exclude.includes(f), f + ' bypasses the worker');
   assert.match(read('_headers'), /\/daily-v98-core\.mjs\n {2}Content-Type: text\/javascript/);
