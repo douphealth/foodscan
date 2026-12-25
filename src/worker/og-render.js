@@ -94,7 +94,7 @@ async function fs54RenderOg(p,grade){
   text(grade&&/^[A-E]$/.test(grade)?grade:'?',1000,238,23,[255,255,255],1);
   text('NUTRI',980,103,5,forest,10);text('SCORE',980,143,5,forest,10);
   const details=[['SUGAR',p?.nutrition?.sugars],['SAT FAT',p?.nutrition?.saturatedFat],['SALT',p?.nutrition?.salt]];
-  details.forEach(([label,value],i)=>{const x=65+i*290;text(label,x,539,4,[204,237,218],12);text(typeof value==='number'&&Number.isFinite(value)?`${Number(value.toFixed(1))} G`:'N/A',x,578,5,[255,255,255],14);});
+  details.forEach(([label,value],i)=>{const x=65+i*290;text(label,x,539,4,[204,237,218],12);text(typeof value==='number'&&Number.isFinite(value)?`${Number(value.toFixed(figureDigits(value)))} G`:'N/A',x,578,5,[255,255,255],14);});
   text(p?.basis==='ml'?'PER 100 ML':'PER 100 G',977,442,2,muted,14);
   text('OFF DATA',977,466,2,muted,11);
   return fs54EncodePng(1200,630,rgba);
@@ -117,7 +117,7 @@ async function fs55RenderBattleOg(p1,p2){
     const score=fscMarkupResult(p).grade,tones={A:[25,151,101],B:[109,171,73],C:[209,165,44],D:[225,127,45],E:[196,68,71]};
     rect(x+426,222,96,100,tones[score]||muted);text(score==='—'?'?':score,x+441,243,10,white,1);
     const facts=[['SUGAR',p.nutrition?.sugars],['SAT FAT',p.nutrition?.saturatedFat]];
-    facts.forEach(([label,val],i)=>{const y=390+i*51;text(label,x+25,y,3,muted,10);text(typeof val==='number'&&Number.isFinite(val)?`${Number(val.toFixed(1))} G`:'UNKNOWN',x+224,y,4,forest,13);});
+    facts.forEach(([label,val],i)=>{const y=390+i*51;text(label,x+25,y,3,muted,10);text(typeof val==='number'&&Number.isFinite(val)?`${Number(val.toFixed(figureDigits(val)))} G`:'UNKNOWN',x+224,y,4,forest,13);});
   }
   card(p1,42);card(p2,612);
   rect(0,527,1200,103,forest);text('PREFERENCE IS NOT A HEALTH VERDICT',46,547,4,white,44);

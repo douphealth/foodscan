@@ -180,3 +180,6 @@ html:lang(el) .comparison-brand{letter-spacing:.035em!important;overflow-wrap:an
 .altpill__text b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 /* phones: the grade card already names the better choice, so the floating pill never covers the page */
 @media (max-width:720px){.altpill{display:none!important}}
+/* 112.0.1: tails. Where a name ends in a clipped line, the tails of p, g, y and ς were cut. Each gets a little room below, taken back by the margin, so nothing moves;
+   the room stays smaller than the distance to the accents of the hidden next line (needed: 0.63 - half the line height, in em). */
+.report .hero .hero__name h1.fs80-long{padding-bottom:.05em;margin-bottom:-.05em}

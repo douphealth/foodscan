@@ -13,8 +13,8 @@ test('bundle: it belongs to the modules of this folder, every file it asks for e
 });
 
 test('sentences: the two files of a language hold together exactly its dictionary; a screen never waits for the other languages', async () => {
-  const from = { el: 'chunk-BQKWV521', fr: 'i18n-fr', de: 'i18n-de', es: 'i18n-es', it: 'i18n-it' }, { WORDS } = await mod('assets/fs-words-v118.mjs');
-  for (const [i, [l, f]] of Object.entries(from).entries()) { const src = (await mod(`assets/${f}-v118.js`)).default, a = await mod(`${DIR}/l-${l}.js`), b = (await mod(`${DIR}/r-${l}.js`)).default;
+  const from = { el: 'chunk-BQKWV521', fr: 'i18n-fr', de: 'i18n-de', es: 'i18n-es', it: 'i18n-it' }, { WORDS } = await mod('assets/fs-words-v119.mjs');
+  for (const [i, [l, f]] of Object.entries(from).entries()) { const src = (await mod(`assets/${f}-v119.js`)).default, a = await mod(`${DIR}/l-${l}.js`), b = (await mod(`${DIR}/r-${l}.js`)).default;
     assert.deepEqual({ ...b, ...a.default }, { ...src }, l); assert.ok(Object.keys(a.default).every(k => !(k in b)));
     if (i) assert.deepEqual({ ...a.WORDS }, Object.fromEntries(Object.entries(WORDS).filter(([, v]) => v[i - 1]).map(([k, v]) => [k, v[i - 1]])), l); }
   const core = read(`${DIR}/core.js`); assert.ok(!core.includes('l-fr.js"') || /import\("\.\/l-fr\.js"\)/.test(core));

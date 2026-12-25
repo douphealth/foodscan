@@ -1,4 +1,4 @@
-import test from 'node:test'; import assert from 'node:assert/strict'; import { choose, findChoices, loader, openFile, packAll, homeOf } from '../assets/choices-v118.mjs';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { choose, findChoices, loader, openFile, packAll, homeOf } from '../assets/choices-v119.mjs';
 const V = (kj, sugars, sat, salt, fibre, protein, fat, carb, kcal) => ({ 'energy-kj_100g': kj, sugars_100g: sugars, 'saturated-fat_100g': sat, salt_100g: salt, fiber_100g: fibre, proteins_100g: protein, fat_100g: fat, carbohydrates_100g: carb, 'energy-kcal_100g': kcal });
 const raw = (code, name, brand, grade, n, cats = ['en:snacks', 'en:biscuits'], more = {}) => ({ code, product_name: name, brands: brand, nutriscore_grade: grade, nutriments: n, categories_tags: cats, countries_tags: ['en:united-kingdom'], unique_scans_n: 50, ...more });
 const good = V(1900, 8.7, 2.7, 0.17, 7, 7, 14, 66, 440), plain = V(1500, 3, 0.5, 0.23, 9, 11, 3, 70, 363), weak = V(2000, 31, 12.5, 0.58, 2, 6, 24, 62, 494);

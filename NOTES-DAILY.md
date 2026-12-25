@@ -1,3 +1,12 @@
+# FoodScan 112.0.1: notes for the next change
+
+What people get and the way back: `RELEASE-112.0.1.md`.
+
+- **Order of work**: change the modules `assets/*-v119.*` and `src/`, then `node build.mjs --update-manifest`, `node build.mjs`, and `tools/bundle.mjs` last. The next release that changes modules needs the names v120. Changed data under an old name needs a new `?v=`.
+- **Numbers that do not agree**: `disagreements(p)` in `src/domain/grade.js`, the same text in `assets/domain-v119.mjs` (a test compares them). It only marks or withholds; the older, harder checks are `doubts()` in `fs-shelf`. After a change of either: `tools/build-swaps.mjs`, then `tools/build-estimates.mjs`, then `--check` on both and on `build-peers`. `node tools/doubt-check.mjs 20` prints counts and examples.
+- **Shown amounts**: `figureDigits()` is the rule (below 1: two decimals, below 10: one, else none). A new screen uses `grams()` or `num()` of `fs-ui`, or `figure()` of the engine; never `toFixed`.
+- **Names in one or two lines**: a rule with `line-clamp` or `text-overflow: ellipsis` must also stand in the "tails" rules at the end of its stylesheet. A test finds the ones that do not.
+- **Pack pictures**: `node tools/clean-packs.mjs --sharp <node_modules>` smooths the edge of a cut-out. Put the new width and height in SIZE of `fs-local`; a test reads them from the picture.
 # FoodScan 111.0.0: how it is made
 
 Built 24 December 2026 on a copy of 110.0.0. What people get, the release list and the way back: `RELEASE-111.0.0.md`.

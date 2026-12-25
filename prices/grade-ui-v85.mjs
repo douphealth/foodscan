@@ -134,7 +134,7 @@ const T = {
 };
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 const joinList = (arr, L) => (arr.length < 2 ? arr.join('') : arr.slice(0, -1).join(', ') + (L === 'el' ? ' και ' : ' and ') + arr.at(-1));
-const fmt = (v, L) => (v == null ? '' : new Intl.NumberFormat(L === 'el' ? 'el-GR' : 'en-GB', { maximumFractionDigits: v < 10 ? 2 : 1 }).format(v));
+const fmt = (v, L) => (v == null ? '' : new Intl.NumberFormat(L === 'el' ? 'el-GR' : 'en-GB', { maximumFractionDigits: v < 1 ? 2 : v < 10 ? 1 : 0 }).format(v));
 const idx = g => LETTERS.indexOf(g);
 
 /** Position (0..1) of a score on the gauge: five equal segments, one per letter; inside a segment the score is placed by its place in the letter's range. */

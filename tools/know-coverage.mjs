@@ -2,7 +2,7 @@
 /** How much of the Greek catalogue's ingredient lists can be explained by fs-know, counted as people meet it: every word of every list once.
  *   node tools/know-coverage.mjs [how many unknown words to print] */
 import fs from 'node:fs'; import path from 'node:path'; import { fileURLToPath } from 'node:url';
-import { pieces, flat, ADD, ING, addOf } from '../assets/fs-know-v118.mjs';
+import { pieces, flat, ADD, ING, addOf } from '../assets/fs-know-v119.mjs';
 const A = path.join(path.dirname(fileURLToPath(import.meta.url)), '../assets'), D = fs.readdirSync(A).filter(f => /^greece-r\d+$/.test(f)).sort().at(-1), miss = new Map(), num = new Map();
 /* what is printed near a list and is not an ingredient: addresses, storage, dates, table values, other headings */
 const NOT = /^.{1,2}$|^\d|www|http|greece|ελλαδα|τηλ|\btel\b|\bfax\b|αναλωσ|best before|διατηρ|keep in|store in|συσκευασ|packag|net weight|βαροσ|kcal|\bkj\b|αθηνα|athens|αττικη|θεσσαλ|quot|^(lt|gt|org|com|min|uht|quote|and|και|zutaten|ingredient\S*|συστατικα|съставки|περιεχει|contains|may contain|αλλεργιογονα|topping|in varying proportions|σε μεταβαλλομενεσ αναλογιεσ|total solids|ολικα στερεα)$|εισαγωγ|παραγ|import|produced|προελευσ|origin|limonene|linalool|parfum|citronell|geraniol|coumarin|cinnamal|betaine|panthenol/;

@@ -13,11 +13,14 @@ var GRADE_INFO = Object.freeze(Object.fromEntries(Object.entries(INFO).map(([g, 
   return t(line);
 } })])));
 var isGrade = (g) => typeof g === "string" && Object.hasOwn(ORDER, g);
+// 112.0.1: one rule for every shown amount, as on the coloured card: two decimals below 1, one below 10, none from 10 on (1.2 g salt, 27 g sugars). One formatter per case.
+var figureDigits = (v) => { const a = Math.abs(v); return a < 1 ? 2 : a < 10 ? 1 : 0; }, figures = [];
+var figure = (v) => { const d = figureDigits(v); return (figures[d] || (figures[d] = new Intl.NumberFormat(void 0, { maximumFractionDigits: d }))).format(v); };
 var SEVERE = /nutrition.*(?:values-are-all-identical|energy-value-in-kcal-does-not-match-value-in-kj|energy-value-in-kj-does-not-match-value-in-kcal|100g-.*greater-than-100)|foodscan:(?:energy-contradiction|identity-unconfirmed)/i;
 var SOUPLIKE = /soup|broth|bouillon|stock|sauce|condiment|brine|pickl|seasoning/i;
 function implausible(p) {
   const n = p?.nutrition || {}, out = [], unit = p?.basis === "ml" ? "100 ml" : "100 g";
-  const g = (v) => `${new Intl.NumberFormat(void 0, { maximumFractionDigits: 1 }).format(v)} g`;
+  const g = (v) => `${figure(v)} g`;
   for (const [key, label] of [["fat", "Fat"], ["carbohydrates", "Carbohydrate"], ["protein", "Protein"], ["sugars", "Sugars"], ["salt", "Salt"]])
     if (known(n[key]) && n[key] > 100.5) out.push({ key, text: t("{label} of {amount} per {unit} is impossible", { label: t(label), amount: g(n[key]), unit }) });
   if (known(n.kcal) && n.kcal > 910 && !(known(n.kj) && n.kj / 4.184 <= 910)) out.push({ key: "kcal", text: t("{kcal} kcal per {unit} is more than pure fat contains", { kcal: Math.round(n.kcal), unit }) });
@@ -77,9 +80,34 @@ function dataQuality(p) {
   if (isUnnamed(p)) return { state: "limited", unnamed: true, short: t("Name missing"), title: t("The source has no product name"), detail: t("The barcode matched and nothing in the numbers contradicts itself, so they are shown. Check that the photo matches your pack."), reasons: [] };
   if (p.partial) return { state: "limited", short: t("Preview"), title: t("Preview record"), detail: t("This is a short search preview. Open the product for the full record."), reasons: [] };
   if (!["g", "ml"].includes(p.basis) || fieldCount(p) < 2) return { state: "limited", short: t("Partial source"), title: t("Some label facts are missing"), detail: t("The record is incomplete, so only the facts it reports are shown."), reasons: [] };
+  if (disagreements(p).length) return { state: "limited", disagree: true, short: t("Numbers do not agree"), title: t("The source's numbers do not agree"), detail: t(NOT_AGREED), reasons: [] };
   return { state: "usable", short: t("Source-reported"), title: t("Source-reported nutrition"), detail: t("Numbers come from a community database and are not laboratory-verified."), reasons: [] };
 }
-function assessGrade(p, { estimate = true } = {}) {
+/* 112.0.1: do the numbers of a record agree with each other? Two or more statements about the same thing that cannot all be true. Each limit leaves room for label rounding:
+ *   added   more added sugar than sugar in all. A US label rounds both to a whole gram per serving, so one gram per serving is allowed (4 g in 100 g for a 25 g serving)
+ *   sodium  salt is sodium times 2.5 by definition; both stated, and more than a fifth and 0.2 g apart
+ *   kj      the same energy in kJ and in kcal, more than 15 % and 20 kcal apart. Not when the kJ are the database's own sum of the nutrients (marked "~", or equal to that sum):
+ *           a chocolate with maltitol has fewer kcal on its pack than that sum, and is right
+ * Not here, because a true label can look like this: polyols and fibre (less energy than 4 kcal per gram), sweeteners, alcohol, added sugar given in another unit or guessed by the database.
+ * -> [{ k: the number in doubt, why, a, b: the two values }] ; what a visitor typed is never judged by the source's other numbers. */
+function disagreements(p) {
+  const n = p?.nutrition, out = []; if (!n || p.provenance === "local" || p.provenance === "own" || p.own?.all || p.own?.moved) return out;
+  const added = p.addedSugarsSaid, serving = p.servingAmount;
+  if (known(added) && known(n.sugars) && added - n.sugars > Math.max(1, n.sugars * 0.1, known(serving) && serving > 0 && serving < 100 ? 100 / serving : 0)) out.push({ k: "sugars", why: "added", a: added, b: n.sugars });
+  if (!p.sodiumDerived && known(n.salt) && known(n.sodium)) { const x = n.sodium / 400; if (Math.abs(n.salt - x) > Math.max(0.2, 0.2 * Math.max(n.salt, x))) out.push({ k: "salt", why: "sodium", a: n.salt, b: x }); }
+  if (known(n.kcal) && known(n.kj) && !p.kjGuessed) { const x = n.kj / 4.184, sum = 37 * (n.fat || 0) + 17 * ((n.carbohydrates || 0) + (n.protein || 0)) + 8 * (n.fiber || 0); if (Math.abs(n.kj - sum) > Math.max(10, sum * 0.03) && Math.abs(n.kcal - x) > Math.max(20, 0.15 * Math.max(n.kcal, x))) out.push({ k: "kcal", why: "kj", a: n.kcal, b: x }); }
+  return out;
+}
+var NOT_AGREED = "The source's numbers do not agree with each other. Trust the pack.";
+/* A letter FoodScan worked out itself never stands on such numbers. A letter the source published stays the source's letter and is marked, with low confidence. */
+function agreeing(p, r) {
+  const d = r?.grade || r?.correctedGrade ? disagreements(p) : []; if (!d.length) return r;
+  if (!r.grade) return { ...r, correctedGrade: null };
+  if (r.status === "estimated" && !r.reproducedSourceGrade) return { status: "withheld", grade: null, score: null, confidence: null, caveats: [], reasons: [t(NOT_AGREED)], anatomy: null, method: null, quality: r.quality, ...(r.sourceGrade ? { sourceGrade: r.sourceGrade } : {}), disagree: d };
+  return { ...r, confidence: "low", caveats: [t(NOT_AGREED), ...(r.caveats || [])], disagree: d };
+}
+function assessGrade(p, how) { return agreeing(p, gradeOf(p, how)); }
+function gradeOf(p, { estimate = true } = {}) {
   const none = (status, why, extra = {}) => ({ status, grade: null, score: null, confidence: null, caveats: [], reasons: [why], anatomy: null, method: null, ...extra });
   if (!p) return none("missing", t("No product"));
   if(p.provenance==="local") {
@@ -214,8 +242,7 @@ var LABEL = {
 var labelOf = (id) => LABEL[id] ? t(LABEL[id]) : id.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 function amount(item) {
   if (item.value === null) return "";
-  const n = Math.abs(item.value) >= 100 ? Math.round(item.value) : Math.round(item.value * 10) / 10;
-  return `${new Intl.NumberFormat(void 0, { maximumFractionDigits: 1 }).format(n)} ${item.unit || ""}`.trim();
+  return `${figure(item.value)} ${item.unit || ""}`.trim();
 }
 function explainGrade(p) {
   const d = p?.nutriScoreData;

@@ -2,8 +2,8 @@
 import { test } from 'node:test'; import assert from 'node:assert/strict'; import path from 'node:path'; import { pathToFileURL } from 'node:url'; import { ROOT, read } from './helpers.mjs';
 const mem = new Map(); globalThis.localStorage ||= { getItem: k => mem.get(k) ?? null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k), key: i => [...mem.keys()][i], get length() { return mem.size; } };
 const load = f => import(pathToFileURL(path.join(ROOT, f)).href);
-const src = read('assets/fs-product-v118.js'), css = read('assets/fs-v118.css'), code = read('assets/fs-card-v118.js'), { WORDS } = await load('assets/fs-words-v118.mjs');
-let K = null, C = null; try { K = await load('assets/fs-card-v118.js'); C = await load('assets/fs-core-v118.mjs'); } catch (e) { K = { error: e }; }
+const src = read('assets/fs-product-v119.js'), css = read('assets/fs-v119.css'), code = read('assets/fs-card-v119.js'), { WORDS } = await load('assets/fs-words-v119.mjs');
+let K = null, C = null; try { K = await load('assets/fs-card-v119.js'); C = await load('assets/fs-core-v119.mjs'); } catch (e) { K = { error: e }; }
 const nu = (o = {}) => ({ kcal: 500, protein: 5, carbohydrates: 50, sugars: 40, fat: 20, saturatedFat: 8, salt: 0.2, fiber: 1, ...o }), P = (o = {}) => ({ barcode: '5200000000001', name: 'Food', basis: 'g', categories: [], additives: [], nutrition: nu(), ...o });
 const str = x => String(x?.__raw ?? x);
 

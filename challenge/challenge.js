@@ -13,7 +13,7 @@ const prompts=[
 ];
 const text=(tag,className,content)=>{const el=document.createElement(tag);if(className)el.className=className;el.textContent=content;return el;};
 const notice=message=>{$('#feedback').textContent=message;};
-const number=n=>Number(n).toLocaleString('en',{maximumFractionDigits:1});
+const number=n=>Number(n).toLocaleString('en',{maximumFractionDigits:n<1?2:n<10?1:0});
 const href=barcode=>'/p/'+encodeURIComponent(barcode);
 const storage=(()=>{try{return window.localStorage;}catch{return {getItem:()=>null,setItem:()=>{throw Error('Storage unavailable');}};}})();
 const publicURL=()=>new URL('/challenge/',location.origin);

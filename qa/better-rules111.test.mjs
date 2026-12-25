@@ -1,6 +1,6 @@
 /* node --test qa/better-rules111.test.mjs . The foods are real offers of version 110, seen on 2026-12-24 (Open Food Facts, ODbL). The number that decides a case is the record's own;
  * numbers a case does not depend on (often energy, protein, fibre) are ordinary values for such a food, not the record's. */
-import test from 'node:test'; import assert from 'node:assert/strict'; import { judgeSwap, kindOf, clearRecord, trulyBetter, sameProduct, pickRows, soldIn } from '../assets/better-rules-v118.mjs';
+import test from 'node:test'; import assert from 'node:assert/strict'; import { judgeSwap, kindOf, clearRecord, trulyBetter, sameProduct, pickRows, soldIn } from '../assets/better-rules-v119.mjs';
 const food = (name, brand, categories, [kcal, sugars, saturatedFat, salt, carbohydrates = null, fat = null, protein = null, fiber = null], countries = ['en:greece']) => ({ barcode: name, name, brand, categories, countries, image: 'x', nutrition: { kcal, sugars, saturatedFat, salt, carbohydrates, fat, protein, fiber } });
 const lacta = food('lacta γάλακτος', 'Mondelez', ['en:snacks', 'en:sweet-snacks', 'en:cocoa-and-its-products', 'en:chocolates', 'en:milk-chocolates'], [530, 58, 17, 0.43]);
 const refuse = (base, cand, o, why) => { const j = judgeSwap(base, cand, { country: 'greece', ...o }); assert.equal(j.ok, false, cand.name + ' was let through'); assert.match(j.reasons.join('; '), why); };

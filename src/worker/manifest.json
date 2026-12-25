@@ -14,8 +14,8 @@
   },
   {
    "file": "src/domain/model.js",
-   "lines": 242,
-   "bytes": 17949
+   "lines": 250,
+   "bytes": 18649
   },
   {
    "file": "src/domain/estimate.js",
@@ -29,8 +29,8 @@
   },
   {
    "file": "src/domain/grade.js",
-   "lines": 250,
-   "bytes": 26297
+   "lines": 277,
+   "bytes": 29679
   },
   {
    "file": "src/domain/allergens.js",
@@ -64,8 +64,8 @@
   },
   {
    "file": "src/domain/alternatives.js",
-   "lines": 24,
-   "bytes": 1367
+   "lines": 23,
+   "bytes": 1275
   },
   {
    "file": "src/domain/versus.js",
@@ -105,17 +105,17 @@
   {
    "file": "src/worker/routes.js",
    "lines": 946,
-   "bytes": 67066
+   "bytes": 67164
   },
   {
    "file": "src/worker/catalog-extension.js",
    "lines": 403,
-   "bytes": 41751
+   "bytes": 41745
   },
   {
    "file": "src/worker/og-render.js",
    "lines": 129,
-   "bytes": 9099
+   "bytes": 9133
   },
   {
    "file": "src/worker/growth-extension.js",
@@ -128,5 +128,5 @@
    "bytes": 14605
   }
  ],
- "sha256": "40212e8612b2fa55ffd340e679748638163957dc7c9e15649ce887d954ed4d5e"
+ "sha256": "e53125cef395fa503238767287cccceb1859af8aa0e72bc4c9b32b5656301074"
 }

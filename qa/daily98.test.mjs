@@ -109,13 +109,13 @@ test('wiring: 109 no longer loads the card, its files stay for open tabs, the wo
   const sw = read('sw.js');
   assert.ok(!sw.includes("'/daily-v98.js'") && fs.existsSync(path.join(ROOT, 'daily-v98.js')), 'the card is kept, not precached');
   for (const f of ['/daily-v98-core.mjs', '/daily-v98.css']) assert.ok(sw.includes(`'${f}'`) || await (await import('./helpers.mjs')).inBundle(f), f + ' is precached for the comparison lab');
-  assert.match(sw, /const CACHE = 'foodscan-112\.0\.0'/);
+  assert.match(sw, /const CACHE = 'foodscan-112\.0\.1'/);
   const routes = JSON.parse(read('_routes.json'));
   for (const f of ['/daily-v98.js', '/daily-v98-core.mjs', '/daily-v98.css']) assert.ok(routes.exclude.includes(f), f + ' bypasses the worker');
   assert.match(read('_headers'), /\/daily-v98-core\.mjs\n {2}Content-Type: text\/javascript/);
-  assert.match(read('fridge-core.mjs'), /from '\.\/assets\/domain-v118\.mjs'/);
+  assert.match(read('fridge-core.mjs'), /from '\.\/assets\/domain-v119\.mjs'/);
   const ui = read('daily-v98.js');
-  assert.match(ui, /from '\.\/assets\/domain-v118\.mjs'/, 'the app’s own engine instance: grades match and its messages are translated');
+  assert.match(ui, /from '\.\/assets\/domain-v119\.mjs'/, 'the app’s own engine instance: grades match and its messages are translated');
   assert.match(ui, /lastHtml/, 'it draws again only when something changed (98.0.0 rebuilt the hub 11 times a second)');
   assert.match(ui, /const ours = /, 'its own changes do not wake it up again');
 });
