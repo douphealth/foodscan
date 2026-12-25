@@ -35,9 +35,9 @@ export function book(country) {
   return books.get(country);
 }
 /** best: the letters first, among the 80 foods that fit the words best. */
-export async function search({ country, q, offset = 0, limit = 24, best = false }) {
-  const b = await book(country); if (!best) return b.search(q, { limit, offset });
-  const r = b.search(q, { limit: 80 }), at = p => 'ABCDE'.indexOf(p.grade || 'x') + 1 || 9; return { ...r, total: r.products.length, products: r.products.map((p, i) => [p, i]).sort((x, y) => at(x[0]) - at(y[0]) || x[1] - y[1]).map(x => x[0]).slice(offset, offset + limit) };
+export async function search({ country, q, offset = 0, limit = 24, best = false, exact = false }) {
+  const b = await book(country); if (!best) return b.search(q, { limit, offset, exact });
+  const r = b.search(q, { limit: 80, exact }), at = p => 'ABCDE'.indexOf(p.grade || 'x') + 1 || 9; return { ...r, total: r.products.length, products: r.products.map((p, i) => [p, i]).sort((x, y) => at(x[0]) - at(y[0]) || x[1] - y[1]).map(x => x[0]).slice(offset, offset + limit) };
 }
 export const warm = async ({ country }) => { await book(country); return true; };
 export const JOBS = { choices, judge, search, warm };

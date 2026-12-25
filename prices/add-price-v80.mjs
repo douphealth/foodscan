@@ -104,7 +104,7 @@ export function openAddPrice(root, ctx) {
     if (!st.token) { box.innerHTML = `<form class="fa__login"><label>${esc(t.user)}<input name="u" autocomplete="username" required></label><label>${esc(t.pass)}<input name="p" type="password" autocomplete="current-password" required></label><div class="fa__row"><button class="fp-btn fp-btn--outline fp-btn--sm" type="submit">${esc(t.login)}</button><a href="https://world.openfoodfacts.org/cgi/user.pl" target="_blank" rel="noopener noreferrer">${esc(t.signup)}</a></div></form>`; return; }
     box.innerHTML = `<p class="fa__ok">✓ ${esc(t.loggedIn)} · <button type="button" class="fa__link" data-fa="logout">${esc(t.logout)}</button></p>
       <div class="fa__row"><button type="button" class="fp-btn fp-btn--outline fp-btn--sm" data-fa="near">📍 ${esc(t.near)}</button></div><p class="fa__muted">${esc(t.nearHelp)}</p>
-      <label class="fa__loc" ${st.locations.length ? '' : 'hidden'}>${esc(t.pickLoc)}<select name="loc">${st.locations.map((l, i) => `<option value="${i}">${esc(l.osm_name || l.osm_brand || '')} · ${esc([l.osm_address_city, (Math.round(l.distance_km * 10) / 10) + ' km'].filter(Boolean).join(' · '))}</option>`).join('')}</select></label>
+      <label class="fa__loc" ${st.locations.length ? '' : 'hidden'}>${esc(t.pickLoc)}<select name="loc">${st.locations.map((l, i) => `<option value="${i}">${esc(l.osm_name || l.osm_brand || '')} · ${esc([l.osm_address_city, (Math.round(l.distance_km * 10) / 10).toLocaleString(ctx.lang === 'el' ? 'el-GR' : 'en-GB') + ' km'].filter(Boolean).join(' · '))}</option>`).join('')}</select></label>
       <div class="fa__row"><button type="button" class="fp-btn fp-btn--primary fp-btn--sm" data-fa="send" ${st.locations.length && st.file ? '' : 'disabled'}>${esc(t.send)}</button></div><p class="fa__opmsg" role="status"></p>`;
   };
   renderOP();
@@ -117,8 +117,8 @@ export function openAddPrice(root, ctx) {
       if (r.price != null) form.elements.price.value = r.price.toFixed(2).replace('.', ctx.lang === 'el' ? ',' : '.');
       if (r.date) form.elements.date.value = r.date; if (r.store && !form.elements.store.value) form.elements.store.value = r.store; form.elements.kind.value = r.kind;
       status.textContent = r.price != null || r.candidates.length ? t.read : t.noRead;
-      $('.fa__chips').innerHTML = (r.candidates.length > 1 || (r.price == null && r.candidates.length) ? `<span>${esc(t.found)}</span>` + r.candidates.slice(0, 8).map(v => `<button type="button" class="fa__chip" data-price="${v.toFixed(2)}">${esc(v.toFixed(2).replace('.', ','))} €</button>`).join('') : '') +
-        (r.unitPrices.length ? `<small>${esc(t.unitSeen)} ${r.unitPrices.map(v => v.toFixed(2).replace('.', ',')).join(' · ')}</small>` : '');
+      $('.fa__chips').innerHTML = (r.candidates.length > 1 || (r.price == null && r.candidates.length) ? `<span>${esc(t.found)}</span>` + r.candidates.slice(0, 8).map(v => `<button type="button" class="fa__chip" data-price="${v.toFixed(2)}">${esc(v.toFixed(2).replace('.', ctx.lang === 'el' ? ',' : '.'))} €</button>`).join('') : '') +
+        (r.unitPrices.length ? `<small>${esc(t.unitSeen)} ${r.unitPrices.map(v => v.toFixed(2).replace('.', ctx.lang === 'el' ? ',' : '.')).join(' · ')}</small>` : '');
     } catch { status.textContent = t.ocrFail; }
     renderOP();
   });

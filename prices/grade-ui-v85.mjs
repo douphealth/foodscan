@@ -42,7 +42,7 @@ const T = {
     moveLine: (cond, g) => `It would be ${g} if ${cond}. The record does not say.`,
     source: 'Source', sourceLine: (code, when, snap) => `Open Food Facts, barcode ${code}${when ? `, record updated ${when}` : ''}${snap ? ', saved catalogue copy' : ''}.`,
     reliability: 'How reliable is this kind of estimate?',
-    reliabilityLine: (inside, likelyP, n) => `We tested the method on ${n.toLocaleString('en')} Greek products that have a published grade, with their categories hidden. The published letter was inside bands like this one in about ${inside} % of cases${likelyP ? `, and the “most likely” letter was exactly the published one in about ${likelyP} %` : ''}.`,
+    reliabilityLine: (inside, likelyP, n) => `We tested the method on ${n.toLocaleString(globalThis.__fsLocale?.() || 'en')} Greek products that have a published grade, with their categories hidden. The published letter was inside bands like this one in about ${inside} % of cases${likelyP ? `, and the “most likely” letter was exactly the published one in about ${likelyP} %` : ''}.`,
     reliabilityNote: 'Open Food Facts’ own letter is not a perfect reference, so some differences are its errors.',
     userNumbers: 'Numbers you confirmed against the label photo.', check: 'Check it against the label photo', again: 'Edit the numbers', remove: 'Remove', closeAll: 'Show less',
     legend: 'Filled and raised: most likely. Outlined: also possible.', assumed0: 'assumed 0 points', assumedAtMost: n => `assumed at most ${n} g`, pts: 'pts', alsoOnRecord: 'Also on record',
@@ -60,7 +60,7 @@ const T = {
       whyTM: ['The record has no nutrition numbers and no usable name or brand.', 'The estimate rests on graded products from the same maker (the company part of the barcode) and, where known, the same product family. That is a weaker match than a name, and the reliability figures below are lower to match.'],
       whyI: list => [`The record does not give: ${list}.`, 'Similar products were chosen by name and brand and by how close their recorded numbers are to this product’s.', 'The Nutri-Score table is assumed from the similar products, because the record has no confirmed category.'],
       dist: 'How the similar products are spread', peers: 'Similar products used', peerGrade: g => (g ? `Grade ${g}` : 'no published grade'), known: 'Numbers on record', borrowed: 'borrowed', borrowedRange: (lo, hi, u) => `borrowed · ${lo}–${hi} ${u} in similar products`, borrowedNote: 'A borrowed value is the middle value of the similar products; the range holds the middle 80 % of them. Measured on 3,528 graded Greek products with their numbers hidden: the real value was inside the range in 85 to 89 % of cases (typical error: sugars 0.8 g, saturated fat 0.2 g, salt 0.08 g per 100 g).', notOnRecord: 'not on record',
-      reliability: 'How reliable is this kind of estimate?', reliabilityLine: (inside, likely, n) => `We tested this method on ${n.toLocaleString('en')} Greek products that have a published grade, hiding their numbers and taking each product out of its own comparison group. The published letter was inside the band in about ${inside} % of cases, and the “most likely” letter was exactly the published one in about ${likely} %.`,
+      reliability: 'How reliable is this kind of estimate?', reliabilityLine: (inside, likely, n) => `We tested this method on ${n.toLocaleString(globalThis.__fsLocale?.() || 'en')} Greek products that have a published grade, hiding their numbers and taking each product out of its own comparison group. The published letter was inside the band in about ${inside} % of cases, and the “most likely” letter was exactly the published one in about ${likely} %.`,
       check: 'Get the exact grade from the label photo',
     },
     exempt: {
@@ -103,7 +103,7 @@ const T = {
     moveLine: (cond, g) => `Θα ήταν ${g} αν ${cond}. Η εγγραφή δεν το αναφέρει.`,
     source: 'Πηγή', sourceLine: (code, when, snap) => `Open Food Facts, barcode ${code}${when ? `, εγγραφή ενημερωμένη ${when}` : ''}${snap ? ', αποθηκευμένο αντίγραφο καταλόγου' : ''}.`,
     reliability: 'Πόσο αξιόπιστη είναι αυτή η εκτίμηση;',
-    reliabilityLine: (inside, likelyP, n) => `Δοκιμάσαμε τη μέθοδο σε ${n.toLocaleString('el')} ελληνικά προϊόντα που έχουν δημοσιευμένο βαθμό, με κρυμμένες τις κατηγορίες τους. Το δημοσιευμένο γράμμα βρισκόταν μέσα σε ζώνες σαν αυτή σε περίπου ${inside} % των περιπτώσεων${likelyP ? ` και το «πιθανότερο» γράμμα ήταν ακριβώς το δημοσιευμένο σε περίπου ${likelyP} %` : ''}.`,
+    reliabilityLine: (inside, likelyP, n) => `Δοκιμάσαμε τη μέθοδο σε ${n.toLocaleString(globalThis.__fsLocale?.() || 'el')} ελληνικά προϊόντα που έχουν δημοσιευμένο βαθμό, με κρυμμένες τις κατηγορίες τους. Το δημοσιευμένο γράμμα βρισκόταν μέσα σε ζώνες σαν αυτή σε περίπου ${inside} % των περιπτώσεων${likelyP ? ` και το «πιθανότερο» γράμμα ήταν ακριβώς το δημοσιευμένο σε περίπου ${likelyP} %` : ''}.`,
     reliabilityNote: 'Το γράμμα του Open Food Facts δεν είναι τέλειο σημείο αναφοράς, οπότε μερικές διαφορές είναι λάθη του.',
     userNumbers: 'Αριθμοί που επιβεβαιώσατε με τη φωτογραφία της ετικέτας.', check: 'Έλεγχος με φωτογραφία της ετικέτας', again: 'Επεξεργασία αριθμών', remove: 'Αφαίρεση', closeAll: 'Λιγότερα',
     legend: 'Γεμάτο και υπερυψωμένο: πιθανότερο. Με περίγραμμα: επίσης πιθανό.', assumed0: 'θεωρήθηκε 0 βαθμοί', assumedAtMost: n => `θεωρήθηκε το πολύ ${n} g`, pts: 'βαθμ.', alsoOnRecord: 'Επίσης καταγεγραμμένα',
@@ -121,7 +121,7 @@ const T = {
       whyTM: ['Η εγγραφή δεν έχει διατροφικούς αριθμούς ούτε χρήσιμο όνομα ή μάρκα.', 'Η εκτίμηση στηρίζεται σε προϊόντα με βαθμό από τον ίδιο παραγωγό (το τμήμα της εταιρείας στο barcode) και, όπου είναι γνωστή, την ίδια οικογένεια προϊόντων. Είναι πιο αδύναμη αντιστοίχιση από το όνομα, και τα ποσοστά αξιοπιστίας παρακάτω είναι ανάλογα χαμηλότερα.'],
       whyI: list => [`Η εγγραφή δεν δίνει: ${list}.`, 'Τα παρόμοια προϊόντα επιλέχθηκαν από το όνομα και τη μάρκα και από το πόσο κοντά είναι οι καταγεγραμμένοι αριθμοί τους σε αυτούς του προϊόντος.', 'Ο πίνακας Nutri-Score θεωρήθηκε από τα παρόμοια προϊόντα, επειδή η εγγραφή δεν έχει επιβεβαιωμένη κατηγορία.'],
       dist: 'Πώς κατανέμονται τα παρόμοια προϊόντα', peers: 'Παρόμοια προϊόντα που χρησιμοποιήθηκαν', peerGrade: g => (g ? `Βαθμός ${g}` : 'χωρίς δημοσιευμένο βαθμό'), known: 'Αριθμοί στην εγγραφή', borrowed: 'δανεισμένο', borrowedRange: (lo, hi, u) => `δανεισμένο · ${lo}–${hi} ${u} στα παρόμοια προϊόντα`, borrowedNote: 'Η δανεισμένη τιμή είναι η μεσαία τιμή των παρόμοιων προϊόντων· το εύρος περιέχει το μεσαίο 80 % από αυτά. Μετρήθηκε σε 3.528 ελληνικά προϊόντα με βαθμό, κρύβοντας τους αριθμούς τους: η πραγματική τιμή ήταν μέσα στο εύρος στο 85 έως 89 % των περιπτώσεων (τυπικό σφάλμα: σάκχαρα 0,8 g, κορεσμένα 0,2 g, αλάτι 0,08 g ανά 100 g).', notOnRecord: 'δεν υπάρχει',
-      reliability: 'Πόσο αξιόπιστη είναι αυτή η εκτίμηση;', reliabilityLine: (inside, likely, n) => `Δοκιμάσαμε τη μέθοδο σε ${n.toLocaleString('el')} ελληνικά προϊόντα με δημοσιευμένο βαθμό, κρύβοντας τους αριθμούς τους και βγάζοντας κάθε προϊόν από τη δική του ομάδα σύγκρισης. Το δημοσιευμένο γράμμα ήταν μέσα στη ζώνη σε περίπου ${inside} % των περιπτώσεων και το «πιθανότερο» γράμμα ήταν ακριβώς το δημοσιευμένο σε περίπου ${likely} %.`,
+      reliability: 'Πόσο αξιόπιστη είναι αυτή η εκτίμηση;', reliabilityLine: (inside, likely, n) => `Δοκιμάσαμε τη μέθοδο σε ${n.toLocaleString(globalThis.__fsLocale?.() || 'el')} ελληνικά προϊόντα με δημοσιευμένο βαθμό, κρύβοντας τους αριθμούς τους και βγάζοντας κάθε προϊόν από τη δική του ομάδα σύγκρισης. Το δημοσιευμένο γράμμα ήταν μέσα στη ζώνη σε περίπου ${inside} % των περιπτώσεων και το «πιθανότερο» γράμμα ήταν ακριβώς το δημοσιευμένο σε περίπου ${likely} %.`,
       check: 'Ο ακριβής βαθμός από φωτογραφία της ετικέτας',
     },
     exempt: {
@@ -134,7 +134,7 @@ const T = {
 };
 const LETTERS = ['A', 'B', 'C', 'D', 'E'];
 const joinList = (arr, L) => (arr.length < 2 ? arr.join('') : arr.slice(0, -1).join(', ') + (L === 'el' ? ' και ' : ' and ') + arr.at(-1));
-const fmt = (v, L) => (v == null ? '' : new Intl.NumberFormat(L === 'el' ? 'el-GR' : 'en-GB', { maximumFractionDigits: v < 1 ? 2 : v < 10 ? 1 : 0 }).format(v));
+const fmt = (v, L) => (v == null ? '' : new Intl.NumberFormat((globalThis.__fsLocale?.() || (L === 'el' ? 'el-GR' : 'en-GB')), { maximumFractionDigits: v < 1 ? 2 : v < 10 ? 1 : 0 }).format(v));
 const idx = g => LETTERS.indexOf(g);
 
 /** Position (0..1) of a score on the gauge: five equal segments, one per letter; inside a segment the score is placed by its place in the letter's range. */
@@ -188,7 +188,7 @@ export function gradeHTML(m, o = {}) {
   const extraLine = [['kcal', inp.kcal, 'kcal'], ['fat', inp.fat, 'g'], ['carbs', inp.carbs, 'g']].filter(x => x[1] != null).map(([k, v, u]) => `${t.fields[k]} ${fmt(v, L)} ${u}`).join(' · ');
   const lad = m.ladder ? LETTERS.filter(g => m.ladder[g]).map(g => { const [lo, hi] = m.ladder[g]; return `<li class="g-${g}"><b>${g}</b><span>${lo == null ? `≤ ${hi}` : hi == null ? `≥ ${lo}` : lo === hi ? lo : `${lo} – ${hi}`}</span></li>`; }).join('') : '';
   const rel = !label && RELIABILITY.inside[m.confidence];
-  const when = o.modified ? new Intl.DateTimeFormat(L === 'el' ? 'el-GR' : 'en-GB', { dateStyle: 'medium' }).format(new Date(o.modified)) : '';
+  const when = o.modified ? new Intl.DateTimeFormat((globalThis.__fsLocale?.() || (L === 'el' ? 'el-GR' : 'en-GB')), { dateStyle: 'medium' }).format(new Date(o.modified)) : '';
   const prim = `${d ? `${d.negativePoints} − ${d.positivePoints} = ${m.score}` : ''}`;
   return `<section class="fg85 fg85--${label ? 'label' : 'est'}" data-g="${seal}" aria-label="${esc(title)}">
     <header class="fg85__top"><span class="fg85__tag">${esc(label ? t.fromLabel : t.quick)}</span><span class="fg85__chipmini ${label ? 'is-label' : 'is-est'}">${esc(label ? t.calc : t.estimate)}</span><span class="fg85__method">${esc(t.method)}</span></header>
@@ -232,7 +232,7 @@ export function similarHTML(m, o = {}) {
     return `<li class="fg85__tile${borrowed ? ' is-unreported' : ''}"><span class="fg85__tl">${esc(t.fields[id])}</span><b class="fg85__tv">${borrowed ? esc(shown) : esc(`${fmt(v, L)} ${unit}`)}</b>${sub ? `<small class="fg85__tr">${esc(sub)}</small>` : ''}${borrowed ? '<span class="fg85__bar is-unknown" aria-hidden="true"></span>' : ''}</li>`;
   }).join('') : '';
   const peers = (m.peers || []).map(x => `<li><span>${esc(x.name || x.brand || x.code)}${x.brand && x.name ? ` <small>${esc(x.brand)}</small>` : ''}</span>${x.grade ? `<b class="fg85__pg g-${x.grade}">${x.grade}</b>` : `<em>${esc(k.peerGrade(''))}</em>`}</li>`).join('');
-  const oneMissing = imputed && (m.imputed || []).length === 1, rel = RELIABILITY.similar[oneMissing ? 'imputedOne' : m.mode === 'typical' && m.basis === 'maker' ? 'typicalMaker' : m.mode === 'typical' && m.basis === 'category' ? 'typicalCategory' : m.mode], when = o.modified ? new Intl.DateTimeFormat(L === 'el' ? 'el-GR' : 'en-GB', { dateStyle: 'medium' }).format(new Date(o.modified)) : '';
+  const oneMissing = imputed && (m.imputed || []).length === 1, rel = RELIABILITY.similar[oneMissing ? 'imputedOne' : m.mode === 'typical' && m.basis === 'maker' ? 'typicalMaker' : m.mode === 'typical' && m.basis === 'category' ? 'typicalCategory' : m.mode], when = o.modified ? new Intl.DateTimeFormat((globalThis.__fsLocale?.() || (L === 'el' ? 'el-GR' : 'en-GB')), { dateStyle: 'medium' }).format(new Date(o.modified)) : '';
   return `<section class="fg85 fg85--sim" data-g="${seal}" aria-label="${esc(title)}">
     <header class="fg85__top"><span class="fg85__tag">${esc(k.tag)}</span><span class="fg85__chipmini is-est">${esc(k.chip)}</span><span class="fg85__method">${esc(t.method)}</span></header>
     <div class="fg85__hero">
@@ -256,7 +256,7 @@ export function exemptHTML(m, o = {}) {
   const L = o.lang === 'el' ? 'el' : 'en', t = T[L], k = t.exempt, why = k.why[m.why] || k.why.other, inp = m.inputs || {};
   const rows = NUTS.filter(([key]) => inp[key] != null && inp[key] > 0).map(([key, id, unit]) => `<li class="fg85__tile"><span class="fg85__tl">${esc(t.fields[id])}</span><b class="fg85__tv">${esc(`${fmt(inp[key], L)} ${unit}`)}</b></li>`).join('');
   const salt = m.why === 'seasoning' && inp.salt >= 90 ? `<p class="fg85__small">${esc(k.salt(fmt(inp.salt, L)))}</p>` : '';
-  const when = o.modified ? new Intl.DateTimeFormat(L === 'el' ? 'el-GR' : 'en-GB', { dateStyle: 'medium' }).format(new Date(o.modified)) : '';
+  const when = o.modified ? new Intl.DateTimeFormat((globalThis.__fsLocale?.() || (L === 'el' ? 'el-GR' : 'en-GB')), { dateStyle: 'medium' }).format(new Date(o.modified)) : '';
   return `<section class="fg85 fg85--exempt" data-g="none" aria-label="${esc(k.title)}">
     <header class="fg85__top"><span class="fg85__tag">${esc(k.tag)}</span><span class="fg85__method">${esc(t.method)}</span></header>
     <div class="fg85__hero"><div class="fg85__seal g-none" role="img" aria-label="${esc(k.tag)}"><span class="fg85__ring" aria-hidden="true"></span><b class="is-range">–</b></div>

@@ -703,8 +703,8 @@ var GRADE_INFO = Object.freeze(Object.fromEntries(Object.entries(INFO).map(([g, 
 } })])));
 var isGrade = (g) => typeof g === "string" && Object.hasOwn(ORDER, g);
 // 112.0.1: one rule for every shown amount, as on the coloured card: two decimals below 1, one below 10, none from 10 on (1.2 g salt, 27 g sugars). One formatter per case.
-var figureDigits = (v) => { const a = Math.abs(v); return a < 1 ? 2 : a < 10 ? 1 : 0; }, figures = [];
-var figure = (v) => { const d = figureDigits(v); return (figures[d] || (figures[d] = new Intl.NumberFormat(void 0, { maximumFractionDigits: d }))).format(v); };
+var figureDigits = (v) => { const a = Math.abs(v); return a < 1 ? 2 : a < 10 ? 1 : 0; }, figures = {};
+var figure = (v) => { const d = figureDigits(v), l = globalThis.__fsLocale?.(), k = l + d; return (figures[k] || (figures[k] = new Intl.NumberFormat(l, { maximumFractionDigits: d }))).format(v); }; // 112.0.3: in the language of the app
 var SEVERE = /nutrition.*(?:values-are-all-identical|energy-value-in-kcal-does-not-match-value-in-kj|energy-value-in-kj-does-not-match-value-in-kcal|100g-.*greater-than-100)|foodscan:(?:energy-contradiction|identity-unconfirmed)/i;
 var SOUPLIKE = /soup|broth|bouillon|stock|sauce|condiment|brine|pickl|seasoning/i;
 function implausible(p) {
@@ -1984,7 +1984,7 @@ var INDEXABLE = [
 
 // worker/_worker.js
 /* FoodScan 79.0.0: ONE release number for the HTML, /api/health, /api/prices/health, the price files, the service worker and the release notes. */
-var VERSION = "112.0.2";
+var VERSION = "112.0.3";
 var BUILD = "9900-daily-portions";
 var CACHE_SCHEMA = "p23-greece-catalogue";
 var SITE = "https://food-scan.gearuptofit.com".startsWith("__") ? "" : "https://food-scan.gearuptofit.com";

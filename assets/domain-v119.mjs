@@ -715,8 +715,8 @@ var GRADE_INFO = Object.freeze(Object.fromEntries(Object.entries(INFO).map(([g, 
 } })])));
 var isGrade = (g) => typeof g === "string" && Object.hasOwn(ORDER, g);
 // 112.0.1: one rule for every shown amount, as on the coloured card: two decimals below 1, one below 10, none from 10 on (1.2 g salt, 27 g sugars). One formatter per case.
-var figureDigits = (v) => { const a = Math.abs(v); return a < 1 ? 2 : a < 10 ? 1 : 0; }, figures = [];
-var figure = (v) => { const d = figureDigits(v); return (figures[d] || (figures[d] = new Intl.NumberFormat(void 0, { maximumFractionDigits: d }))).format(v); };
+var figureDigits = (v) => { const a = Math.abs(v); return a < 1 ? 2 : a < 10 ? 1 : 0; }, figures = {};
+var figure = (v) => { const d = figureDigits(v), l = globalThis.__fsLocale?.(), k = l + d; return (figures[k] || (figures[k] = new Intl.NumberFormat(l, { maximumFractionDigits: d }))).format(v); }; // 112.0.3: in the language of the app
 var SEVERE = /nutrition.*(?:values-are-all-identical|energy-value-in-kcal-does-not-match-value-in-kj|energy-value-in-kj-does-not-match-value-in-kcal|100g-.*greater-than-100)|foodscan:(?:energy-contradiction|identity-unconfirmed)/i;
 var SOUPLIKE = /soup|broth|bouillon|stock|sauce|condiment|brine|pickl|seasoning/i;
 function implausible(p) {
@@ -733,7 +733,7 @@ function implausible(p) {
   // 81: salt typed in the wrong unit (1.33 g entered as 1.33 mg) or left at zero in foods that are always salted. One salt point is up to
   // 8 grade points, so a bread label with 1.33 g salt stored as 0.003 g read as A instead of C. Such a record gets no grade.
   const salted = !drink && known(n.salt) && n.salt < 0.05 ? saltedKind(p) : null;
-  if (salted) out.push({ key: "salt", text: t("Salt of {amount} per {unit} is not plausible for {kind}, which usually has {range}. The source value looks like a data-entry mistake, so no grade is shown. Check the salt line on the package", { amount: `${new Intl.NumberFormat(void 0, { maximumSignificantDigits: 2 }).format(n.salt)} g`, unit, kind: t(salted[0]), range: salted[1] }) });
+  if (salted) out.push({ key: "salt", text: t("Salt of {amount} per {unit} is not plausible for {kind}, which usually has {range}. The source value looks like a data-entry mistake, so no grade is shown. Check the salt line on the package", { amount: `${new Intl.NumberFormat(globalThis.__fsLocale?.(), { maximumSignificantDigits: 2 }).format(n.salt)} g`, unit, kind: t(salted[0]), range: salted[1] }) });
   return out;
 }
 var SALTED_KINDS = [

@@ -115,7 +115,7 @@ async function Se(e, o, { better: n = null, top: c = !1, reasons: u = [], link: 
     }
     t.fillStyle = darkTheme ? "#6CE0A6" : "#0A5C3C", t.font = `800 23px ${O}`, t.fillText(ct((e.brand || a("Food report")).split(",")[0]).slice(0, 36), 256, py + 38), t.fillStyle = fg, t.font = `700 50px ${V}`;
     let B = ut(t, e.name, 256, py + 94, p - 256 - 64, 54, 2);
-    t.fillStyle = sub, t.font = `600 24px ${O}`, t.fillText([e.quantity, e.nova ? `NOVA ${e.nova}` : "", o.score !== null ? `${o.score} pts` : ""].filter(Boolean).join("  ·  "), 256, Math.max(B + 4, py + 150));
+    t.fillStyle = sub, t.font = `600 24px ${O}`, t.fillText([(globalThis.__fsAmount?.(e.quantity) ?? e.quantity), e.nova ? `NOVA ${e.nova}` : "", o.score !== null ? `${o.score} pts` : ""].filter(Boolean).join("  ·  "), 256, Math.max(B + 4, py + 150));
     if (must) {
         t.fillStyle = must.stop ? "#FBE0DC" : "#FFF1CC", R(t, 64, topPad + 306, p - 128, 88, 24), t.fill(), t.strokeStyle = must.stop ? "#B3261E" : "#B7791F", t.lineWidth = 3, t.stroke();
         t.fillStyle = must.stop ? "#A3201A" : "#4A3200", t.font = `800 27px ${O}`;
@@ -134,7 +134,7 @@ async function Se(e, o, { better: n = null, top: c = !1, reasons: u = [], link: 
         let K = (G - 12 - 32) / 5;
         Gt.forEach((l, P) => { let L = D + 6 + P * (K + 8), N = l === o.grade; t.globalAlpha = N ? 1 : .35, t.fillStyle = vt[l], N ? (R(t, L - 5, q - 5, K + 10, A + 10, 15), t.fill(), t.strokeStyle = "#fff", t.lineWidth = 4, t.stroke()) : (R(t, L, q + 5, K, A - 10, 12), t.fill()), t.fillStyle = St[l], t.textAlign = "center", t.textBaseline = "middle", t.font = `800 ${N ? 34 : 26}px ${V}`, t.fillText(l, L + K / 2, q + A / 2 + 2), t.textAlign = "left", t.textBaseline = "alphabetic", t.globalAlpha = 1; });
     }
-    let my = k + d + 20, nut = e.nutrition || {}, fmtV = v => typeof v == "number" && Number.isFinite(v) ? new Intl.NumberFormat(void 0, { maximumFractionDigits: v < 1 ? 2 : v < 10 ? 1 : 0 }).format(v) : "—", cubeCount = typeof nut.sugars == "number" && nut.sugars >= 4 ? Math.round(nut.sugars / 4) : 0, cubes = cubeCount ? `≈ ${cubeCount} ${a("cubes")}` : e.basis === "ml" ? a("per 100 ml") : a("per 100 g");
+    let my = k + d + 20, nut = e.nutrition || {}, fmtV = v => typeof v == "number" && Number.isFinite(v) ? new Intl.NumberFormat(globalThis.__fsLocale?.(), { maximumFractionDigits: v < 1 ? 2 : v < 10 ? 1 : 0 }).format(v) : "—", cubeCount = typeof nut.sugars == "number" && nut.sugars >= 4 ? Math.round(nut.sugars / 4) : 0, cubes = cubeCount ? `≈ ${cubeCount} ${a("cubes")}` : e.basis === "ml" ? a("per 100 ml") : a("per 100 g");
     let tiles = [
         { k: a("Energy"), v: typeof nut.kcal == "number" ? `${Math.round(nut.kcal)}` : "—", u: "kcal", sub: e.basis === "ml" ? a("per 100 ml") : a("per 100 g"), hi: !1 },
         { k: a("Sugars"), v: fmtV(nut.sugars), u: "g", sub: cubes, hi: typeof nut.sugars == "number" && nut.sugars > 22.5, cubes: cubeCount },
@@ -242,10 +242,10 @@ var Oe = () => h `<article class="report" aria-busy="true"><div class="hero hero
     </label>
     <label class="tile"><small>${a("Energy (kcal)")}</small><input id="ic-kcal" type="number" inputmode="decimal" min="0" max="900" step="1" placeholder="250"></label>
     <label class="tile"><small>${a("Sugars (g)")}</small><input id="ic-sugars" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="12"></label>
-    <label class="tile"><small>${a("Sat. fat (g)")}</small><input id="ic-sat" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="3.5"></label>
-    <label class="tile"><small>${a("Salt (g)")}</small><input id="ic-salt" type="number" inputmode="decimal" min="0" max="100" step="0.01" placeholder="0.8"></label>
-    <label class="tile"><small>${a("Fibre (g, optional)")}</small><input id="ic-fiber" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="3.0"></label>
-    <label class="tile"><small>${a("Protein (g, optional)")}</small><input id="ic-protein" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="8.0"></label>
+    <label class="tile"><small>${a("Sat. fat (g)")}</small><input id="ic-sat" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="${(3.5).toLocaleString(globalThis.__fsLocale?.(), { minimumFractionDigits: 1 })}"></label>
+    <label class="tile"><small>${a("Salt (g)")}</small><input id="ic-salt" type="number" inputmode="decimal" min="0" max="100" step="0.01" placeholder="${(0.8).toLocaleString(globalThis.__fsLocale?.(), { minimumFractionDigits: 1 })}"></label>
+    <label class="tile"><small>${a("Fibre (g, optional)")}</small><input id="ic-fiber" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="${(3.0).toLocaleString(globalThis.__fsLocale?.(), { minimumFractionDigits: 1 })}"></label>
+    <label class="tile"><small>${a("Protein (g, optional)")}</small><input id="ic-protein" type="number" inputmode="decimal" min="0" max="100" step="0.1" placeholder="${(8.0).toLocaleString(globalThis.__fsLocale?.(), { minimumFractionDigits: 1 })}"></label>
     <p class="tile--wide small" id="ic-msg" role="alert"></p>
     <div class="row-actions row-actions--wrap tile--wide"><button type="button" class="btn btn--primary" data-act="r:calc-pack" data-arg="${e}">${y("sparkle", 18)}${a("Calculate grade & find swaps now")}</button></div>
   </div></section>`;

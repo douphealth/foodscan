@@ -304,7 +304,7 @@ function gauge(share,tone){
  const arc=svg('circle',{cx:32,cy:32,r,class:'fsi-gauge-arc','stroke-dasharray':`${(c*f).toFixed(2)} ${c.toFixed(2)}`,transform:'rotate(-90 32 32)'});
  s.append(arc);box.append(s);
  const pct=Math.abs(share)*100;
- box.append(el('b','',(pct>=10?Math.round(pct):pct>=1?Math.round(pct*10)/10:pct>0?'<1':0)+'%'));
+ box.append(el('b','',(pct>=10?Math.round(pct):pct>=1?(Math.round(pct*10)/10).toLocaleString(globalThis.__fsLocale?.()||'en-GB'):pct>0?'<1':0)+'%'));
  return box;
 }
 
@@ -319,7 +319,7 @@ function cubesView(grams,u,numbers){
 }
 
 export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,placement='compare',language='en'}){
- const inline=placement==='product', greek=language==='el', t=greek?G:E, v=V[greek?'el':'en'], u=U[greek?'el':'en'], locale=greek?'el-GR':'en-GB';
+ const inline=placement==='product', greek=language==='el', t=greek?G:E, v=V[greek?'el':'en'], u=U[greek?'el':'en'], locale=globalThis.__fsLocale?.()||(greek?'el-GR':'en-GB');
  const numbers=new Intl.NumberFormat(locale,{maximumFractionDigits:2});
  // 112.0.1: one rule for every shown amount: two decimals below 1, one below 10, none from 10 on. Portions and limits stay as written (numbers).
  const figures=[0,1,2].map(d=>new Intl.NumberFormat(locale,{maximumFractionDigits:d}));
