@@ -83,5 +83,5 @@ test('credits: a page of its own without app script, linked from the first page 
 });
 test('README: the data source near the top, three releases named', () => {
   const r = read('README.md'), top = r.slice(0, 1400); assert.match(top, /Product data from \[Open Food Facts\]\(https:\/\/world\.openfoodfacts\.org\), made available under the \[Open Database License \(ODbL\)\]\(https:\/\/opendatacommons\.org\/licenses\/odbl\/1-0\/\)/);
-  assert.deepEqual([...new Set([...r.slice(0, 2600).matchAll(/\]\((RELEASE-[\d.]+\.md)\)/g)].map(m => m[1]))], ['RELEASE-112.0.3.md', 'RELEASE-112.0.2.md', 'RELEASE-112.0.1.md']); for (const f of ['RELEASE-112.0.1.md', 'credits/index.html']) assert.ok(fs.existsSync(path.join(ROOT, f)), f);
+  assert.deepEqual([...new Set([...r.slice(0, 2600).matchAll(/\]\((RELEASE-[\d.]+\.md)\)/g)].map(m => m[1]))], ['RELEASE-112.0.4.md', 'RELEASE-112.0.3.md', 'RELEASE-112.0.2.md']); for (const f of ['RELEASE-112.0.1.md', 'credits/index.html']) assert.ok(fs.existsSync(path.join(ROOT, f)), f);
 });

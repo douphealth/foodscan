@@ -183,10 +183,10 @@ async function T(code, signal) {
 function j(e, { signal: t } = {}) { let n = g(e); return b(n) ? E(D, n.padStart(14, "0"), r => T(n, r), t) : Promise.reject(new l("invalid_barcode", 400)); }
 var y = (e, t) => (Array.isArray(e) ? e : []).map(n => h({ status: 1, product: n, fetchedAt: Number.isFinite(t) ? t : 0 }, String(n?.code || ""))).filter(Boolean);
 /* 112.0.3: mend and instead (fs-search) are asked only when the Greek catalogue has nothing: mend finds the word that was meant, instead may answer without a question to the server. */
-async function B(query,{signal,full=false,country,live=false,page=1,mend,instead}={}) {
+async function B(query,{signal,full=false,country,live=false,page=1,mend,instead,seen}={}) {
  let profile={};try{profile=JSON.parse(localStorage.getItem('fs13:profile')||'{}');}catch{}
  const wanted=country??selectedMarket(profile);
- if(!live){try{const local=await marketCatalogue.search(query,{country:wanted,signal,page,mend});if(local.products.length)return {...local,cache:'DATED-CATALOGUE',at:local.catalogue.exportedAt};}catch(e){if(signal?.aborted)throw e;}}
+ if(!live){try{const local=await marketCatalogue.search(query,{country:wanted,signal,page,mend,seen});if(local.products.length)return {...local,cache:'DATED-CATALOGUE',at:local.catalogue.exportedAt};}catch(e){if(signal?.aborted)throw e;}}
  const other=instead?await instead():null;if(other)return other;
  const paused=pauseError('search');if(paused)throw paused;
  const {res,body,cache}=await _(`/api/search?q=${encodeURIComponent(query)}${full?'&detail=full':''}`,{signal,timeout:10000});

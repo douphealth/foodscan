@@ -61,12 +61,12 @@ test('the hub sits in the page column and flows in two columns on a desktop; a p
 });
 
 test('100.1 is carried by every file that carries a version', () => {
-  assert.match(read('sw.js'), /const CACHE = 'foodscan-112\.0\.3'/);
-  assert.match(read('_worker.js'), /var VERSION = "112\.0\.3"/);
-  assert.match(read('src/worker/core.js'), /var VERSION = "112\.0\.3"/);
-  assert.match(read('prices/native-v83.js'), /BUILD = 'foodscan-112\.0\.3'/);
-  assert.match(read('price-refresh/tools/verify-deploy.mjs'), /'112\.0\.3'/);
-  for (const page of ['index.html', 'how/index.html', 'demo/index.html', 'prices/index.html']) assert.match(read(page), /data-foodscan-version="112\.0\.3"/, page);
-  assert.ok(read('assets/fs-app-v119.js').includes('foodscan-112.0.3'), 'the new shell names the version');
+  assert.match(read('sw.js'), /const CACHE = 'foodscan-112\.0\.4'/);
+  assert.match(read('_worker.js'), /var VERSION = "112\.0\.4"/);
+  assert.match(read('src/worker/core.js'), /var VERSION = "112\.0\.4"/);
+  assert.match(read('prices/native-v83.js'), /BUILD = 'foodscan-112\.0\.4'/);
+  assert.match(read('price-refresh/tools/verify-deploy.mjs'), /'112\.0\.4'/);
+  for (const page of ['index.html', 'how/index.html', 'demo/index.html', 'prices/index.html']) assert.match(read(page), /data-foodscan-version="112\.0\.4"/, page);
+  assert.ok(read('assets/fs-app-v119.js').includes('foodscan-112.0.4'), 'the new shell names the version');
   assert.ok(fs.existsSync(path.join(ROOT, 'NOTES-DAILY.md')), 'release notes');
 });

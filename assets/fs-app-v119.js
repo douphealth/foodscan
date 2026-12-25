@@ -11,7 +11,7 @@ import { c as pickLang, f as setLang, d as t } from './chunk-6K6QREZY-v119.js';
 import { html, raw, s, on, icon, paint, toast, sheet, closeSheet, lang, loadWords, empty, assess } from './fs-ui-v119.js';
 import { shop, applyBig, applyTheme } from './fs-store-v119.mjs';
 
-export const BUILD = 'foodscan-112.0.3'; // equals CACHE in sw.js
+export const BUILD = 'foodscan-112.0.4'; // equals CACHE in sw.js
 const page = () => import('./fs-product-v119.js'), EXAMPLE = '3168930010906', BESIDE = '5010029000016', demo = () => import('./chunk-OR7WUKMJ-v119.js').then(m => m.loadDemo()).then(d => ({ ...d, choice: p => { const x = p.barcode === EXAMPLE ? d.product(BESIDE) : null; return x ? { state: 'better', offers: [{ product: x, grade: assess(x).grade, step: 'clear' }], looked: 0 } : { state: 'no-comparison', offers: [], looked: 0 }; } }));
 const ROUTES = [
   [/^\/?$/, 'home', () => import('./fs-home-v119.js').then(m => el => m.renderHome(el))],
@@ -69,7 +69,7 @@ function run(host) {
     const w = where(); if (w === null) return; const at = entry(), y = at !== here ? places.get(at) || 0 : 0; if (here) places.set(here, view.scrollTop); here = at;
     const [path, q = ''] = w.split('?'), query = new URLSearchParams(q); let hit = null, found = null;
     for (const r of ROUTES) if ((hit = path.match(r[0]))) { found = r; break; }
-    stop?.abort(); try { clean?.(); } catch {} const c = new AbortController(); stop = c; clean = null; if (!keep) closeSheet();
+    stop?.abort(); try { clean?.(); } catch {} const c = new AbortController(); stop = c; clean = null; if (!keep) closeSheet(); document.querySelector('#toast [data-here]')?.remove();   // 112.0.4: "On your list" belongs to the page it was said on
     const name = found ? found[1] : 'missing', later = !first; if (first) { first = false; visit(SEEN[name] || name, { shared: share.shared }); vitals(SEEN[name] || name); } else moves++;
     route = name; mark(); document.body.dataset.route = name; document.title = TITLE(name);
     const el = document.createElement('div'); el.className = 'view'; let shown = false;

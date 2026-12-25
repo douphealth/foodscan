@@ -414,7 +414,7 @@ a.fsi-source{text-decoration:underline;text-underline-offset:2px}
 .fsi-control-line{display:flex;align-items:center;position:relative}
 .fsi-panel .fsi-input{
  width:100%;padding:5px 8px;border:1px solid #a6bbaa;border-radius:8px;background:#fdfef9;color:var(--fsi-ink);
- font:750 .98rem var(--font-ui,Arial,sans-serif);min-height:44px;appearance:textfield;
+ font:750 max(1rem,16px) var(--font-ui,Arial,sans-serif);min-height:44px;appearance:textfield;
 }
 .fsi-input::-webkit-outer-spin-button,.fsi-input::-webkit-inner-spin-button{appearance:none;margin:0}
 .fsi-input-unit{flex:none;white-space:nowrap;margin-inline-start:5px;font-size:.75rem;color:#486356}

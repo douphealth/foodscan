@@ -95,7 +95,7 @@ export async function toggleList(kind, ref, extra) {
   const before = shop(), has = before.find(i => i.id === `${kind}:${ref}` && !i.done);
   if (has) { setShop(before.filter(i => i !== has)); toast(s('Taken off the list', 'Βγήκε από τη λίστα'), { action: { label: s('Undo', 'Αναίρεση'), run: () => setShop(before) } }); return false; }
   const item = kind === 'fresh' ? freshItem(await freshOf(ref)) : known(ref) ? packItem(known(ref), extra) : null; if (!item) return false;
-  putShop(item); toast(s('On your list', 'Μπήκε στη λίστα'), { tone: 'good', action: { label: s('See the list', 'Δες τη λίστα'), run: () => { location.hash = '#/choices'; } } }); return true;
+  putShop(item); toast(s('On your list', 'Μπήκε στη λίστα'), { tone: 'good', action: { here: true, label: s('See the list', 'Δες τη λίστα'), run: () => { location.hash = '#/choices'; } } }); return true;
 }
 on('n:list', async b => { const now = await toggleList(b.dataset.kind, b.dataset.ref, b.dataset.was ? { was: b.dataset.was } : {}); for (const x of document.querySelectorAll('[data-act="n:list"]')) if (x.dataset.kind === b.dataset.kind && x.dataset.ref === b.dataset.ref) { x.classList.toggle('is-on', now); x.setAttribute('aria-pressed', String(now)); if (x.classList.contains('n-add')) paint(x, icon(now ? 'check' : 'plus', 22)); else { const t = x.querySelector('[data-t]'); if (t) t.textContent = now ? t.dataset.on : t.dataset.off; } } });
 
