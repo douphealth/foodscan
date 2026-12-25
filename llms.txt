@@ -6,6 +6,7 @@
 - [FoodScan](https://food-scan.gearuptofit.com/): barcode and name search, product reports, saved workspace, comparisons, daily log and personal ingredient rules.
 - [Example tour](https://food-scan.gearuptofit.com/demo/): interactive examples from bundled dated records, not live product verification.
 - [Method and limits](https://food-scan.gearuptofit.com/how/): scoring, evidence checks and limitations.
+- [Where the data comes from](https://food-scan.gearuptofit.com/credits/): Open Food Facts (ODbL) and the other sources, with links.
 - Product reports: `https://food-scan.gearuptofit.com/p/<barcode>` (EAN-13, EAN-8, UPC-A as its 13-digit form). The server-rendered page states the grade sentence (published, calculated and labelled, on hold with the reason, or none), label values per 100 g or 100 ml, allergens (listed, found in the ingredient text, traces, or unknown), the ingredient list as recorded, the record's last edit date and completeness. Only complete records with a published grade are indexable; the product sitemap is at /sitemap-products.xml.
 - Comparisons: `https://food-scan.gearuptofit.com/compare/<barcodeA>/<barcodeB>`: two records side by side; only differences both records measure on the same unit are stated, energy is shown but never judged, and no overall winner is declared. Comparison pages are not indexed.
 

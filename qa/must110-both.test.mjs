@@ -1,6 +1,6 @@
 /* 110: every place that shows a letter or an amount beside a food that somebody at home must not eat (see must110.shared.mjs) */
 import test from 'node:test'; import { assert, LANGS, speak, advice, plain, ALL, setMe, home, said, read, fs, path, ROOT, T, C, ST, M } from './must110.shared.mjs';
-import * as W from '../assets/fs-answer-v118.js'; import * as UI from '../assets/fs-ui-v118.js';
+import * as W from '../assets/fs-answer-v119.js'; import * as UI from '../assets/fs-ui-v119.js';
 const text = x => plain(x).replace(/<svg.*?<\/svg>/gs, '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim();
 const SETS = [{ avoids: ['gluten', 'nuts'], diet: 'none' }, { avoids: ['milk', 'soy', 'eggs', 'sesame'], diet: 'none' }, { avoids: ['nuts'], diet: 'vegan' }];
 /* one food for each combination of what is contained, traces, not known, letter */
@@ -38,28 +38,28 @@ test('someone at home cannot have it and for me it is only not known: the row sa
 test('the prices page asks this device only: no setting, nothing loaded; the pictures and texts that are sent carry the line', () => {
   const P = f => fs.readFileSync(path.join(ROOT, 'prices', f), 'utf8'), m = P('must-v110.mjs'), v = P('prices-v83.js'); assert.match(m, /if \(!wanted\(\)\)/); assert.doesNotMatch(m.replace(/\/\*[^]*?\*\//g, ''), /fetch\(|sendBeacon|XMLHttp/); assert.doesNotMatch(m, /^import /m); assert.equal((v.match(/data-fp-must=/g) || []).length, 2);
   assert.doesNotMatch(P('index.html'), /γλουτένη|data-fp-must/, 'nothing of it in the page that is sent to everyone'); assert.match(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), /\/prices\/must-v110\.mjs/); assert.match(P('swaps-ui-v88.js'), /foodscan:family:v1/);
-  const r = read('fs-report-v118.js'); assert.match(r, /must = sharedWarn\(e\)/); assert.match(r, /ut\(t, must\.h/); assert.match(r, /function Ae\(e, o, n\) \{ let must = sharedWarn\(e\); if \(must\)/); assert.match(read('fs-product-v118.js'), /sharedWarn\(p\)\?\.h/); const c = read('chunk-AMKGV521-v118.js'); assert.match(c, /sharedWarn\(col\.product\)/); assert.ok(c.indexOf('data-must') > 0 && c.indexOf('data-must') < c.indexOf('${Q(t.left)}'), 'the comparison page says it before the two letters'); assert.match(c, /if\(win&&!mustOpen\(col\.product\)\)/);
+  const r = read('fs-report-v119.js'); assert.match(r, /must = sharedWarn\(e\)/); assert.match(r, /ut\(t, must\.h/); assert.match(r, /function Ae\(e, o, n\) \{ let must = sharedWarn\(e\); if \(must\)/); assert.match(read('fs-product-v119.js'), /sharedWarn\(p\)\?\.h/); const c = read('chunk-AMKGV521-v119.js'); assert.match(c, /sharedWarn\(col\.product\)/); assert.ok(c.indexOf('data-must') > 0 && c.indexOf('data-must') < c.indexOf('${Q(t.left)}'), 'the comparison page says it before the two letters'); assert.match(c, /if\(win&&!mustOpen\(col\.product\)\)/);
 });
 test('every list of foods with letters uses it', () => {
-  assert.equal((read('fs-list-v118.js').match(/fillFlags\(box, signal\)/g) || []).length, 2, 'also when the list is empty: the usual foods stand there');
-  for (const [f, re, n] of [['fs-search-v118.js', /flag: rowLine\(p\)/g, 1], ['fs-home-v118.js', /flag: rowLine\(h\.product\)|flagSlot\(p\.barcode\)/g, 2], ['fs-list-v118.js', /flag: rowLine\(h\.product\)/g, 2], ['fs-usual-v118.js', /flagSlot\(b\.code\)/g, 1], ['fs-day-v118.js', /freshFlag\(foodOf\(e\.ref\)\)\}<\/span>` : flagSlot\(e\.ref\)/g, 1]]) assert.equal((read(f).match(re) || []).length, n, f);
-  for (const f of ['fs-search-v118.js', 'fs-home-v118.js', 'fs-list-v118.js']) assert.equal((read(f).match(/packRow\((?!p, \{ sub)/g) || []).length, (read(f).match(/packRow\([^\n]{0,40}flag:/g) || []).length, f);
+  assert.equal((read('fs-list-v119.js').match(/fillFlags\(box, signal\)/g) || []).length, 2, 'also when the list is empty: the usual foods stand there');
+  for (const [f, re, n] of [['fs-search-v119.js', /flag: rowLine\(p\)/g, 1], ['fs-home-v119.js', /flag: rowLine\(h\.product\)|flagSlot\(p\.barcode\)/g, 2], ['fs-list-v119.js', /flag: rowLine\(h\.product\)/g, 2], ['fs-usual-v119.js', /flagSlot\(b\.code\)/g, 1], ['fs-day-v119.js', /freshFlag\(foodOf\(e\.ref\)\)\}<\/span>` : flagSlot\(e\.ref\)/g, 1]]) assert.equal((read(f).match(re) || []).length, n, f);
+  for (const f of ['fs-search-v119.js', 'fs-home-v119.js', 'fs-list-v119.js']) assert.equal((read(f).match(/packRow\((?!p, \{ sub)/g) || []).length, (read(f).match(/packRow\([^\n]{0,40}flag:/g) || []).length, f);
 });
 test('portions and "I had it" are not beside such a food; an amount can still be written in the day', () => {
-  const p = read('fs-product-v118.js'), ui = read('fs-ui-v118.js'); for (const l of p.split('\n').filter(l => l.includes('data-act="n:eat"'))) assert.match(l, /\$\{(?:silent\(x\)|no) \? '' : html`<button[^>]*data-act="n:eat"/);
-  for (const l of p.split('\n').filter(l => l.includes('class="n-ports"'))) assert.match(l, /\$\{(?:quiet|no) \? raw\('hidden'\) : ''\}/); assert.match(read('fs-v118.css'), /\.n-ports\[hidden\]\{display:none\}/, 'display:flex would show a hidden group'); assert.match(ui, /const opts = quiet \? \[\] : f \?/); assert.match(read('fs-day-v118.js'), /\(v \|\| !silent\(p\)\)/);
+  const p = read('fs-product-v119.js'), ui = read('fs-ui-v119.js'); for (const l of p.split('\n').filter(l => l.includes('data-act="n:eat"'))) assert.match(l, /\$\{(?:silent\(x\)|no) \? '' : html`<button[^>]*data-act="n:eat"/);
+  for (const l of p.split('\n').filter(l => l.includes('class="n-ports"'))) assert.match(l, /\$\{(?:quiet|no) \? raw\('hidden'\) : ''\}/); assert.match(read('fs-v119.css'), /\.n-ports\[hidden\]\{display:none\}/, 'display:flex would show a hidden group'); assert.match(ui, /const opts = quiet \? \[\] : f \?/); assert.match(read('fs-day-v119.js'), /\(v \|\| !silent\(p\)\)/);
 });
 test('the explanation sheets leave out every amount a day', async () => {
-  const P = await import('../assets/fs-product-v118.js'), I = await import('../assets/fs-ingredients-v118.js'), K = await import('../assets/fs-know-v118.mjs'), src = read('fs-product-v118.js'), learn = src.slice(src.indexOf('export function learn('), src.indexOf('/* ---- the screen ---- */'));
+  const P = await import('../assets/fs-product-v119.js'), I = await import('../assets/fs-ingredients-v119.js'), K = await import('../assets/fs-know-v119.mjs'), src = read('fs-product-v119.js'), learn = src.slice(src.indexOf('export function learn('), src.indexOf('/* ---- the screen ---- */'));
   assert.match(learn, /\$\{quiet \? '' : html`<p>\$\{why\}<\/p>`\}/); assert.match(learn, /!quiet && t && v <= t\[1\]/); assert.match(learn, /!quiet && child/); assert.ok(P.learn);
   for (const t of ['WHO: less than 5 g of salt a day, just under a teaspoon.', 'ΠΟΥ: κάτω από 5 g αλάτι τη μέρα, λίγο λιγότερο από ένα κουταλάκι.']) assert.equal(I.noAmounts(t), ''); assert.ok(K.explain);
 });
 test('the full report: the line beside the letter, no portion card, no good sound, choices for everyone at home', () => {
-  const r = read('fs-report-v118.js'); assert.match(r, /silent\(r\) \? h `<p class="banner banner--warn" role="status" data-must>/); assert.match(r, /silent\(r\) \? "" : h `<div id="portion">/); assert.match(r, /jt\(silent\(r\) \? "" : f\.grade/); assert.match(read('chunk-I3TRV521-v118.js'), /o = !silent\(a\) && \["g", "ml"\]/, 'no column per serving'); assert.equal((r.match(/homeRules\(\)/g) || []).length, 2);
+  const r = read('fs-report-v119.js'); assert.match(r, /silent\(r\) \? h `<p class="banner banner--warn" role="status" data-must>/); assert.match(r, /silent\(r\) \? "" : h `<div id="portion">/); assert.match(r, /jt\(silent\(r\) \? "" : f\.grade/); assert.match(read('chunk-I3TRV521-v119.js'), /o = !silent\(a\) && \["g", "ml"\]/, 'no column per serving'); assert.equal((r.match(/homeRules\(\)/g) || []).length, 2);
   setMe({ avoids: ['milk'], diet: 'vegetarian' }); home([{ id: 'p1', name: 'Ε', needs: [], avoids: ['gluten'], diet: 'vegan' }]); const h = M.homeRules(); assert.deepEqual([...h.avoids].sort(), ['gluten', 'milk']); assert.equal(h.diet, 'vegan'); assert.equal(h.country, ST.profile().country); home([]); setMe({ avoids: [], diet: 'none' }); assert.equal(M.homeRules().diet, 'none');
 });
 test('a food with a warning always has the amount 100, also when one serving is exactly 100 g', () => {
   const lost = ALL.filter(f => !C.portions(f.p).some(o => o.kind === 'hundred')); assert.ok(lost.length > 0, 'such foods exist, so it may not be picked out of portions()');
   for (const f of ALL) assert.deepEqual(C.hundred(f.p), [{ kind: 'hundred', amount: 100, unit: f.p.basis === 'ml' ? 'ml' : 'g' }]);
-  assert.match(read('fs-product-v118.js'), /opts = quiet \? hundred\(p\) : portions\(p\)/); for (const n of ['fs-product-v118.js', 'fs-ui-v118.js', 'fs-day-v118.js', 'fs-report-v118.js']) assert.doesNotMatch(read(n), /portions\([^)]*\)\.f(ilter|ind)\(/, n);
+  assert.match(read('fs-product-v119.js'), /opts = quiet \? hundred\(p\) : portions\(p\)/); for (const n of ['fs-product-v119.js', 'fs-ui-v119.js', 'fs-day-v119.js', 'fs-report-v119.js']) assert.doesNotMatch(read(n), /portions\([^)]*\)\.f(ilter|ind)\(/, n);
 });

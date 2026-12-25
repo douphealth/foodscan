@@ -1,6 +1,6 @@
 /* node --test qa/search-rank111.test.mjs . The last test needs the app beside this folder (..) and is skipped without it. */
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import { fileURLToPath } from 'node:url';
-import { skeleton, understand, distance, nearest, createRanker, liveQuery, rankRecords, flagsOf, FLAG } from '../assets/search-rank-v118.mjs';
+import { skeleton, understand, distance, nearest, createRanker, liveQuery, rankRecords, flagsOf, FLAG } from '../assets/search-rank-v119.mjs';
 const row = (code, name, fam, q = 5) => { const norm = skeleton(name); return { code, file: `part-${fam}-1.json`, countries: ['en:greece'], text: ' ' + norm + ' ', norm, q }; };
 const rows = [row('1', 'Σπαγγέτι ολικής άλεσης', 'pasta'), row('2', 'Μακαρόνια Νο 6', 'pasta'), row('3', 'Φέτα Δωδώνη', 'cheese'), row('4', 'Nutella Ferrero', 'spread'), row('5', 'Corn flakes', 'cereal'), row('6', 'Τραγανές μπουκιές βρώμης', 'cereal'), row('7', 'Γάλα αμυγδάλου', 'plant-drink')];
 const flags = [FLAG.whole, 0, 0, 0, 0, FLAG.lowSugar, 0], ask = (q, o) => createRanker(rows, flags).search(q, o).hits.map(x => x.code);

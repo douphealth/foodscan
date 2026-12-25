@@ -56,7 +56,7 @@ function fscReducedRecord(raw){
   const allowed=['code','product_name','product_name_en','brands','quantity','nutrition_data_per','nutriments','nutriscore_grade','nutrition_grades','nutriscore_score','nutriscore','nova_group','ingredients_text','ingredients_text_en','lang','allergens_tags','traces_tags','data_quality_errors_tags','categories_tags','last_modified_t','image_front_small_url','image_front_url','product_type','obsolete'];
   for(const key of allowed)if(Object.hasOwn(raw,key))out[key]=raw[key];
   // Nutrition arrays from upstream can be large; limit stored fields to the ones used by the parser and SSR.
-  if(out.nutriments && typeof out.nutriments==='object')out.nutriments=Object.fromEntries(Object.entries(out.nutriments).filter(([k,v]) => /^[a-z0-9-]+_(?:100g|serving)$/.test(k) && (typeof v==='number'||typeof v==='string')).slice(0,100));
+  if(out.nutriments && typeof out.nutriments==='object')out.nutriments=Object.fromEntries(Object.entries(out.nutriments).filter(([k,v]) => /^(?:[a-z0-9-]+_(?:100g|serving)|added-sugars_(?:unit|modifier))$/.test(k) && (typeof v==='number'||typeof v==='string')).slice(0,100));
   for(const k of ['product_name','product_name_en','brands','quantity','ingredients_text','ingredients_text_en'])if(typeof out[k]==='string')out[k]=out[k].slice(0,k.startsWith('ingredients')?6000:220);
   for(const k of ['allergens_tags','traces_tags','data_quality_errors_tags','categories_tags'])if(Array.isArray(out[k]))out[k]=out[k].filter(x=>typeof x==='string').slice(0,60);
   return out;
@@ -223,7 +223,7 @@ function fscStructured(p,q,origin,code){
 function fscInfoPill(label,value){return `<span class="fsc-stat"><small>${fscEsc(label)}</small><strong>${fscEsc(value)}</strong></span>`;}
 function fscFacts(p){
   const list=[['Energy','kcal','kcal'],['Sugars','sugars','g'],['Saturated fat','saturatedFat','g'],['Salt','salt','g'],['Fat','fat','g'],['Carbohydrate','carbohydrates','g'],['Protein','protein','g'],['Fibre','fiber','g']];
-  const rows=list.filter(([,key])=>Number.isFinite(p.nutrition[key])).map(([label,key,unit])=>`<tr><th scope="row">${label}</th><td>${fscEsc(new Intl.NumberFormat('en',{maximumFractionDigits:1}).format(p.nutrition[key]))} ${unit}</td></tr>`).join('');
+  const rows=list.filter(([,key])=>Number.isFinite(p.nutrition[key])).map(([label,key,unit])=>`<tr><th scope="row">${label}</th><td>${fscEsc(num(p.nutrition[key]))} ${unit}</td></tr>`).join('');
   return `<table class="fsc-table"><caption>Source-reported nutrition per ${p.basis==='ml'?'100 ml':'100 g'}</caption><tbody>${rows}</tbody></table>`;
 }
 function fscRelated(rows,origin,code,subject){
@@ -240,7 +240,7 @@ function fscRelated(rows,origin,code,subject){
     const diff=(key,label)=>{
       const x=subject.nutrition?.[key],y=other.nutrition?.[key];
       if(!Number.isFinite(x)||!Number.isFinite(y))return '';
-      const change=Number((y-x).toFixed(1));
+      const change=Number((y-x).toFixed(figureDigits(y-x)));
       return `${label}: ${change===0?'same':Math.abs(change)+' g '+(change<0?'less':'more')}`;
     };
     const changes=[diff('sugars','Sugar'),diff('saturatedFat','Sat. fat')].filter(Boolean).join(' · ');

@@ -57,3 +57,6 @@
 .fs90-price i.is-dearer{background:var(--warn-bg);color:var(--warn)}
 .fs88__item.fs90-win{border-color:color-mix(in srgb,var(--brand) 55%,var(--line));box-shadow:0 12px 26px -20px color-mix(in srgb,var(--brand) 80%,transparent)}
 .prow__text .fs90-price{margin-top:3px}
+/* 112.0.1: tails. Where a name ends in a clipped line, the tails of p, g, y and ς were cut. Each gets a little room below, taken back by the margin, so nothing moves;
+   the room stays smaller than the distance to the accents of the hidden next line (needed: 0.63 - half the line height, in em). */
+.fs88__name{padding-bottom:.04em;margin-bottom:-.04em}.fs88__brand,.fs88__grade small{padding-bottom:0.12em;margin-bottom:-0.12em}

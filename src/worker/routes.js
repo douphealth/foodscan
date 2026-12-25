@@ -167,7 +167,7 @@ function pageHeaders(url, extra = {}) {
   };
 }
 var GUIDES = '<p class="boot__more"><a href="https://gearuptofit.com/nutrition/free-food-scanner-app/">Free Food Scanner App Guide</a> · <a href="https://gearuptofit.com/nutrition/is-nutella-healthy/">Is Nutella Healthy?</a> · <a href="https://gearuptofit.com/">GearUpToFit.com</a></p>';
-var num = (v) => new Intl.NumberFormat("en-GB", { maximumFractionDigits: v < 1 ? 2 : 1 }).format(v);
+var num = (v) => new Intl.NumberFormat("en-GB", { maximumFractionDigits: figureDigits(v) }).format(v);
 var parsed = (raw, code) => raw ? parseProduct({ status: 1, product: raw, fetchedAt: Date.now() }, code) : null;
 var per = (p) => p?.basis === "ml" ? "100 ml" : "100 g";
 var ROWS = [["kcal", "Energy", "kcal"], ["fat", "Fat", "g"], ["saturatedFat", "Saturated fat", "g"], ["carbohydrates", "Carbohydrate", "g"], ["sugars", "Sugars", "g"], ["fiber", "Fibre", "g"], ["protein", "Protein", "g"], ["salt", "Salt", "g"]];
@@ -175,7 +175,7 @@ function gradeSentence(p, a) {
   if (a.status === "withheld") return `Grade on hold: the record contradicts itself (${a.reasons.join(" ").replace(/\.$/, "")}). FoodScan does not repeat a grade built on impossible values.`;
   if (a.status === "estimated" && a.reproducedSourceGrade) return `FoodScan independently reproduced Nutri-Score ${a.grade} using the 2023 calculation from the source values. The source grade did not identify its version. This is a calculated estimate, not a physical-package verification.`;
   if (a.status === "estimated") return `No grade is published for this record. FoodScan calculated Nutri-Score ${a.grade} from the label values with the official 2023 method; this is an estimate, labelled as such in the app.`;
-  if (a.grade) return `Nutri-Score ${a.grade}, as reported by Open Food Facts${a.method === "2023" ? " (2023 calculation, points checked)" : " (the record does not show which method produced it)"}${Number.isFinite(a.score) ? `, with ${a.score} source-reported points (lower is better)` : ""}.`;
+  if (a.grade) return `Nutri-Score ${a.grade}, as reported by Open Food Facts${a.method === "2023" ? " (2023 calculation, points checked)" : " (the record does not show which method produced it)"}${Number.isFinite(a.score) ? `, with ${a.score} source-reported points (lower is better)` : ""}.${a.disagree ? ` ${NOT_AGREED}` : ""}`;
   return "No Nutri-Score is reported for this record, and FoodScan does not guess one.";
 }
 function describe(p, a) {
@@ -183,7 +183,7 @@ function describe(p, a) {
   const cubes = n.sugars !== null && n.sugars >= 4 ? ` (~${Math.round(n.sugars / 4)} sugar cubes)` : "";
   const pts = Number.isFinite(a.score) ? ` (${a.score} pts)` : "";
   const nova = p.nova ? ` · NOVA ${p.nova}` : "";
-  const grade = a.status === "reported" ? `source-reported Nutri-Score ${a.grade}${pts}` : a.status === "estimated" ? `calculated Nutri-Score ${a.grade}${pts}` : a.status === "withheld" ? "grade on hold (the record contradicts itself)" : "no published Nutri-Score";
+  const grade = a.status === "reported" ? `source-reported Nutri-Score ${a.grade}${pts}${a.disagree ? " (the source's numbers do not agree)" : ""}` : a.status === "estimated" ? `calculated Nutri-Score ${a.grade}${pts}` : a.status === "withheld" ? "grade on hold (the record contradicts itself)" : "no published Nutri-Score";
   return plain(`${p.name}${p.brand ? ` by ${String(p.brand).split(",")[0]}` : ""}: ${grade}${cubes}${nova}${vals.length ? `; per ${per(p)}: ${vals.join(", ")}` : ""}. Ingredients and allergen cross-check, with the method and its limits.`, 300);
 }
 function factsTable(p) {

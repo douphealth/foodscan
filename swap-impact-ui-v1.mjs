@@ -5,13 +5,13 @@
 import {METRICS,basisOK,reportedOK,nutritionEvidence,impactPeriods,confirmImpactBasis,projectionScale,PERIODS,PERIOD_DAYS,REFERENCE_INTAKE,RI_SOURCE,referenceShare,leadNutrient,sugarCubes,SUGAR_CUBE_G,SALT_TSP_G,gradeSteps} from './swap-impact-core-v1.mjs';
 import {SUGAR_SOURCE,sugarScale} from './daily-v98-core.mjs';
 import {TRACK_KEY,trackSwap,untrackSwap,validSwaps,swapId} from './swap-tracker-core-v1.mjs';
-import {parseProduct,dataQuality,validBarcode,ns23Kinds,photoSet,assessGrade} from './assets/domain-v118.mjs';
-import {compatibleFoods,discoveryFamily,sourceEvidenceIssues} from './assets/comparison-guards-v118.mjs';
-import {d as legacyFamily} from './assets/chunk-AHTU2MHF-v118.js';
-import {h as normalizeProfile,o as checkProfile} from './assets/chunk-TTXUOT36-v118.js';
-import {peekProduct} from './assets/chunk-BIWX2LG4-v118.js';
+import {parseProduct,dataQuality,validBarcode,ns23Kinds,photoSet,assessGrade} from './assets/domain-v119.mjs';
+import {compatibleFoods,discoveryFamily,sourceEvidenceIssues} from './assets/comparison-guards-v119.mjs';
+import {d as legacyFamily} from './assets/chunk-AHTU2MHF-v119.js';
+import {h as normalizeProfile,o as checkProfile} from './assets/chunk-TTXUOT36-v119.js';
+import {peekProduct} from './assets/chunk-BIWX2LG4-v119.js';
 import {detectMarket} from './prices/market-v83.mjs';
-import {marketCatalogue,snapshotUsable} from './assets/market-catalogue-v118.mjs';
+import {marketCatalogue,snapshotUsable} from './assets/market-catalogue-v119.mjs';
 const E={
   loading:'Checking product records…',
   retry:'Try again',
@@ -321,12 +321,13 @@ function cubesView(grams,u,numbers){
 export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,placement='compare',language='en'}){
  const inline=placement==='product', greek=language==='el', t=greek?G:E, v=V[greek?'el':'en'], u=U[greek?'el':'en'], locale=greek?'el-GR':'en-GB';
  const numbers=new Intl.NumberFormat(locale,{maximumFractionDigits:2});
- const labelNumbers=new Intl.NumberFormat(locale,{maximumFractionDigits:5});
+ // 112.0.1: one rule for every shown amount: two decimals below 1, one below 10, none from 10 on. Portions and limits stay as written (numbers).
+ const figures=[0,1,2].map(d=>new Intl.NumberFormat(locale,{maximumFractionDigits:d}));
  const axisFormat=new Intl.NumberFormat(locale,{maximumSignificantDigits:3,notation:'compact'});
  const axisNumber=n=>axisFormat.format(n);
  const dates=new Intl.DateTimeFormat(locale,{dateStyle:'medium'});
- const fmt=n=>n>0&&n<.01?'<'+numbers.format(.01):numbers.format(n);
- // Rounded for reading (2.0 kg, 252 g, 3.6 g, 0.23 g); the exact value is in the accessible text and the scorecard title.
+ const fmt=n=>n>0&&n<.01?'<'+numbers.format(.01):figures[Math.abs(n)<1?2:Math.abs(n)<10?1:0].format(n);
+ // The same for a change over time, with kilograms (2.0 kg, 252 g, 3.6 g, 0.23 g).
  const nice=(n,unit)=>{
   const a=Math.abs(n);
   if(a===0)return '0 '+unit;
@@ -410,7 +411,7 @@ export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,plac
      if(basisOK(p))continue;
      const box=add(el('div','fsi-verify-product'),el('strong','',p.name||p.barcode));
      const values=METRICS.filter(([k])=>typeof p.nutrition?.[k]==='number'&&Number.isFinite(p.nutrition[k])&&p.nutrition[k]>=0);
-     if(values.length)box.append(el('p','fsi-label-values',values.map(([k,en,gr,un])=>metricName(k)+': '+labelNumbers.format(p.nutrition[k])+' '+un).join(' · ')));
+     if(values.length)box.append(el('p','fsi-label-values',values.map(([k,en,gr,un])=>metricName(k)+': '+fmt(p.nutrition[k])+' '+un).join(' · ')));
      const buttons=el('div','fsi-verify-actions');
      for(const [unit,label] of [['g',v.verifyG],['ml',v.verifyML]]){
       const confirmed=confirmImpactBasis(p,unit);if(!confirmed)continue;
@@ -490,12 +491,12 @@ export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,plac
    const pairRow=el('div','fsi-sugar-pair');
    for(const [i,ev] of [left.sugars,right.sugars].entries()){
     const level=bands[i]?.level, label=el('div','fsi-band');
-    label.append(el('span','fsi-band-side',i?v.after:v.before),el('strong','',ev?labelNumbers.format(ev.value)+' g / 100 '+a.basis:u.notAvailable||'—'));
+    label.append(el('span','fsi-band-side',i?v.after:v.before),el('strong','',ev?fmt(ev.value)+' g / 100 '+a.basis:u.notAvailable||'—'));
     if(level)label.append(el('span','fsi-level fsi-level-'+level,u[level]));
     pairRow.append(label);
    }
    sugarCard.append(pairRow);
-   if(band)sugarCard.append(el('p','fsi-note',u.low+' ≤ '+fmt(band.low)+' g · '+u.high+' > '+fmt(band.high)+' g / 100 '+a.basis));
+   if(band)sugarCard.append(el('p','fsi-note',u.low+' ≤ '+numbers.format(band.low)+' g · '+u.high+' > '+numbers.format(band.high)+' g / 100 '+a.basis));
    if(!left.sugars||!right.sugars)sugarCard.append(el('p','fsi-note',u.missingSugar));
    else if(!bands.every(Boolean))sugarCard.append(el('p','fsi-note',u.notRated));
    sugarCard.append(el('p','fsi-note',u.total),el('p','fsi-note',u.scale));
@@ -577,10 +578,10 @@ export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,plac
     const focus=entries.find(x=>x.key===selected&&x.tone!=='missing');
     graph.className='fsi-graph fsi-tone-'+(focus?.tone||'missing');
     assumption.replaceChildren();
-    if(entries.length)assumption.append(el('span','fsi-pattern-tag',edited?u.pattern:u.example),el('strong','',fmt(amount)+' '+a.basis+' '+u.each+' · '+u.times(frequency)));
+    if(entries.length)assumption.append(el('span','fsi-pattern-tag',edited?u.pattern:u.example),el('strong','',numbers.format(amount)+' '+a.basis+' '+u.each+' · '+u.times(frequency)));
     for(const [i,p] of [left,right].entries()){
      const node=per100Nodes[i];if(!node)continue;
-     const ev=p[selected];node.textContent=ev?labelNumbers.format(ev.value)+' '+unitOf(selected)+' '+metricName(selected).toLowerCase()+' / 100 '+a.basis:'';
+     const ev=p[selected];node.textContent=ev?fmt(ev.value)+' '+unitOf(selected)+' '+metricName(selected).toLowerCase()+' / 100 '+a.basis:'';
     }
     renderScorecard(entries);renderTrack(entries);
     scorecard.hidden=!entries.length;
@@ -621,8 +622,8 @@ export async function mountImpact(panel,{baseCode,swapCode,local,localPeers,plac
     }
     live.replaceChildren(...parts);
     bars.replaceChildren(projectionChart(focus,period,unit,fmt,axisNumber,v,u));
-    foot.replaceChildren(el('strong','',u.perSwap(fmt(amount)+' '+a.basis,exact(focus.serving))));
-    evidenceRow.textContent=name+' / 100 '+a.basis+' · '+v.before+': '+labelNumbers.format(row.a.value)+' '+unit+' ('+kind(row.a)+') · '+v.after+': '+labelNumbers.format(row.b.value)+' '+unit+' ('+kind(row.b)+')';
+    foot.replaceChildren(el('strong','',u.perSwap(numbers.format(amount)+' '+a.basis,exact(focus.serving))));
+    evidenceRow.textContent=name+' / 100 '+a.basis+' · '+v.before+': '+fmt(row.a.value)+' '+unit+' ('+kind(row.a)+') · '+v.after+': '+fmt(row.b.value)+' '+unit+' ('+kind(row.b)+')';
    }
    draw();
    // Similar foods are optional context only. No background catalogue download or

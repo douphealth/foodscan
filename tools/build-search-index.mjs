@@ -13,7 +13,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { skeleton } from '../assets/market-catalogue-v118.mjs';
+import { skeleton } from '../assets/market-catalogue-v119.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), assets = path.join(here, '../assets'), dir = path.join(assets, 'greece-r20261208');
 export const FILE = path.join(assets, 'search-index-v118.json');
 export const qOf = (rec, extraPhoto) => (rec?.image_front_small_url || rec?.image_front_url || extraPhoto ? 4 : 0) + (/^[a-e]$/i.test(String(rec?.nutriscore_grade || '')) ? 2 : 0) + (String(rec?.brands || '').trim() ? 1 : 0);

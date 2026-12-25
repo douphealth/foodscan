@@ -2,8 +2,8 @@
  * comes from and the shopper's own label numbers), My Lens, a 3-product compare tray and a local backup.
  * Local-first: everything stays in this browser's localStorage, no tracking, no network. English and Greek.
  * Logic (and what was checked) lives in daily-v98-core.mjs; this file only draws it.
- * Uses the same engine module as the app (domain-v118.mjs), so grades match and the app's own translated messages are reused. */
-import { assessGrade, dataQuality, validBarcode, ns23Kinds } from './assets/domain-v118.mjs';
+ * Uses the same engine module as the app (domain-v119.mjs), so grades match and the app's own translated messages are reused. */
+import { assessGrade, dataQuality, validBarcode, ns23Kinds } from './assets/domain-v119.mjs';
 import { confirmedBasis, sugarScale, SUGAR_SOURCE, MAX_COMPARE, LENSES, num, r1, auditProduct, lensVerdict, computeStreak, parseBackup, BACKUP_KEY, gtin14, presetsFor, logEntry, dayIntake, LIMITS, progress, parseAmount, rememberPortion, AMOUNT_MIN, AMOUNT_MAX, labelCode, mergeLabel, provenance, weekPulse, listAdd, listRemove, gradeGain, listSummary, gtinCheckOk, weekReady, newestDailyRecord, compareMetricBest, equalAmountDifference, createRevisionTracker, createSnapshotIndex, priorityUpgrade, canWarmReport } from './daily-v98-core.mjs';
 import { detectMarket, setMarket, marketName, marketFlag, marketsSorted, dismissSuggestion } from './prices/market-v83.mjs';
 import { mountStudioHome, mountStudioSearch, enhanceStudioScanner } from './foodscan-studio-v1.mjs';
@@ -204,6 +204,7 @@ function lang() {
 }
 const isEl = () => lang() === 'el';
 const dec = v => (isEl() ? String(v).replace('.', ',') : String(v));   // Greek decimal comma
+const fig = v => { const a = Math.abs(v); return dec(Number(v.toFixed(a < 1 ? 2 : a < 10 ? 1 : 0))); };   // 112.0.1: the one rule for shown amounts (0.23, 3.6, 27)
 const tr = () => TX[lang()];
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const pad = n => String(n).padStart(2, '0');
@@ -343,9 +344,9 @@ function loadPriorityDeps() {
   if (priorityDeps || priorityDepsPending) return;
   priorityDepsPending = true;
   Promise.all([
-    import('./assets/comparison-guards-v118.mjs'),
-    import('./assets/chunk-AHTU2MHF-v118.js'),
-    import('./assets/chunk-TTXUOT36-v118.js')
+    import('./assets/comparison-guards-v119.mjs'),
+    import('./assets/chunk-AHTU2MHF-v119.js'),
+    import('./assets/chunk-TTXUOT36-v119.js')
   ]).then(([guards,food,profile]) => {
     priorityDeps = { ...guards, family: food.d, check: profile.o, normalize: profile.h };
     priorityDepsVersion++; schedule();
@@ -445,9 +446,9 @@ function wirePicker(root, p, done) {
 function intakeHtml(t, di, aboutOpen) {
   const el = isEl(), cells = [
     ['sugars', t.sugarsToday, null, 'g'],
-    ['salt', t.saltToday, LIMITS.salt, 'g', v => t.ofLimit(dec(v), LIMITS.salt, 'g')],
+    ['salt', t.saltToday, LIMITS.salt, 'g', v => t.ofLimit(fig(v), LIMITS.salt, 'g')],
     ['kcal', t.kcalToday, LIMITS.kcal, 'kcal', v => t.ofKcal(v, LIMITS.kcal)],
-    ['sat', t.satToday, LIMITS.sat, 'g', v => t.ofLimit(dec(v), LIMITS.sat, 'g')]
+    ['sat', t.satToday, LIMITS.sat, 'g', v => t.ofLimit(fig(v), LIMITS.sat, 'g')]
   ];
   /* 104: one dial per limit, always on screen (empty until an amount is logged) so Home opens on the day at a glance. The ring is the progress bar; "≥" marks a
    * total that is a lower bound because a logged food does not report that nutrient, and the sentence under the dials says which. */
@@ -457,12 +458,12 @@ function intakeHtml(t, di, aboutOpen) {
     if (k === 'sugars') {
       const low = di.missing[k] > 0;
       if (low) lows.push(t.lowerBound(t.nut[k], di.missing[k]));
-      const grams = v == null ? '—' : (low ? '≥ ' : '') + dec(v) + ' g';
+      const grams = v == null ? '—' : (low ? '≥ ' : '') + fig(v) + ' g';
       return `<div class="fs99-row fs104-tile fs104-tile--none"><span class="fs104-ring" aria-hidden="true"><b>g</b></span><span class="fs98-stat__k">${esc(name)}</span><span class="fs99-val">${esc(grams)}</span></div>`;
     }
     if (!pr) return `<div class="fs99-row fs104-tile fs104-tile--none"><span class="fs104-ring" aria-hidden="true"><b>—</b></span><span class="fs98-stat__k">${esc(name)}</span><span class="fs99-val">${esc(max)}</span></div>`;
     const low = di.missing[k] > 0; if (low) lows.push(t.lowerBound(t.nut[k], di.missing[k]));
-    return `<div class="fs99-row fs104-tile fs99-row--${pr.state}" data-fs-style="--p:${pr.bar}"><span class="fs104-ring fs99-meter" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(pr.pct, 100)}" aria-valuetext="${esc(`${text(v)} · ${pr.pct} % · ${t.state[pr.state]}`)}"><b>${pr.pct}<small>%</small></b></span><span class="fs98-stat__k">${esc(name)}</span><span class="fs99-val">${low ? '≥ ' : ''}${esc(`${k === 'kcal' ? Math.round(v).toLocaleString(el ? 'el' : 'en') : dec(v)} / ${k === 'kcal' ? lim.toLocaleString(el ? 'el' : 'en') : lim} ${unit}`)}</span></div>`;
+    return `<div class="fs99-row fs104-tile fs99-row--${pr.state}" data-fs-style="--p:${pr.bar}"><span class="fs104-ring fs99-meter" role="progressbar" aria-label="${esc(label)}" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${Math.min(pr.pct, 100)}" aria-valuetext="${esc(`${text(v)} · ${pr.pct} % · ${t.state[pr.state]}`)}"><b>${pr.pct}<small>%</small></b></span><span class="fs98-stat__k">${esc(name)}</span><span class="fs99-val">${low ? '≥ ' : ''}${esc(`${k === 'kcal' ? Math.round(v).toLocaleString(el ? 'el' : 'en') : fig(v)} / ${k === 'kcal' ? lim.toLocaleString(el ? 'el' : 'en') : lim} ${unit}`)}</span></div>`;
   }).join('');
   return `<div class="fs98-sec fs99-intake fs100-wide"><p class="fs98-sec__label">${esc(t.intakeTitle)}</p>
     <div class="fs99-rows fs104-dials">${rows}</div>
@@ -550,13 +551,13 @@ function weekHtml(t, log) {
   const peak = Math.max(1, ...wp.rows.map(r => r.sugars || 0));
   const days = wp.rows.map(r => {
     const d = new Date(`${r.day}T12:00:00`), pr = progress(r.sugars, peak);
-    const label = pr ? `${long.format(d)}: ${t.nut.sugars} ${dec(r.sugars)} g` : r.entries ? `${long.format(d)}: ${t.noAmount}` : long.format(d);
+    const label = pr ? `${long.format(d)}: ${t.nut.sugars} ${fig(r.sugars)} g` : r.entries ? `${long.format(d)}: ${t.noAmount}` : long.format(d);
     return `<li class="fs100-day${pr ? ' fs100-day--ok' : r.entries ? ' fs100-day--na' : ''}" role="img" aria-label="${esc(label)}" title="${esc(label)}"><i data-fs-style="height:${pr ? pr.bar : 0}%"></i><span aria-hidden="true">${esc(narrow.format(d))}</span></li>`;
   }).join('');
   const over = wp.rows.filter(r => (r.salt != null && r.salt > LIMITS.salt)).length;
   const bits = [t.weekLogged(wp.daysLogged)];
-  if (wp.avgSugars != null) bits.push(t.weekAvgSugar(dec(wp.avgSugars)));
-  if (wp.avgSalt != null) bits.push(t.weekAvgSalt(dec(wp.avgSalt)));
+  if (wp.avgSugars != null) bits.push(t.weekAvgSugar(fig(wp.avgSugars)));
+  if (wp.avgSalt != null) bits.push(t.weekAvgSalt(fig(wp.avgSalt)));
   if (over) bits.push(t.weekOver(over));
   return `<div class="fs98-sec fs100-week"><p class="fs98-sec__label">${esc(t.weekTitle)} <span class="fs100-hint">· ${esc(t.weekBars)}</span></p>
     <ul class="fs100-days">${days}</ul>
@@ -842,12 +843,12 @@ function renderProductTrust(view, code) {
   if (aud.n.sugars != null && dq?.state !== 'blocked' && confirmedBasis(p) && !p.nutritionEstimated) {
     const scale = sugarScale(p, ns23Kinds(p));
     const level = el ? { low: 'Χαμηλά', medium: 'Μέτρια', high: 'Υψηλά' } : { low: 'Low', medium: 'Medium', high: 'High' };
-    const number = aud.n.sugars.toLocaleString(el ? 'el' : 'en', { maximumFractionDigits: 3 });
+    const number = fig(aud.n.sugars);
     const text = number + (el ? ' g συνολικά σάκχαρα ανά 100 ' : ' g total sugars per 100 ') + unit;
     checks.push({ tone: scale?.level === 'high' ? 'warn' : scale?.level === 'low' ? 'good' : 'soft',
       text: scale ? level[scale.level] + ' · ' + text : text, sugarSource: !!scale });
   }
-  if (aud.n.salt != null) checks.push({ tone: aud.n.salt > 1.5 ? 'warn' : 'good', text: t.ctxSalt(r1(aud.n.salt), Math.round((aud.n.salt / 5) * 100), unit) });
+  if (aud.n.salt != null) checks.push({ tone: aud.n.salt > 1.5 ? 'warn' : 'good', text: t.ctxSalt(fig(aud.n.salt), Math.round((aud.n.salt / 5) * 100), unit) });
   if ([1, 2, 3, 4].includes(Number(p.nova))) checks.push({ tone: Number(p.nova) === 4 ? 'warn' : 'good', text: t.ctxNova(Number(p.nova)) });
 
   const lensIds = getLenses(), priorityChoice = localPriorityChoice(p, lensIds);
@@ -951,17 +952,17 @@ function openCompareModal() {
       <div class="fs98-head"><div><h2 class="fs98-title">${esc(t.cmpTitle)}</h2><p class="fs98-sub">${esc(t.cmpSub)}</p></div><button type="button" class="fs98-btn fs98-btn--sm" data-fs98-close-cmp>${esc(t.cmpClose)}</button></div>
       ${mixed ? `<p class="fs98-sub fs100-mixed" role="note">${esc(t.mixedBasis)}</p>` : ''}
       ${!mixed && list.some(x => !x.comparable) ? `<p class="fs98-sub" role="note">${esc(t.compareUncertain)}</p>` : ''}
-      ${sugarDelta != null ? `<p class="fs98-sub">${esc(t.equalSwap(dec(Math.abs(sugarDelta)), list[0].basis))}</p>` : ''}
+      ${sugarDelta != null ? `<p class="fs98-sub">${esc(t.equalSwap(fig(Math.abs(sugarDelta)), list[0].basis))}</p>` : ''}
       <div class="fs98-table-wrap"><table class="fs98-table">
         <thead><tr><th>${esc(t.colMetric)}</th>${list.map(x => `<th><a href="#/p/${esc(x.barcode)}">${esc(x.name)}</a>${x.brand ? `<br><small>${esc(x.brand)}</small>` : ''}<br><small class="fs100-basis">${esc(t.perBasis[x.basis] || (el ? 'Άγνωστη βάση' : 'Unknown basis'))}</small><br><button type="button" class="fs98-btn fs98-btn--sm" data-fs98-rm="${esc(x.barcode)}">${esc(t.cmpRemove)}</button></th>`).join('')}</tr></thead>
         <tbody>
           ${row(t.mGrade, x => ['', `<span class="fs98-grade fs98-grade--${esc(x.grade || 'U')}">${esc(x.grade || '—')}</span>`])}
           ${row(t.mNova, x => ['', x.nova != null ? `NOVA ${esc(x.nova)}` : '—'])}
           ${row(t.mKcal, x => [win(x.kcal, minKcal), x.kcal != null ? Math.round(x.kcal).toLocaleString(el ? 'el' : 'en') : '—'])}
-          ${row(t.mSugar, x => [win(x.sugars, minSugar), x.sugars != null ? `${dec(r1(x.sugars))} (${dec(r1(x.sugars / 4))})` : '—'])}
-          ${row(t.mProt, x => [win(x.protein, maxProt), x.protein != null ? dec(r1(x.protein)) : '—'])}
-          ${row(t.mFiber, x => [win(x.fiber, maxFiber), x.fiber != null ? dec(r1(x.fiber)) : '—'])}
-          ${row(t.mSalt, x => [win(x.salt, minSalt), x.salt != null ? x.salt.toLocaleString(el ? 'el' : 'en', { maximumFractionDigits: 3 }) : '—'])}
+          ${row(t.mSugar, x => [win(x.sugars, minSugar), x.sugars != null ? `${fig(x.sugars)} (${dec(r1(x.sugars / 4))})` : '—'])}
+          ${row(t.mProt, x => [win(x.protein, maxProt), x.protein != null ? fig(x.protein) : '—'])}
+          ${row(t.mFiber, x => [win(x.fiber, maxFiber), x.fiber != null ? fig(x.fiber) : '—'])}
+          ${row(t.mSalt, x => [win(x.salt, minSalt), x.salt != null ? fig(x.salt) : '—'])}
           ${active.length ? row(t.mLens, x => ['', `${active.filter(id => lensVerdict(id, x) === true).length}/${active.length}`]) : ''}
         </tbody>
       </table></div>
@@ -1044,7 +1045,7 @@ function ensureSwapButtons(view, code) {
 // Warm only the existing report module, not product data, while the scanner is
 // already ready. The normal router reuses the same URL; no new API requests.
 let warmScheduled = false;
-const REPORT_ENTRY = '/assets/chunk-4U25V521-v118.js';
+const REPORT_ENTRY = '/assets/chunk-4U25V521-v119.js';
 function scannerReady() {
   const cam = document.getElementById('cam');
   return !!(cam && !cam.paused && cam.readyState >= 2) || document.activeElement?.id === 'digits';

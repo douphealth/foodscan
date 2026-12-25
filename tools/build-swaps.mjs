@@ -11,8 +11,9 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 const here = path.dirname(fileURLToPath(import.meta.url)), dir = path.join(here, '../assets/greece-r20261208');
-const D = await import(pathToFileURL(path.join(here, '../assets/domain-v118.mjs')).href);
+const D = await import(pathToFileURL(path.join(here, '../assets/domain-v119.mjs')).href);
 const Q = await import(pathToFileURL(path.join(here, '../prices/quick-grade-v85.mjs')).href);
+const S = await import(pathToFileURL(path.join(here, '../assets/fs-shelf-v119.mjs')).href);
 const KIND = { general: 'g', beverage: 'b', water: 'w', cheese: 'c', fat: 'f' };
 const index = JSON.parse(fs.readFileSync(path.join(dir, 'index.json')));
 const IMG = /^https:\/\/images\.openfoodfacts\.org\/images\/products\/[\d/]+\/(front_[a-z]{2}\.\d+)\.(?:200|400)\.jpg$/;
@@ -35,6 +36,8 @@ export function build() {
       if (sweet) { grade = sweet.calc.grade; pts = sweet.calc.score; how = 'c'; }
       // a product whose grade the app itself holds back (impossible values, a record that contradicts itself) is never offered as the better choice
       if (D.assessGrade(p).status === 'withheld') continue;
+      // 112.0.1: nor one whose numbers do not agree with each other, or do not add up, also when the letter is the source's own
+      if (D.disagreements(p).length || S.doubts(p).length) continue;
       const kinds = D.ns23Kinds(p), q = Q.quickGrade(p, { alcohol: raw.nutriments?.alcohol_100g });
       if (!grade) { if (!(q.ok && q.letters.length === 1 && q.confidence === 'high')) continue; grade = q.letters[0]; pts = q.data?.score ?? null; how = 'c'; }
       const kind = kinds.kinds?.length ? kinds.kinds[0] : q.kinds?.[0] || Q.inferKinds(p).kinds[0];

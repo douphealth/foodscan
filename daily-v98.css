@@ -924,3 +924,6 @@ html[data-fs104-returning] #view .page.home .hero21 h1{font-size:clamp(1.75rem,6
 @media (prefers-reduced-motion: reduce) { .fs108-bar i, .fs108-ri__bar::after, .fs108-cubes i { animation: none; } .fs108-tab, .fs108-swap { transition: none; } }
 @media (forced-colors: active) { .fs108-bar i, .fs108-ri__bar::after { background: CanvasText; } .fs108-tab[aria-pressed="true"], .fs108-toggle[aria-pressed="true"] { outline: 2px solid Highlight; } .fs108-cubes i { background: Canvas; border-color: CanvasText; } }
 @media (min-width: 560px) { .fs108-swap { grid-template-columns: auto minmax(0, 1fr) auto; } .fs108-swap__a { grid-column: auto; } .fs108-toggle { flex: 0 0 auto; } }
+/* 112.0.1: tails. Where a name ends in a clipped line, the tails of p, g, y and ς were cut. Each gets a little room below, taken back by the margin, so nothing moves;
+   the room stays smaller than the distance to the accents of the hidden next line (needed: 0.63 - half the line height, in em). */
+.fs98-chip__txt,.fs99-li__n{padding-bottom:0.12em;margin-bottom:-0.12em}

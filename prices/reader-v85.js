@@ -157,7 +157,7 @@ let peersPromise = null; // the similar-products index, fetched only when a prod
 const peers = S => peersPromise || (peersPromise = fetch(PEERS_URL).then(r => (r.ok ? r.json() : null)).then(j => (j ? S.prepare(j) : null)).catch(() => null));
 // 89: the last step before "no grade": products that share the record's Open Food Facts categories (prices/swaps-v88.mjs categoryGrade)
 let swapsPromise = null;
-const swapsIndex = W => swapsPromise || (swapsPromise = fetch('/assets/swaps-off-csv-2026-12-08.json?v=108').then(r => (r.ok ? r.json() : null)).then(j => (j ? W.prepare(j) : null)).catch(() => null));
+const swapsIndex = W => swapsPromise || (swapsPromise = fetch('/assets/swaps-off-csv-2026-12-08.json?v=1121').then(r => (r.ok ? r.json() : null)).then(j => (j ? W.prepare(j) : null)).catch(() => null));
 async function categoryEstimate(D, Q, p, body) {
   const cats = body?.product?.categories_tags || []; if (!cats.length) return null;
   const W = await import('./swaps-v88.mjs'), prep = await swapsIndex(W); if (!prep) return null;
@@ -169,7 +169,7 @@ const inputsOf = p => { const n = p?.nutrition || {}; return { kj: n.kj ?? (n.kc
 async function loadQuick(code) {
   quick.set(code, { state: 'loading' });
   try {
-    const [D, Q, S] = await Promise.all([import('../assets/domain-v118.mjs'), import('./quick-grade-v85.mjs'), import('./similar-v86.mjs'), needGrade() || Promise.resolve()]);
+    const [D, Q, S, F] = await Promise.all([import('../assets/domain-v119.mjs'), import('./quick-grade-v85.mjs'), import('./similar-v86.mjs'), import('../assets/fs-shelf-v119.mjs'), needGrade() || Promise.resolve()]);
     const res = await fetch(`/api/product/${encodeURIComponent(code)}`, { headers: { accept: 'application/json' } });
     if (!res.ok) throw new Error('http ' + res.status);
     const body = await res.json(), p = D.parseProduct(body, code), a = D.assessGrade(p), alcohol = body?.product?.nutriments?.alcohol_100g;
@@ -177,7 +177,8 @@ async function loadQuick(code) {
     const modified = Number(body?.product?.last_modified_t) > 0 ? Number(body.product.last_modified_t) * 1000 : null, meta = { modified, snapshot: Boolean(body?.catalogueSnapshot) };
     // the app's own verdict always wins: a grade, or a grade held back for review, is never replaced by an estimate
     // 103: one exception: a drink whose published letter came from the table for solid foods and whose own letter is a range (fruit share or sweeteners not on record) gets the range
-    if (a.grade || (a.status === 'withheld' && !(a.wrongTable && a.drinkLetters))) { quick.set(code, { state: 'ready', ...meta, kind: 'none', q: { ok: false, reason: 'app-has-grade' } }); schedule(); return; }
+    // 112.0.1: no estimate from numbers that contradict each other or do not add up
+    if (a.grade || (a.status === 'withheld' && !(a.wrongTable && a.drinkLetters)) || D.disagreements(p).length || F.doubts(p).length) { quick.set(code, { state: 'ready', ...meta, kind: 'none', q: { ok: false, reason: 'app-has-grade' } }); schedule(); return; }
     let q = Q.quickGrade(p, { alcohol }), entry = { state: 'ready', ...meta, kind: q.ok ? 'quick' : 'none', q };
     if (!q.ok && (q.reason === 'exempt' || q.reason === 'excluded')) entry = { ...entry, kind: 'exempt', exempt: { why: q.why || 'other', inputs: inputsOf(p) } };
     else if (!q.ok && ['inputs-missing', 'too-uncertain', 'no-table'].includes(q.reason) && greekMarket(res)) {

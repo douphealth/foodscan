@@ -168,6 +168,12 @@ function per100(n, suffix) {
   if (out.salt === null && out.sodium !== null && !derived) out.salt = out.sodium / 400;
   return { values: out, converted, reconciled, energyNoise, sodiumDerived: derived };
 }
+/* 112.0.1: added sugar as the label states it. The database also writes its own guess from the ingredient list into this field (marked "~"), and a dated export carries no unit
+ * at all; "10 % of the daily value" is not grams either. Only a value in grams that somebody read from a pack may contradict the other numbers. */
+function addedSugarsSaid(n) {
+  if (!/^(?:k|m|µ|μ|mc|u)?g$/i.test(String(n["added-sugars_unit"] ?? "").trim()) || String(n["added-sugars_modifier"] ?? "").trim()) return null;
+  return nutrientNumber(n["added-sugars_100g"]);
+}
 function parseProduct(payload, requestedCode, now = Date.now()) {
   if (!payload || typeof payload !== "object" || payload.status === 0 || payload.status === "failure" || payload.result?.id === "product_not_found") return null;
   const p = payload.product;
@@ -225,6 +231,8 @@ function parseProduct(payload, requestedCode, now = Date.now()) {
     additivesCount: nutrientNumber(p.additives_n),
     additives: tags(p.additives_tags, 40).map((t2) => t2.replace(/^[a-z]{2}:/, "")),
     addedSugars: nutrientNumber(n["added-sugars_100g"]),
+    addedSugarsSaid: addedSugarsSaid(n),
+    kjGuessed: ["energy-kj_modifier", "energy_modifier"].some((k) => String(n[k] ?? "").trim() === "~"),
     qualityWarnings: tags(p.data_quality_errors_tags).filter((t2) => !/^foodscan:/i.test(t2) && !(total.reconciled && /energy-value-in-(?:kcal|kj)-does-not-match-value-in-(?:kj|kcal)|energy-value-in-kcal-does-not-match-value-computed/i.test(t2)) && !(total.energyNoise && /energy-value-in-(?:kcal|kj)-does-not-match-value-in-(?:kj|kcal)/i.test(t2))),
     energyReconciled: total.reconciled,
     pnns: text(p.pnns_groups_2, 60),
