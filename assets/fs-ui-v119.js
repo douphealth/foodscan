@@ -1,5 +1,5 @@
 /* Shared pieces of the 109 screens: words, numbers, the grade letter, food rows, "how much?", "put on the list". */
-import { c as html, b as raw, a as esc, g as on, i as toast, j as sheet, k as closeSheet, l as icon, d as paint } from './chunk-4O7IN74N-v119.js';
+import { c as html, b as raw, a as esc, g as on, i as toast, j as sheet, k as closeSheet, l as icon, d as draw } from './chunk-4O7IN74N-v119.js';
 import { b as lang } from './chunk-6K6QREZY-v119.js';
 import { l as assessRecord } from './chunk-2OB4V521-v119.js';
 import { gradeOwn } from './fs-fast-v119.mjs';
@@ -12,7 +12,7 @@ import { food } from './fs-art-v119.mjs';
 /* A record whose numbers do not look right (fs-shelf doubts) gives no letter: it was worked out from those numbers.
  * Numbers that only contradict each other (112.0.1, engine: disagreements) take away a letter we worked out; the source's own letter stays, with the same doubts beside it. */
 export function assess(p) { if (p?.own && (p.own.all || p.own.moved)) return gradeOwn(p); const a = assessRecord(p); let d = []; try { d = p?.nutrition ? doubts(p, familyOf(p)) : []; } catch {} return d.length && a.status !== 'exempt' ? { ...a, status: 'withheld', grade: null, doubts: d } : a.disagree ? { ...a, doubts: a.disagree } : a; }
-export { html, raw, esc, on, toast, sheet, closeSheet, icon, lang, paint };
+export { html, raw, esc, on, toast, sheet, closeSheet, icon, lang };
 
 /* Words: English first, Greek second. French, German, Spanish and Italian come from fs-words-v119.mjs (loaded only for them); a missing one shows English. */
 const more = {}; /* per language: a bundle hands out one language at a time, the source file all four */ const COL = { fr: 0, de: 1, es: 2, it: 3 };
@@ -23,7 +23,7 @@ const PLAIN = { 'Scan a barcode': 'Σκάναρε τον κωδικό', 'Look up
 let plain = false;
 export async function loadWords() { if (lang() === 'el' && !plain) { plain = true; try { Object.assign((await import('./chunk-BQKWV521-v119.js')).default, PLAIN); } catch {} } const l = lang(); if (l in COL && !more[l]) { try { more[l] = (await import('./fs-words-v119.mjs')).WORDS; } catch { more[l] = {}; } } }
 const said = (en, l) => { const w = more[l]?.[en]; return Array.isArray(w) ? w[COL[l]] : w; };
-const fill = (s, v) => v ? s.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? m) : s;
+const fill = (s, v) => v ? s.replace(/\{(\w+)\}/g, (m, k) => typeof v[k] === 'number' && v[k] % 1 ? num(v[k], 2) : v[k] ?? m) : s; /* 112.0.3: a bare 0.5 in a sentence follows the language too */
 export const s = (en, el, v) => fill(lang() === 'el' ? el : lang() in COL ? said(en, lang()) || en : en, v);
 /** New words of 110: Greek and English are complete; a language without the sentence yet shows English (qa/daily110 checks that nothing breaks). */
 export const u = (en, el, v) => s(en, el, v);
@@ -49,11 +49,18 @@ export const GRADE_WORD = g => ({ A: s('Good for every day', 'Καλό για κ
 export const badge = (g, size = '', est = false) => html`<span class="n-g ${size} ${g ? 'n-g-' + g : 'n-g-0'}" role="img" aria-label="${g ? `Nutri-Score ${g}${est ? ', ' + s('worked out from the label', 'υπολογισμένο από την ετικέτα') : ''}` : s('No grade', 'Χωρίς βαθμό')}">${g || '?'}</span>`;
 
 const big = u => String(u || '').replace(/\.200\.jpg$/, '.400.jpg');
-export const photo = (p, cls = '', { large = false, eager = false } = {}) => html`<span class="n-ph ${cls} ${p?.image ? '' : 'is-none'}">${p?.image ? html`<img src="${large ? big(p.image) : p.image}" alt="" ${eager ? raw('fetchpriority="high"') : raw('loading="lazy"')} decoding="async" referrerpolicy="no-referrer" crossorigin="anonymous">` : ''}${icon('barcode', 26)}</span>`;
-if (typeof document !== 'undefined') document.addEventListener('load', e => { if (e.target?.tagName === 'IMG') e.target.closest('.d-item__p')?.classList.add('is-in'); }, true);
-if (typeof document !== 'undefined') document.addEventListener('error', e => { const i = e.target; if (i?.tagName === 'IMG' && i.closest('.d-item__p')) { i.closest('.d-item__p').classList.add('is-bare'); i.remove(); } else if (i?.tagName === 'IMG' && i.closest('.n-ph')) { i.closest('.n-ph').classList.add('is-none'); i.remove(); } }, true);
+/* 112.0.3: the pictures come from outside and can take seconds. Until one is there (is-in, set below) its place shows the quiet box with the bars, never a white one. A picture the browser still
+ * has is there at once (paint). On the product's page the small one from the list stands there until the large one has come. */
+const came = new Set(), srcOf = (p, large) => (large && !came.has(big(p.image)) && came.has(p.image) ? [p.image, big(p.image)] : [large ? big(p.image) : p.image, '']);
+export const photo = (p, cls = '', { large = false, eager = false } = {}) => html`<span class="n-ph ${cls} ${p?.image ? '' : 'is-none'}">${p?.image ? html`<img src="${srcOf(p, large)[0]}" ${srcOf(p, large)[1] ? html`data-big="${srcOf(p, large)[1]}"` : ''} alt="" ${eager ? raw('fetchpriority="high"') : raw('loading="lazy"')} decoding="async" referrerpolicy="no-referrer" crossorigin="anonymous">` : ''}${icon('barcode', 26)}</span>`;
+const arrived = i => { i.closest('.d-item__p, .n-ph')?.classList.add('is-in'); if (i.closest('.n-ph')) { came.add(i.getAttribute('src')); if (i.dataset.big) { const n = new Image(); n.crossOrigin = 'anonymous'; n.referrerPolicy = 'no-referrer'; n.alt = ''; n.onload = () => i.replaceWith(n); n.src = i.dataset.big; i.removeAttribute('data-big'); } } };
+if (typeof document !== 'undefined') document.addEventListener('load', e => { if (e.target?.tagName === 'IMG') arrived(e.target); }, true);
+export const paint = (el, h) => { draw(el, h); for (const i of el.querySelectorAll?.('.n-ph > img') || []) if (i.complete && i.naturalWidth) arrived(i); return el; };
+/** The next smaller file of the same photo: 400, 200, 100; a photo nobody chose as the front has no 200. */
+export const smaller = u => { const m = /^(https:\/\/images\.openfoodfacts\.org\/.+?)(\/\d+)?\.(400|200)\.jpg$/.exec(String(u || '')); return m ? `${m[1]}${m[2] || ''}.${m[3] === '400' && !m[2] ? 200 : 100}.jpg` : ''; };
+if (typeof document !== 'undefined') document.addEventListener('error', e => { const i = e.target; if (i?.tagName === 'IMG' && i.closest('.d-item__p')) { i.closest('.d-item__p').classList.add('is-bare'); i.remove(); } else if (i?.tagName === 'IMG' && i.closest('.n-ph')) { const u = navigator.onLine && smaller(i.getAttribute('src')); if (u) { i.src = u; return; } i.closest('.n-ph').classList.remove('is-in'); i.closest('.n-ph').classList.add('is-none'); i.remove(); } }, true);
 export const title = p => p?.nameMissing || !p?.name ? s('Food {code}', 'Τρόφιμο {code}', { code: p?.barcode || p?.ref || '' }) : p.name;
-export const packOf = p => String(p?.quantity || '').replace(/\s*(?:℮|\be)\s*$/i, '');
+export const packOf = p => { const t = String(p?.quantity || '').replace(/\s*(?:℮|\be)\s*$/i, ''); return globalThis.__fsAmount?.(t) ?? t; };
 export const brandOf = p => String(p?.brand || '').split(',')[0].trim().replace(/^[a-z]{2}:(?=\S)/, '');
 
 const bare = t => String(t).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
@@ -69,8 +76,9 @@ export function packRow(p, { sub = '', flag = '', end = '', href, grade } = {}) 
 /* tiles are narrow: the food without how it was cooked */
 const TWO = { potato: ['Πατάτα', 'Potato'], lentils: ['Φακές', 'Lentils'], chickpeas: ['Ρεβίθια', 'Chickpeas'], beans: ['Φασόλια', 'Beans'], favabeans: ['Κουκιά', 'Broad beans'], egg: ['Αυγό', 'Egg'], yogurt: ['Γιαούρτι', 'Yogurt'], chicken: ['Κοτόπουλο', 'Chicken'], seabass: ['Λαβράκι', 'Sea bass'], salmon: ['Σολομός', 'Salmon'], cod: ['Μπακαλιάρος', 'Cod'], sardine: ['Σαρδέλες', 'Sardines'], anchovy: ['Γαύρος', 'Anchovy'], shrimp: ['Γαρίδες', 'Prawns'], beef: ['Μπιφτέκι', 'Beef patty'], pork: ['Χοιρινό', 'Pork'], rice: ['Ρύζι', 'Rice'], pasta: ['Μακαρόνια', 'Pasta'], milk: ['Γάλα', 'Milk'], beetroot: ['Παντζάρι', 'Beetroot'], bulgur: ['Πλιγούρι', 'Bulgur'] };
 export const freshShort = f => (TWO[f.id] ? s(TWO[f.id][1], TWO[f.id][0]) : freshName(f));
-export const freshName = f => (lang() === 'el' ? f.el : f.en), freshAmount = f => (lang() === 'el' ? f.lel : f.len);
-export const freshRow = (f, { end = '' } = {}) => html`<li class="n-row"><a class="n-row__go" href="#/f/${f.id}"><span class="n-ph n-ph--art">${raw(food(f.id, 44))}</span><span class="n-row__t"><b>${freshName(f)}</b><small>${freshAmount(f)} · ${f.amount} ${f.unit}</small></span></a>${end}</li>`;
+/* 112.0.3: in all six languages. The English name is the key of the other four in fs-words; an old note on the list, without a food behind it, keeps its own words. */
+export const freshName = f => s(f.en, f.el), freshAmount = f => s(f.len, f.lel);
+export const freshRow = (f, { end = '' } = {}) => html`<li class="n-row"><a class="n-row__go" href="#/f/${f.id}"><span class="n-ph n-ph--art">${raw(food(f.id, 44))}</span><span class="n-row__t"><b>${freshName(f)}</b><small>${freshAmount(f)} · ${num(f.amount)} ${f.unit}</small></span></a>${end}</li>`;
 export const addBtn = (kind, ref, name) => { const i = inShop(kind, ref), has = i && !i.done; return html`<button type="button" class="n-add ${has ? 'is-on' : ''}" data-act="n:list" data-kind="${kind}" data-ref="${ref}" aria-pressed="${String(!!has)}" aria-label="${has ? s('On your list: {name}', 'Στη λίστα: {name}', { name }) : s('Put on the list: {name}', 'Βάλε στη λίστα: {name}', { name })}">${icon(has ? 'check' : 'plus', 22)}</button>`; };
 
 /* what a tapped button refers to: the last products drawn */
@@ -97,7 +105,7 @@ let pending = null;
 export async function askEat(kind, ref, day = today(), first = null) {
   const f = kind === 'fresh' ? await freshOf(ref) : null, p = f ? null : known(ref); if (!f && !p) return;
   const F = p ? await import('./fs-answer-v119.js') : null, flag = F ? F.fullLine(p) : '', quiet = F ? F.answerIsOpen(p) : false;   // no ready portions for a food that somebody at home must not eat; an amount can still be written down
-  const opts = quiet ? [] : f ? [{ w: freshAmount(f), a: `${f.amount} ${f.unit}`, amount: f.amount }, { w: s('Half of that', 'Το μισό'), a: `${f.amount / 2} ${f.unit}`, amount: f.amount / 2 }, { w: s('Double', 'Διπλό'), a: `${f.amount * 2} ${f.unit}`, amount: f.amount * 2 }] : portions(p).map(o => ({ ...portionWord(o), amount: o.amount }));
+  const opts = quiet ? [] : f ? [{ w: freshAmount(f), a: `${num(f.amount)} ${f.unit}`, amount: f.amount }, { w: s('Half of that', 'Το μισό'), a: `${num(f.amount / 2)} ${f.unit}`, amount: f.amount / 2 }, { w: s('Double', 'Διπλό'), a: `${num(f.amount * 2)} ${f.unit}`, amount: f.amount * 2 }] : portions(p).map(o => ({ ...portionWord(o), amount: o.amount }));
   if (first && !quiet && !opts.some(o => o.amount === first)) opts.unshift({ w: `${num(first)} ${p?.basis === 'ml' ? 'ml' : 'g'}`, a: '', amount: first });
   pending = { f, p, day };
   sheet(s('How much?', 'Πόσο;'), html`<p class="n-mute">${f ? freshName(f) : title(p)}</p>${flag ? html`<div class="n-row__t">${flag}</div>` : ''}<div class="n-opts" ${quiet ? raw('hidden') : ''}>${opts.map(o => html`<button type="button" class="n-opt" data-act="n:ate" data-arg="${o.amount}"><b>${o.w}</b><span>${o.a}</span></button>`)}</div>

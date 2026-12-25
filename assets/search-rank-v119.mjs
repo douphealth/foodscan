@@ -70,6 +70,8 @@ const SAME = ['orange,πορτοκάλι,πορτοκαλιού', 'apple,μήλ�
 /** Makers people type wrongly. Used only for words the index does not have; the live search service does not correct long names itself. */
 export const BRANDS = 'activia,agrino,alpro,barilla,becel,belvita,ben jerrys,bonne maman,bounty,cadbury,campbells,cheerios,cheetos,chobani,coca cola,danone,delta,doritos,dodoni,evian,fage,fanta,ferrero,gerble,gullon,haribo,heinz,hellmanns,hersheys,hovis,innocent,jacobs,jordans,kelloggs,kikkoman,kinder,kitkat,knorr,kraft,lacta,lays,leibniz,lindt,lipton,lurpak,maltesers,mars,mcvities,milka,misko,mondelez,nabisco,nescafe,nesquik,nestle,nutella,ocean spray,olympos,oreo,papadopoulou,pepsi,philadelphia,president,pringles,quaker,quorn,ritter sport,schar,skippy,snickers,special k,sprite,tostitos,toblerone,tropicana,twix,twinings,uncle bens,walkers,weetabix,yoplait'.split(',');
 
+/** 112.0.3: the words above, for the spelling help (fs-spell). */
+export const CLAIM_WORDS = CLAIMS.flatMap(c => c[1].split(',')), SAME_WORDS = SAME.flatMap(g => g.split(','));
 const phr = s => ' ' + skeleton(s) + ' ', list = s => s.split(',').map(x => skeleton(x)).filter(Boolean);
 const kinds = KINDS.flatMap(k => k.words.map(w => ({ k, w: skeleton(w) }))).sort((a, b) => b.w.length - a.w.length);
 const claims = CLAIMS.flatMap(([id, words]) => words.split(',').map(w => ({ id, raw: fold(w), w: skeleton(w) }))).sort((a, b) => b.raw.length - a.raw.length);
@@ -124,10 +126,11 @@ export function createRanker(rows, flags = null) {
   /** every row that has the word, with how good the match is: 10 the word, 9 its other language, 6 its beginning */
   const find = (word, m = new Map()) => { const put = (l, s) => { for (const i of l || []) if ((m.get(i) || 0) < s) m.set(i, s); }; put(at.get(word), 10); for (const w of same.get(word) || []) if (w !== word) put(at.get(w), 9); if (word.length >= 4) for (const w of starts(word)) put(at.get(w), 6); return m; };
   const phrase = p => { const ws = p.split(' '); if (ws.length === 1) return at.get(p) || []; let l = null; for (const w of ws) { const s = new Set(at.get(w) || []); l = l ? l.filter(i => s.has(i)) : [...s]; if (!l.length) return []; } return l; };
-  function search(query, { country = '', loose = false } = {}) {
+  /** exact (112.0.3): the words as written, nothing corrected. */
+  function search(query, { country = '', loose = false, exact = false } = {}) {
     const u = understand(query), fixed = {}; if (u.text.length < 2) return { hits: [], understood: u, fixed };
     const groups = []; let nothing = false;
-    for (const w of u.words) { let m = find(w); if (!m.size) { const better = nearest(w, vocab); if (better) { fixed[w] = better; m = new Map([...find(better)].map(([i, s]) => [i, s - 3])); } } if (!m.size) nothing = true; groups.push(m); }
+    for (const w of u.words) { let m = find(w); if (!m.size && !exact) { const better = nearest(w, vocab); if (better) { fixed[w] = better; m = new Map([...find(better)].map(([i, s]) => [i, s - 3])); } } if (!m.size) nothing = true; groups.push(m); }
     let pool = null; const ks = new Map();
     if (u.kind) { const own = new Set(); for (const w of kindWords.get(u.kind.id)) for (const i of phrase(w)) { ks.set(i, own.has(i) ? 10 : 8); own.add(i); } for (const w of u.kindWord.length >= 4 && !u.kindWord.includes(' ') ? starts(u.kindWord) : []) for (const i of at.get(w)) if (!ks.has(i)) ks.set(i, 6);
       // the shelf the food is filed on counts too: "σπαγγέτι ολικής" is found by «μακαρόνια», a bread with an English name by «ψωμί»
@@ -147,7 +150,7 @@ export function createRanker(rows, flags = null) {
     hits.sort((a, b) => b.rank - a.rank || String(a.code).localeCompare(String(b.code))); // "σοκολάτα γάλακτος Lacta": the bar is called only "Lacta γάλακτος". The other words must all be there; the kind then only helps the order.
     // "85%" of a chocolate is the point of the question: when no food here has it, the live search is asked
     if (u.percent && Number(u.percent) >= 50 && !hits.some(x => x.text.includes(' ' + u.percent + ' '))) return { hits: [], understood: u, fixed };
-    if (!hits.length && !loose && u.kind && u.words.length) return search(query, { country, loose: true });
+    if (!hits.length && !loose && u.kind && u.words.length) return search(query, { country, loose: true, exact });
     return { hits, understood: u, fixed, loose };
   }
   return { search, words: at.size };

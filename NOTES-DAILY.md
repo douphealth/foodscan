@@ -1,6 +1,15 @@
-# FoodScan 112.0.2: notes for the next change
+# FoodScan 112.0.3: notes for the next change
 
-What people get and the way back: `RELEASE-112.0.2.md`.
+What people get and the way back: `RELEASE-112.0.3.md`.
+
+- **Spelling**: `assets/fs-spell-v119.mjs`. It only starts when a search finds three foods or fewer, and only takes words that stand in the lists of the app. `mended` in the answer = corrected and said so, `maybe` = only asked. The original spelling goes through with `exact`. After a change try γιαουτρι, yoghrt, nuttela, coca kola and a few right words, which must stay as typed.
+- **Pictures**: only `photo()` of `fs-ui` makes one. The frame is dark until the picture is complete (`is-in`); no white background behind a picture that is still on its way. Errors go through `smaller()`.
+- **Larger text**: `fit()` in `fs-home` moves the search form above the shelf when it would end under the bar. Sizes in rem; try 150 % and 200 % in the browser at 390 and 320 px.
+- **/challenge/ and /credits/**: English stands in the page, the other five in `assets/pages-v1/<page>-<language>.mjs`. A new sentence needs all five; a test compares them. The browser keeps these files for a year: a changed file needs a new name of the folder (pages-v2) in both pages and in `sw.js`.
+- **Numbers**: `globalThis.__fsLocale()` gives the language for figures, `globalThis.__fsAmount()` an amount; both are set by `chunk-6K6QREZY`. A field a person types in must read a comma and a dot.
+- **Names of the modules**: still v119. `/prices/` and `/challenge/` read some of them directly and may meet an older copy in the browser, so no module asks another for a name that 112.0.2 did not have.
+
+## From 112.0.2
 
 - **Numbers typed by hand**: `typed()`, `long()` and `wrongDigits()` of `assets/fs-digits-v119.mjs`, for every field that takes a barcode. Do not test the digits anywhere else.
 - **Back**: `go()` in `fs-app` gives every entry of the history a number (`history.state.fs`) and keeps the place of each in memory. A screen that rewrites its address must hand on `history.state`, never `null`. `fs-search` keeps its last answer for ten minutes.

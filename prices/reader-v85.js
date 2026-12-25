@@ -66,7 +66,7 @@ const load = async () => mods || (mods = Promise.all([import('./label-reader-v85
 let G = null, gLoading = false; // the grade card builder, loaded when a grade is first shown
 function needGrade() { if (!G && !gLoading) { gLoading = true; import('./grade-ui-v85.mjs').then(m => { G = m; schedule(); }).catch(() => { gLoading = false; }); } return G; }
 const num = s => { const n = Number(String(s ?? '').trim().replace(',', '.')); return String(s ?? '').trim() === '' || !Number.isFinite(n) || n < 0 ? null : n; };
-const show = n => (n == null ? '' : String(n));
+const show = n => (n == null ? '' : typeof n === 'number' && !(globalThis.__fsLocale?.() || 'en').startsWith('en') ? String(n).replace('.', ',') : String(n)); // 112.0.3: num() reads both signs
 
 function gradeNow(st, reader) {
   let v = { ...st.values };

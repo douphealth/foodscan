@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-foodscan-version="112.0.2">
+<html lang="en" data-foodscan-version="112.0.3">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
@@ -20,18 +20,21 @@
 <meta property="og:description" content="Product data from Open Food Facts under the Open Database License, and the other public sources FoodScan reads.">
 <meta property="og:url" content="https://food-scan.gearuptofit.com/credits/">
 <meta property="og:image" content="https://food-scan.gearuptofit.com/og.png">
+<script src="/assets/pages-v1/lang.js" data-page="credits"></script>
 <style>
-/* This page stands alone: no app script and no file of a generation, so a new release cannot break it. Colours as in the app (fs css). */
+/* This page stands alone: no app script and no file of a generation, so a new release cannot break it. Without the small script for the language it is complete in English. Colours as in the app (fs css). */
 :root{--bg:#F7F6EF;--card:#FFFDF7;--ink:#10231A;--soft:#45564C;--line:#DAE0D3;--brand:#0B6B43;--on:#FFF;--glow:#F6EBD3}
 @media (prefers-color-scheme:dark){:root{--bg:#0B140F;--card:#15221B;--ink:#EAF4EC;--soft:#B4C5BA;--line:#2A3B31;--brand:#6FE0A4;--on:#06281A;--glow:#1D2613}}
 *{box-sizing:border-box;margin:0}
 body{background:radial-gradient(60rem 26rem at 100% 0,var(--glow),transparent) no-repeat var(--bg);color:var(--ink);font:1.0625rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;-webkit-text-size-adjust:100%}
 a{color:var(--brand);font-weight:600;text-underline-offset:3px;overflow-wrap:anywhere}
 a:focus-visible{outline:3px solid var(--brand);outline-offset:3px;border-radius:6px}
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1080px;min-height:60px;margin:0 auto;padding:10px 16px}
+header{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;max-width:1080px;min-height:60px;margin:0 auto;padding:10px 16px}
 .home{display:inline-flex;align-items:center;gap:9px;min-height:44px;color:var(--ink);font-weight:760;text-decoration:none}
 .home img{display:block;border-radius:9px}
 .scan{display:inline-flex;align-items:center;min-height:46px;padding:0 16px;border-radius:15px;background:var(--brand);color:var(--on);font-weight:700;text-decoration:none}
+/* long words of another language and larger text: break inside the word before anything runs out of the page */
+main,section,ul{grid-template-columns:minmax(0,1fr);overflow-wrap:break-word;hyphens:auto}
 main{display:grid;gap:16px;max-width:760px;margin:0 auto;padding:16px 16px 48px}
 h1{font-size:2.1rem;line-height:1.1;font-weight:600;letter-spacing:-.02em}
 .lead{max-width:46ch;color:var(--soft);font-size:1.1rem}
@@ -45,55 +48,55 @@ ul{display:grid;gap:10px;padding-left:1.15rem}
 </style>
 </head>
 <body>
-<header><a class="home" href="/"><img src="/icon.svg" alt="" width="32" height="32">FoodScan</a><a class="scan" href="/#/scan">Scan</a></header>
+<header><a class="home" href="/"><img src="/icon.svg" alt="" width="32" height="32">FoodScan</a><a data-t="scan" class="scan" href="/#/scan">Scan</a></header>
 <main>
-<h1>Where the data comes from</h1>
-<p class="lead">FoodScan does not measure food. It reads what others have collected and published, and says whose work it is.</p>
+<h1 data-t="h1">Where the data comes from</h1>
+<p data-t="lead" class="lead">FoodScan does not measure food. It reads what others have collected and published, and says whose work it is.</p>
 
 <section>
-<h2>Products</h2>
-<p class="first">Product data from <a href="https://world.openfoodfacts.org">Open Food Facts</a>, made available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License (ODbL)</a>.</p>
-<p>Names, brands, ingredients, allergens and nutrition numbers are typed in by volunteers who hold the pack in their hands; Open Food Facts works out most of the Nutri-Score letters from them. FoodScan reads the live record when you open a product. Smaller extracts of the public export of December 2026 travel with the app, for search, for better choices and for places without a connection; the extract for Greece has its own <a href="/assets/greece-r20261208/ATTRIBUTION.txt">note about its origin</a>.</p>
-<p>A record can be old, incomplete or wrong. When its numbers do not agree with each other, FoodScan says so. The pack in your hand is always the one to trust.</p>
+<h2 data-t="products-h">Products</h2>
+<p data-t="products1" class="first">Product data from <a href="https://world.openfoodfacts.org">Open Food Facts</a>, made available under the <a href="https://opendatacommons.org/licenses/odbl/1-0/">Open Database License (ODbL)</a>.</p>
+<p data-t="products2">Names, brands, ingredients, allergens and nutrition numbers are typed in by volunteers who hold the pack in their hands; Open Food Facts works out most of the Nutri-Score letters from them. FoodScan reads the live record when you open a product. Smaller extracts of the public export of December 2026 travel with the app, for search, for better choices and for places without a connection; the extract for Greece has its own <a href="/assets/greece-r20261208/ATTRIBUTION.txt">note about its origin</a>.</p>
+<p data-t="products3">A record can be old, incomplete or wrong. When its numbers do not agree with each other, FoodScan says so. The pack in your hand is always the one to trust.</p>
 </section>
 
 <section>
-<h2>Photos of packs</h2>
-<p>By the contributors of Open Food Facts, under the <a href="https://creativecommons.org/licenses/by-sa/3.0/">Creative Commons Attribution-ShareAlike licence (CC BY-SA)</a>. The packs on the first page were cropped, made smaller and freed from their background. Names and logos on the packs belong to their owners.</p>
+<h2 data-t="photos-h">Photos of packs</h2>
+<p data-t="photos">By the contributors of Open Food Facts, under the <a href="https://creativecommons.org/licenses/by-sa/3.0/">Creative Commons Attribution-ShareAlike licence (CC BY-SA)</a>. The packs on the first page were cropped, made smaller and freed from their background. Names and logos on the packs belong to their owners.</p>
 </section>
 
 <section>
-<h2>Food without a barcode</h2>
-<p>Numbers for fruit, vegetables, meat, eggs and other fresh food come from <a href="https://fdc.nal.usda.gov/">FoodData Central</a> of the U.S. Department of Agriculture (SR Legacy). The page of such a food links to its record there.</p>
+<h2 data-t="fresh-h">Food without a barcode</h2>
+<p data-t="fresh">Numbers for fruit, vegetables, meat, eggs and other fresh food come from <a href="https://fdc.nal.usda.gov/">FoodData Central</a> of the U.S. Department of Agriculture (SR Legacy). The page of such a food links to its record there.</p>
 </section>
 
 <section>
-<h2>Prices</h2>
+<h2 data-t="prices-h">Prices</h2>
 <ul>
-<li><b>Everywhere:</b> <a href="https://prices.openfoodfacts.org/">Open Prices</a>, receipts and shelf photos collected by the Open Food Facts community, under the ODbL.</li>
-<li><b>Greece:</b> the price observatory of the Ministry of Development (<a href="https://posokanei.gov.gr/">posokanei.gov.gr</a>, read through the <a href="https://github.com/spyrosavl/posokanei">daily archive</a> of spyrosavl), older prices of <a href="https://e-katanalotis.gov.gr/">e-katanalotis</a>, and the public web shops of <a href="https://www.bazaar-online.gr/">Bazaar</a> and <a href="https://www.lidl.gr/">Lidl</a>.</li>
-<li><b>Sometimes:</b> the public page of a shop that a web search finds when you ask for a price.</li>
+<li data-t="prices1"><b>Everywhere:</b> <a href="https://prices.openfoodfacts.org/">Open Prices</a>, receipts and shelf photos collected by the Open Food Facts community, under the ODbL.</li>
+<li data-t="prices2"><b>Greece:</b> the price observatory of the Ministry of Development (<a href="https://posokanei.gov.gr/">posokanei.gov.gr</a>, read through the <a href="https://github.com/spyrosavl/posokanei">daily archive</a> of spyrosavl), older prices of <a href="https://e-katanalotis.gov.gr/">e-katanalotis</a>, and the public web shops of <a href="https://www.bazaar-online.gr/">Bazaar</a> and <a href="https://www.lidl.gr/">Lidl</a>.</li>
+<li data-t="prices3"><b>Sometimes:</b> the public page of a shop that a web search finds when you ask for a price.</li>
 </ul>
-<p>Each recorded price is shown with its source and its date. The price at the shelf decides.</p>
+<p data-t="prices-end">Each recorded price is shown with its source and its date. The price at the shelf decides.</p>
 </section>
 
 <section>
-<h2>What we write about ingredients and amounts</h2>
+<h2 data-t="write-h">What we write about ingredients and amounts</h2>
 <ul>
-<li><b>Ingredients and additives:</b> the <a href="https://www.efsa.europa.eu/en">European Food Safety Authority</a> (its opinions partly through <a href="https://europepmc.org/">Europe PMC</a>), the <a href="https://eur-lex.europa.eu/">law of the European Union</a>, the <a href="https://www.who.int/">World Health Organization</a> with its cancer agency IARC, and the <a href="https://www.nhs.uk/">NHS</a>. The app links the source beside each text.</li>
-<li><b>Grade:</b> the Nutri-Score method of 2023. <a href="/how/">How FoodScan uses it</a>.</li>
-<li><b>Little, medium, a lot:</b> the limits of the United Kingdom’s front-of-pack label.</li>
-<li><b>Share of a day:</b> the World Health Organization’s advice and the reference intakes of the EU label law.</li>
+<li data-t="write1"><b>Ingredients and additives:</b> the <a href="https://www.efsa.europa.eu/en">European Food Safety Authority</a> (its opinions partly through <a href="https://europepmc.org/">Europe PMC</a>), the <a href="https://eur-lex.europa.eu/">law of the European Union</a>, the <a href="https://www.who.int/">World Health Organization</a> with its cancer agency IARC, and the <a href="https://www.nhs.uk/">NHS</a>. The app links the source beside each text.</li>
+<li data-t="write2"><b>Grade:</b> the Nutri-Score method of 2023. <a href="/how/">How FoodScan uses it</a>.</li>
+<li data-t="write3"><b>Little, medium, a lot:</b> the limits of the United Kingdom’s front-of-pack label.</li>
+<li data-t="write4"><b>Share of a day:</b> the World Health Organization’s advice and the reference intakes of the EU label law.</li>
 </ul>
 </section>
 
 <section>
-<h2>Something is wrong?</h2>
-<p>Correct the product at <a href="https://world.openfoodfacts.org">Open Food Facts</a>. Everyone who uses the database gets the better record, FoodScan too.</p>
+<h2 data-t="wrong-h">Something is wrong?</h2>
+<p data-t="wrong">Correct the product at <a href="https://world.openfoodfacts.org">Open Food Facts</a>. Everyone who uses the database gets the better record, FoodScan too.</p>
 </section>
 
-<p class="out">None of these sources made FoodScan or recommends it. The app gives information from labels, not medical advice, and it cannot tell you that a food is safe for an allergy.</p>
-<p><a href="/">Open FoodScan</a> · <a href="/how/">Method and limitations</a></p>
+<p data-t="out" class="out">None of these sources made FoodScan or recommends it. The app gives information from labels, not medical advice, and it cannot tell you that a food is safe for an allergy.</p>
+<p data-t="end"><a href="/">Open FoodScan</a> · <a href="/how/">Method and limitations</a></p>
 </main>
 </body>
 </html>

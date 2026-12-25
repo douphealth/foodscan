@@ -39,12 +39,18 @@ export function renderHome(el) {
     <footer class="n-foot"><a href="/how/">${s('How the grade is worked out', 'Πώς βγαίνει ο βαθμός')}</a><a href="/credits/">${s('Where the data comes from', 'Από πού είναι τα δεδομένα')}</a><a href="/challenge/">${s('Food challenge', 'Πρόκληση τροφίμων')}</a><a href="https://gearuptofit.com/" target="_blank" rel="noopener">GearUpToFit.com</a>${guideLinks(['vegan', 'halfMarathon', 'keto', 'supplements'])}<p>${s('Free, no account. Information from labels, not medical advice. Food data: Open Food Facts (ODbL).', 'Δωρεάν, χωρίς λογαριασμό. Πληροφορίες από ετικέτες, όχι ιατρική συμβουλή. Δεδομένα: Open Food Facts (ODbL).')}</p></footer></div>`);
   wireUsual(() => { const b = el.querySelector('[data-usual]'); if (b) { paint(b, usualRows({ max: 4 })); fillFlags(b); } }); fillFlags(el);
   const first = firstShelf(el.querySelector('[data-first]'), { askAge });
-  const redo = () => { first(); const t = el.querySelector('[data-try]'); if (t) { paint(t, html`${tries()}`); fillFlags(t); } };
+  /* 112.0.3: with larger letters (the phone's or the app's own setting) the shelf is longer than the screen and the search stood under the bar at the bottom. Then the search comes first, really first, so that Tab and a screen reader meet it there too. */
+  const fit = () => {
+    const f = el.querySelector('.n-find'), w = el.querySelector('.f-wrap'), bar = document.querySelector('.n-dock'); if (!f || !w || f.contains(document.activeElement)) return; const is = f.nextElementSibling === w, large = parseFloat(getComputedStyle(document.documentElement).fontSize) > 17;
+    const end = (is ? w : f).getBoundingClientRect().bottom + (el.closest('#view') || el).scrollTop, up = large && end > (bar?.offsetHeight ? bar.getBoundingClientRect().top : innerHeight); if (up !== is) up ? w.before(f) : w.after(f); el.querySelector('.n-home')?.classList.toggle('is-up', up);
+  };
+  fit(); let wide = innerWidth; const turned = () => { if (innerWidth !== wide) { wide = innerWidth; fit(); } }; addEventListener('resize', turned);
+  const redo = () => { first(); fit(); const t = el.querySelector('[data-try]'); if (t) { paint(t, html`${tries()}`); fillFlags(t); } };
   on('me:save', () => { saveCopy(exportAll()); toast(s('Copy saved in your downloads', 'Το αντίγραφο είναι στις λήψεις σου')); });
   const heard = e => { if (['me', 'profile'].includes(e.detail)) redo(); }; addEventListener('fs:next', heard);
   el.querySelector('#hq')?.addEventListener('focus', () => import('./fs-find-v119.mjs').then(m => m.warmSearch(marketOf(profile()))).catch(() => {}), { once: true });   // only now is the country's search file fetched
   el.onsubmit = e => { if (!e.target.matches('[data-find]')) return; e.preventDefault(); const q = e.target.querySelector('input').value.trim(), d = typed(q); if (long(d)) location.hash = '#/p/' + d; else location.hash = q ? '#/s/' + encodeURIComponent(q) : '#/s/'; };
-  return () => { removeEventListener('fs:next', heard); el.onsubmit = null; };
+  return () => { removeEventListener('fs:next', heard); removeEventListener('resize', turned); el.onsubmit = null; };
 }
 export function askAge() {
   const m = cleanMe(me());

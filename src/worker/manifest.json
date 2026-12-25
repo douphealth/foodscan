@@ -30,7 +30,7 @@
   {
    "file": "src/domain/grade.js",
    "lines": 277,
-   "bytes": 29679
+   "bytes": 29755
   },
   {
    "file": "src/domain/allergens.js",
@@ -128,5 +128,5 @@
    "bytes": 14605
   }
  ],
- "sha256": "38bcc022366867377985588725e9dc709c57d129a70168ceb3449818ce48f473"
+ "sha256": "2630da88d0dc4733bea45fae4cf585ca024515a1fac30b2330c73de2bafdfa89"
 }

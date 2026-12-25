@@ -74,7 +74,7 @@ test('names that end in a clipped line have room for the tails of p, g and y', (
   }
 });
 test('credits: a page of its own without app script, linked from the first page before the script', () => {
-  const h = read('credits/index.html'), i = read('index.html'); assert.doesNotMatch(h, /<script/i); assert.doesNotMatch(h, /-v\d{3}\.|\/assets\/b-/, 'no file of a generation');
+  const h = read('credits/index.html'), i = read('index.html'); assert.deepEqual(h.match(/<script[^>]*>/gi), ['<script src="/assets/pages-v1/lang.js" data-page="credits">'], 'only the small script for the language (112.0.3); the text stands in the page'); assert.doesNotMatch(h, /-v\d{3}\.|\/assets\/b-/, 'no file of a generation');
   assert.match(h, /Product data from <a href="https:\/\/world\.openfoodfacts\.org">Open Food Facts<\/a>, made available under the <a href="https:\/\/opendatacommons\.org\/licenses\/odbl\/1-0\/">Open Database License \(ODbL\)<\/a>\./);
   for (const u of ['fdc.nal.usda.gov', 'prices.openfoodfacts.org', 'posokanei.gov.gr', 'e-katanalotis.gov.gr', 'bazaar-online.gr', 'lidl.gr', 'efsa.europa.eu', 'creativecommons.org/licenses/by-sa']) assert.ok(h.includes(u), u);
   for (const m of h.matchAll(/href="\/([^"#?]*)"/g)) assert.ok(m[1] === '' || fs.existsSync(path.join(ROOT, m[1])), m[1]);
@@ -83,5 +83,5 @@ test('credits: a page of its own without app script, linked from the first page 
 });
 test('README: the data source near the top, three releases named', () => {
   const r = read('README.md'), top = r.slice(0, 1400); assert.match(top, /Product data from \[Open Food Facts\]\(https:\/\/world\.openfoodfacts\.org\), made available under the \[Open Database License \(ODbL\)\]\(https:\/\/opendatacommons\.org\/licenses\/odbl\/1-0\/\)/);
-  assert.deepEqual([...new Set([...r.slice(0, 2600).matchAll(/\]\((RELEASE-[\d.]+\.md)\)/g)].map(m => m[1]))], ['RELEASE-112.0.2.md', 'RELEASE-112.0.1.md', 'RELEASE-112.0.0.md']); for (const f of ['RELEASE-112.0.1.md', 'credits/index.html']) assert.ok(fs.existsSync(path.join(ROOT, f)), f);
+  assert.deepEqual([...new Set([...r.slice(0, 2600).matchAll(/\]\((RELEASE-[\d.]+\.md)\)/g)].map(m => m[1]))], ['RELEASE-112.0.3.md', 'RELEASE-112.0.2.md', 'RELEASE-112.0.1.md']); for (const f of ['RELEASE-112.0.1.md', 'credits/index.html']) assert.ok(fs.existsSync(path.join(ROOT, f)), f);
 });

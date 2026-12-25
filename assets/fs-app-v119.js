@@ -11,7 +11,7 @@ import { c as pickLang, f as setLang, d as t } from './chunk-6K6QREZY-v119.js';
 import { html, raw, s, on, icon, paint, toast, sheet, closeSheet, lang, loadWords, empty, assess } from './fs-ui-v119.js';
 import { shop, applyBig, applyTheme } from './fs-store-v119.mjs';
 
-export const BUILD = 'foodscan-112.0.2'; // equals CACHE in sw.js
+export const BUILD = 'foodscan-112.0.3'; // equals CACHE in sw.js
 const page = () => import('./fs-product-v119.js'), EXAMPLE = '3168930010906', BESIDE = '5010029000016', demo = () => import('./chunk-OR7WUKMJ-v119.js').then(m => m.loadDemo()).then(d => ({ ...d, choice: p => { const x = p.barcode === EXAMPLE ? d.product(BESIDE) : null; return x ? { state: 'better', offers: [{ product: x, grade: assess(x).grade, step: 'clear' }], looked: 0 } : { state: 'no-comparison', offers: [], looked: 0 }; } }));
 const ROUTES = [
   [/^\/?$/, 'home', () => import('./fs-home-v119.js').then(m => el => m.renderHome(el))],

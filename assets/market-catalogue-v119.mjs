@@ -159,21 +159,27 @@ export function createCatalogue(fetcher=(...args)=>fetch(...args)){
    return index.rows.map(row=>{const norm=skeleton(row[1]+' '+row[2]);return {code:row[0],file:row[3],countries:row[4],text:' '+norm+' ',norm};});
   })();searchIndexes.set(m.revision,job);job.catch(()=>{if(searchIndexes.get(m.revision)===job)searchIndexes.delete(m.revision);});return job;
  }
+ /** 112.0.3: the words of the index and how many foods have each, for the spelling help; made the first time somebody mistypes. */
+ const vocabulary=new WeakMap();
+ function wordsIn(index){let v=vocabulary.get(index);if(!v){v=new Map();for(const x of index)for(const w of new Set(x.norm.split(' ')))if(w)v.set(w,(v.get(w)||0)+1);vocabulary.set(index,v);}return v;}
  /** Ranked, country-filtered, PAGED search over the whole index. 63.0: nothing that matches is dropped: the page is cut from the full ranking
   * (no five-shard / 80-hit ceiling), only that page's shards are fetched, and a shard that fails to load is reported (failedFiles, unavailable)
-  * instead of silently shrinking the list. */
- async function search(query,{country='greece',signal,limit=20,page=1}={}){
-  country=market(country);const text=skeleton(query),tokens=text.split(' ').filter(Boolean);
+  * instead of silently shrinking the list.
+  * 112.0.3: mend(words, count, found) is asked only when three foods or fewer have the words as written; it names other words, or null. None had them: the
+  * answer is for the other words and says so (mended). A few had them: they stay, and the answer only names the other words (maybe). */
+ async function search(query,{country='greece',signal,limit=20,page=1,mend}={}){
+  country=market(country);let text=skeleton(query),tokens=text.split(' ').filter(Boolean),mended=null,maybe=null;
   const size=Math.max(1,Math.min(30,Math.floor(Number(limit))||20)),pageNo=Math.max(1,Math.min(500,Math.floor(Number(page))||1));
   if(country!=='greece')return {products:[],partial:false,hasMore:false,total:0,page:pageNo,pageSize:size,catalogue:{status:'not_this_market',market:country||'any',datasetMarket:'greece'}}; // 101 (fix 8)
   if(text.length<2)return {products:[],partial:false,hasMore:false,total:0,page:pageNo,pageSize:size};
   if(!searchIndexes.size&&!early){early=Promise.resolve().then(()=>fetcher(SEARCH_URL));early.catch(()=>{});}
   const m=await manifest(signal,{allowExpired:true});const index=await waitFor(searchIndex(m,signal),signal);
+  const has=(x,list)=>{if(country&&x.countries&&!x.countries.includes('en:'+country))return false;for(const token of list)if(!(x.text.includes(' '+token+' ')||token.length>=4&&x.text.includes(' '+token)))return false;return true;};
+  if(mend){let found=0;for(const x of index)if(has(x,tokens)&&++found>3)break;
+   if(found<=3){const other=await mend(wordsIn(index),list=>{let n=0;for(const x of index)if((!country||!x.countries||x.countries.includes('en:'+country))&&list.every(w=>x.text.includes(' '+w+' ')))n++;return n;},found);if(other&&found)maybe=other;else if(other){mended=other;tokens=other.map(x=>x.w);text=tokens.join(' ');}}}
   const hits=[];
   for(const x of index){
-   if(country&&x.countries&&!x.countries.includes('en:'+country))continue;
-   let ok=true;for(const token of tokens){if(!(x.text.includes(' '+token+' ')||token.length>=4&&x.text.includes(' '+token))){ok=false;break;}}
-   if(!ok)continue;
+   if(!has(x,tokens))continue;
    // 106: relevance first (10-point steps); among equally relevant rows the complete records lead (q is at most 7), then the shorter text.
    hits.push({...x,rank:(x.norm.startsWith(text)?20:0)+(x.norm.includes(text)?10:0)+(x.q||0)-x.norm.length*.001});
   }
@@ -186,7 +192,7 @@ export function createCatalogue(fetcher=(...args)=>fetch(...args)){
   }
   const products=[];let unavailable=0;
   for(const x of slice){const shard=shards.get(x.file),raw=shard?.byRaw.get(keyOf(x.code));if(!raw){unavailable++;continue;}const p=parseOne(m,shard,raw);if(p&&listed(p,country))products.push(p);else unavailable++;}
-  return {products,partial:failed.length>0,recordMode:'dated-catalogue-record-v1',provider:'off-catalogue',source:'Open Food Facts catalogue snapshot',hasMore:pageNo*size<total,total,page:pageNo,pageSize:size,unavailable,catalogue:info(m,country,{matchingRecords:total,failedFiles:failed,status:failed.length?'partial':expired?'expired':'ready',expired})};
+  return {products,partial:failed.length>0,recordMode:'dated-catalogue-record-v1',provider:'off-catalogue',source:'Open Food Facts catalogue snapshot',hasMore:pageNo*size<total,total,page:pageNo,pageSize:size,unavailable,mended,maybe,catalogue:info(m,country,{matchingRecords:total,failedFiles:failed,status:failed.length?'partial':expired?'expired':'ready',expired})};
  }
  return {query,product,lists,search,manifest,stats:()=>({...counters,rawFiles:cache.size,normalizedShards:normalized.size}),clear:()=>{cache.clear();raws.clear();normalized.clear();searchRows.clear();searchIndexes.clear();}};
 }
