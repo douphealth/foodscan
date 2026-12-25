@@ -1,0 +1,1 @@
+import{a,b,c,d,e,f,g,h,i,j,k,l,m}from"./c-XKYLQCOP.js";export{d as BRANDS,e as CLAIM_WORDS,c as FLAG,b as KINDS,f as SAME_WORDS,k as createRanker,h as distance,j as flagsOf,l as liveQuery,i as nearest,m as rankRecords,a as skeleton,g as understand};
