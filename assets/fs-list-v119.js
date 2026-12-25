@@ -91,4 +91,4 @@ export async function renderList(el, { t = 'buy', codes = '', fresh = '', share 
   const heard = e => { if (e.detail === 'shop' && st.tab === 'buy' && !document.activeElement?.matches('#add')) list(); }; addEventListener('fs:next', heard);
   return () => { better.stop(); removeEventListener('fs:next', heard); el.oninput = el.onsubmit = null; };
 }
-const history_clean = () => { try { globalThis.history.replaceState(null, '', location.pathname + '#/choices'); } catch {} };
+const history_clean = () => { try { globalThis.history.replaceState(globalThis.history.state, '', location.pathname + '#/choices'); } catch {} };
