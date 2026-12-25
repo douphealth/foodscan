@@ -663,7 +663,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
  * different build, the page reloads itself if it is in the background or idle on a non-input route; otherwise it shows a
  * small refresh bar so a scan or typing is never interrupted. */
 // Must equal CACHE in sw.js.
-export const BUILD = 'foodscan-112.0.1';
+export const BUILD = 'foodscan-112.0.2';
 function updateBar() {
   if (document.querySelector('.fp75-update')) return;
   const bar = document.createElement('div'); bar.className = 'fp75-update'; bar.setAttribute('role', 'status');
