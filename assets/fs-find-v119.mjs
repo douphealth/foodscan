@@ -18,5 +18,6 @@ export function ask(job, data, { signal, ms = 15000 } = {}) {
 }
 /** A product is about to be shown: start the worker, load nothing else. */
 export const prepare = () => { start(); };
-/** Somebody touches the search field: fetch and open the country's foods now, so that the first answer is ready when the word is written. */
-export const warmSearch = country => { if (COUNTRIES.has(country)) ask('warm', { country }, { ms: 40000 }).catch(() => {}); };
+/** Somebody touches the search field: fetch and open the country's foods now, so that the first answer is ready when the word is written.
+ * 112.0.4: Greece too, whose index is a file of its own, and with the word so far (q) the files its first foods are in. Not on a phone that saves data. */
+export const warmSearch = (country, q = '') => { if (COUNTRIES.has(country)) q || ask('warm', { country }, { ms: 40000 }).catch(() => {}); else if (country === 'greece' && !navigator.connection?.saveData) import('./market-catalogue-v119.mjs').then(m => m.marketCatalogue.warm?.(q)).catch(() => {}); };

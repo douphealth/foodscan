@@ -3,7 +3,7 @@ import { typed, long } from './fs-digits-v119.mjs';
 import { j as history } from './chunk-JOUXBJOG-v119.js';
 import { html, raw, s, u, num, badge, photo, packRow, on, icon, paint, know, addBtn, sheet, title, toast } from './fs-ui-v119.js';
 import { me, profile, shop, entries, today, exportAll } from './fs-store-v119.mjs';
-import { dayTotals, limitsFor, cleanMe } from './fs-core-v119.mjs';
+import { dayTotals, limitsFor, cleanMe, searchWords } from './fs-core-v119.mjs';
 import { food, cube } from './fs-art-v119.mjs';
 import { usualRows, wireUsual } from './fs-usual-v119.js';
 import { rowLine, flagSlot, fillFlags } from './fs-answer-v119.js';
@@ -48,9 +48,11 @@ export function renderHome(el) {
   const redo = () => { first(); fit(); const t = el.querySelector('[data-try]'); if (t) { paint(t, html`${tries()}`); fillFlags(t); } };
   on('me:save', () => { saveCopy(exportAll()); toast(s('Copy saved in your downloads', 'Το αντίγραφο είναι στις λήψεις σου')); });
   const heard = e => { if (['me', 'profile'].includes(e.detail)) redo(); }; addEventListener('fs:next', heard);
-  el.querySelector('#hq')?.addEventListener('focus', () => import('./fs-find-v119.mjs').then(m => m.warmSearch(marketOf(profile()))).catch(() => {}), { once: true });   // only now is the country's search file fetched
+  /* only now is the country's search file fetched; at a short stop in the word (112.0.4), in Greece, also the files with its first foods, so that Enter shows them at once */
+  const hq = el.querySelector('#hq'), ready = q => import('./fs-find-v119.mjs').then(m => m.warmSearch(marketOf(profile()), q)).catch(() => {}); let pause = 0;
+  hq?.addEventListener('focus', () => ready(), { once: true }); hq?.addEventListener('input', () => { clearTimeout(pause); const q = hq.value.trim(); if (q.length > 2 && !typed(q)) pause = setTimeout(() => ready(searchWords(q)), 400); });
   el.onsubmit = e => { if (!e.target.matches('[data-find]')) return; e.preventDefault(); const q = e.target.querySelector('input').value.trim(), d = typed(q); if (long(d)) location.hash = '#/p/' + d; else location.hash = q ? '#/s/' + encodeURIComponent(q) : '#/s/'; };
-  return () => { removeEventListener('fs:next', heard); removeEventListener('resize', turned); el.onsubmit = null; };
+  return () => { clearTimeout(pause); removeEventListener('fs:next', heard); removeEventListener('resize', turned); el.onsubmit = null; };
 }
 export function askAge() {
   const m = cleanMe(me());

@@ -396,3 +396,15 @@ html[data-big] .b-kinds{grid-template-columns:repeat(2,minmax(0,1fr))}html[data-
    the room stays smaller than the distance to the accents of the hidden next line (needed: 0.63 - half the line height, in em). */
 .n-row__t b,.n-swap p b,.d-name small,.k-side b,.k-side small,.k-line p b,.d-better b,.gc-swap b{padding-bottom:.05em;margin-bottom:-.05em}.d-name>b{padding-bottom:.03em;margin-bottom:-.03em}
 .n-row__t small:not(.d-flag),.n-pro__top h1{padding-bottom:.06em;margin-bottom:-.06em}.n-duo__b b{padding-bottom:0.06em;margin-bottom:-0.06em}.d-item__p i b{padding-bottom:0.085em;margin-bottom:-0.085em}.gc .n-pro__top h1{padding-bottom:0.095em;margin-bottom:-0.095em}
+/* 112.0.4: small things that a thumb meets */
+.n-head{gap:12px}.d-rec :is(a,.n-lnk){position:relative}.d-rec :is(a,.n-lnk)::after{content:"";position:absolute;inset:-5px -6px}
+.d-body>*{flex-shrink:0}/* a long name of a better choice ran over the edge of its green box */
+@media (max-width:899px){#view .report__bar{width:calc(100% + 32px);max-width:none}}
+body.has-sheet #toast{bottom:auto;top:calc(12px + env(safe-area-inset-top))}
+@media (max-width:359px){.n-dock{grid-template-columns:72fr 58fr 84fr 88fr 52fr}.n-head .n-chip{padding-inline:12px}.d-bar{gap:6px;padding-inline:10px}.d-bar .n-btn{min-width:0;padding-inline:5px;gap:6px}.d-bar .d-dots{flex:0 0 48px}.d-cam header p{padding:7px 12px 8px;font-size:1rem}}
+/* a phone on its side: the two bars take less, and beside the camera there is room for the answer */
+@media (max-height:480px) and (orientation:landscape) and (max-width:899px){
+:root{--dock:50px}.n-top{height:50px}.n-dock{grid-template-columns:1fr 1fr 1.3fr 1.25fr .9fr;align-items:stretch}.n-dock a{flex-direction:row;gap:8px}.n-dock .n-dock__scan>span{width:40px;height:40px;margin:0;border-radius:14px;box-shadow:none}
+.d-scan{flex-direction:row}.d-cam{flex:1 1 46%;height:100%;min-height:0}.d-panel{flex:0 0 54%;max-height:none!important;margin:0;border-radius:0;justify-content:center}.no-cam .d-cam{flex:0 0 38%}.no-cam .d-panel{flex:1 1 62%}
+.has-items .d-shelf{height:96px}.is-one .d-item{width:84px}.is-one .d-item__p{--h:84px}.is-many .d-item__p,.is-many .is-best .d-item__p{--h:52px}.d-name>b{-webkit-line-clamp:2}.d-panel>.d-rail{min-height:50px;padding-block:6px 7px}.d-body{padding-top:12px}.d-bar{padding-block:6px calc(6px + env(safe-area-inset-bottom))}.d-bar .n-btn{min-height:48px}
+}

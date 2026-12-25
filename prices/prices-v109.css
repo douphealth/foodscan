@@ -25,3 +25,6 @@ body.fp-body.fp-body :is(.fp-market-select,.fp-logo,summary){min-height:44px}bod
 /* 110: contains / may contain / not known, for the visitor's own settings */
 .fp-body .fp-must{display:block;margin:8px 0;padding:10px 12px;border-radius:12px;background:var(--surface2);color:var(--ink);font-size:1rem;font-weight:650;line-height:1.35;overflow-wrap:anywhere}.fp-body .fp-must.is-stop{background:#FBE0DC;color:#8E1B14}.fp-body .fp-must.is-plain{font-weight:600}@media(prefers-color-scheme:dark){.fp-body .fp-must.is-stop{background:#4A1713;color:#FFC9C2}}
 .fp-body .fp-basketrow>div:first-child{min-width:0}
+/* 112.0.4: a phone zooms in on a field with letters under 16 px */
+body.fp-body.fp-body :is(input:not([type=checkbox],[type=radio]),select,textarea){font-size:max(1rem,16px)}
+.fp-body .fp-region>*{min-width:0;max-width:100%}

@@ -1,6 +1,14 @@
-# FoodScan 112.0.3: notes for the next change
+# FoodScan 112.0.4: notes for the next change
 
-What people get and the way back: `RELEASE-112.0.3.md`.
+What people get and the way back: `RELEASE-112.0.4.md`.
+
+- **Search, ready before Enter**: `warmSearch(country, words)` of `fs-find`. Six countries: their file, in the worker. Greece: `marketCatalogue.warm()`, first the index, with words also the part files of the first page. It must stay with files of the app: no `/api/` while somebody types.
+- **Files of the catalogue**: `settled()` reads five at a time; the time limit of one file is 10 seconds because more of them share the line.
+- **Messages at the bottom**: an action with `here: true` belongs to the page it was said on and goes with it. Never give that to an "Undo".
+- **On its side**: one block at the end of `fs-v119.css` (height up to 480, width up to 899). From 900 the wide layout is used.
+- **/challenge/**: its stylesheet has a number in the address (`?v=1124`), in the page and in `sw.js`.
+
+## From 112.0.3
 
 - **Spelling**: `assets/fs-spell-v119.mjs`. It only starts when a search finds three foods or fewer, and only takes words that stand in the lists of the app. `mended` in the answer = corrected and said so, `maybe` = only asked. The original spelling goes through with `exact`. After a change try γιαουτρι, yoghrt, nuttela, coca kola and a few right words, which must stay as typed.
 - **Pictures**: only `photo()` of `fs-ui` makes one. The frame is dark until the picture is complete (`is-in`); no white background behind a picture that is still on its way. Errors go through `smaller()`.

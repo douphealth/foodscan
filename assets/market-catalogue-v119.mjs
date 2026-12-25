@@ -11,6 +11,15 @@ export function snapshotUsable(p,now=Date.now()) {
  return p?.provenance==='off'&&!p.partial&&validBarcode(String(p.barcode||''))&&s?.provider==='openfoodfacts-daily-export'&&ageOK(s.exportedAt,now);
 }
 const abortError=()=>new DOMException('Aborted','AbortError');
+/** 112.0.4: five files at a time; the next one starts as soon as one is done (it was three, then the next three). While narrow() says so only two files share the line:
+ * the first rows of a list hang on them. Answers as Promise.allSettled does, in order. */
+const LANES=5;
+async function settled(list,job,signal,narrow=()=>false){
+ const out=new Array(list.length),extra=[];let next=0,wide=!narrow();const start=wide?LANES:2;
+ const lane=async()=>{while(next<list.length&&!signal?.aborted){const i=next++;try{out[i]={status:'fulfilled',value:await job(list[i])};}catch(reason){out[i]={status:'rejected',reason};}
+  if(!wide&&!narrow()){wide=true;for(let n=start;n<LANES;n++)extra.push(lane());}}};
+ await Promise.all(Array.from({length:start},lane));await Promise.all(extra);if(signal?.aborted)throw abortError();return out;
+}
 class CatalogueError extends Error{constructor(code,status=0){super(code);this.name='CatalogueError';this.code=code;this.status=status;}}
 function waitFor(task,signal){
  if(signal?.aborted)return Promise.reject(abortError());
@@ -49,7 +58,7 @@ export function createCatalogue(fetcher=(...args)=>fetch(...args)){
  function read(file){
   if(!/^(?:index|categories|search|codes-\d{2}|part-[a-z0-9-]+)\.json$/.test(file))return Promise.reject(new CatalogueError('catalogue_invalid_path'));
   if(cache.has(file)){counters.rawHits++;const hit=cache.get(file);cache.delete(file);cache.set(file,hit);return hit;}
-  const job=(async()=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
+  const job=(async()=>{const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),10000);
    try{counters.requests++;const res=await fetcher(ROOT+file,{signal:controller.signal});if(!res.ok)throw new CatalogueError(res.status===404?'catalogue_asset_missing':'catalogue_asset_unavailable',res.status);
     const text=await res.text();if(text.length>4*1024*1024)throw new CatalogueError('catalogue_asset_too_large');
     let data;try{data=JSON.parse(text);}catch{throw new CatalogueError('catalogue_asset_invalid');}
@@ -105,10 +114,9 @@ export function createCatalogue(fetcher=(...args)=>fetch(...args)){
  }
  async function rows(m,files,signal){
   const output=[],failed=[],paths=[...new Set(files)].filter(f=>m.shards[f]&&/^part-[a-z0-9-]+\.json$/.test(f));let loaded=0;
-  for(let i=0;i<paths.length;i+=3){if(signal?.aborted)throw abortError();
-   const results=await Promise.allSettled(paths.slice(i,i+3).map(f=>loadShard(m,f,signal)));
-   for(let j=0;j<results.length;j++){const result=results[j];if(result.status==='fulfilled'){loaded++;output.push(...result.value.products);}else{if(signal?.aborted)throw abortError();failed.push({file:paths[i+j],code:result.reason.code||'catalogue_asset_unavailable'});}}
-  }return {products:output,loaded,failed,requested:paths.length};
+  if(signal?.aborted)throw abortError();
+  (await settled(paths,f=>loadShard(m,f,signal),signal)).forEach((result,i)=>{if(result.status==='fulfilled'){loaded++;output.push(...result.value.products);}else{if(signal?.aborted)throw abortError();failed.push({file:paths[i],code:result.reason.code||'catalogue_asset_unavailable'});}});
+  return {products:output,loaded,failed,requested:paths.length};
  }
  const info=(m,country='',rest={})=>({status:'ready',count:m.productCount,exportedAt:m.exportedAt,source:m.source,revision:m.revision,market:country||'any',datasetMarket:'greece',marketCoverage:country&&country!=='greece'?'listed-subset':'greece-snapshot',...rest});
  async function query(plan,{country='greece',signal}={}){
@@ -162,18 +170,26 @@ export function createCatalogue(fetcher=(...args)=>fetch(...args)){
  /** 112.0.3: the words of the index and how many foods have each, for the spelling help; made the first time somebody mistypes. */
  const vocabulary=new WeakMap();
  function wordsIn(index){let v=vocabulary.get(index);if(!v){v=new Map();for(const x of index)for(const w of new Set(x.norm.split(' ')))if(w)v.set(w,(v.get(w)||0)+1);vocabulary.set(index,v);}return v;}
+ /** 111: the index is asked for together with the manifest. 112.0.4: read to its end at once, so that a warm start leaves nothing on the way. */
+ function askIndex(){if(searchIndexes.size||early)return;const job=early=Promise.resolve().then(()=>fetcher(SEARCH_URL)).then(async res=>{const text=res.ok?await res.text():'';return {ok:res.ok,json:async()=>JSON.parse(text)};});job.catch(()=>{if(early===job)early=null;});}
+ /** 112.0.4: somebody touches the search field, or stops for a moment in the middle of a word: what the answer will need is fetched now. Files of this app only, nothing is asked of the server's search. */
+ let warming=null;
+ async function warm(query='',{country='greece'}={}){
+  if(market(country)!=='greece')return;askIndex();read('index.json').catch(()=>{});warming?.abort();
+  // from four letters on the beginning of a word finds the word; a newer word stops the files of the one before that have not started
+  if(skeleton(query).split(' ').at(-1).length>3)await search(query,{country,signal:(warming=new AbortController()).signal,seen:()=>{}}).catch(()=>{});
+ }
  /** Ranked, country-filtered, PAGED search over the whole index. 63.0: nothing that matches is dropped: the page is cut from the full ranking
   * (no five-shard / 80-hit ceiling), only that page's shards are fetched, and a shard that fails to load is reported (failedFiles, unavailable)
   * instead of silently shrinking the list.
   * 112.0.3: mend(words, count, found) is asked only when three foods or fewer have the words as written; it names other words, or null. None had them: the
   * answer is for the other words and says so (mended). A few had them: they stay, and the answer only names the other words (maybe). */
- async function search(query,{country='greece',signal,limit=20,page=1,mend}={}){
+ async function search(query,{country='greece',signal,limit=20,page=1,mend,seen}={}){
   country=market(country);let text=skeleton(query),tokens=text.split(' ').filter(Boolean),mended=null,maybe=null;
   const size=Math.max(1,Math.min(30,Math.floor(Number(limit))||20)),pageNo=Math.max(1,Math.min(500,Math.floor(Number(page))||1));
   if(country!=='greece')return {products:[],partial:false,hasMore:false,total:0,page:pageNo,pageSize:size,catalogue:{status:'not_this_market',market:country||'any',datasetMarket:'greece'}}; // 101 (fix 8)
   if(text.length<2)return {products:[],partial:false,hasMore:false,total:0,page:pageNo,pageSize:size};
-  if(!searchIndexes.size&&!early){early=Promise.resolve().then(()=>fetcher(SEARCH_URL));early.catch(()=>{});}
-  const m=await manifest(signal,{allowExpired:true});const index=await waitFor(searchIndex(m,signal),signal);
+  askIndex();const m=await manifest(signal,{allowExpired:true});const index=await waitFor(searchIndex(m,signal),signal);
   const has=(x,list)=>{if(country&&x.countries&&!x.countries.includes('en:'+country))return false;for(const token of list)if(!(x.text.includes(' '+token+' ')||token.length>=4&&x.text.includes(' '+token)))return false;return true;};
   if(mend){let found=0;for(const x of index)if(has(x,tokens)&&++found>3)break;
    if(found<=3){const other=await mend(wordsIn(index),list=>{let n=0;for(const x of index)if((!country||!x.countries||x.countries.includes('en:'+country))&&list.every(w=>x.text.includes(' '+w+' ')))n++;return n;},found);if(other&&found)maybe=other;else if(other){mended=other;tokens=other.map(x=>x.w);text=tokens.join(' ');}}}
@@ -186,14 +202,14 @@ export function createCatalogue(fetcher=(...args)=>fetch(...args)){
   hits.sort((a,b)=>b.rank-a.rank||String(a.code).localeCompare(String(b.code)));
   const total=hits.length,slice=hits.slice((pageNo-1)*size,pageNo*size),expired=!ageOK(m.exportedAt);
   const files=[...new Set(slice.map(x=>x.file))].filter(f=>m.shards[f]),failed=[],shards=new Map();
-  for(let i=0;i<files.length;i+=3){
-   const settled=await Promise.allSettled(files.slice(i,i+3).map(f=>loadRaw(m,f,signal)));
-   settled.forEach((r,j)=>{if(r.status==='fulfilled')shards.set(files[i+j],r.value);else{if(signal?.aborted)throw abortError();failed.push({file:files[i+j],code:r.reason.code||'catalogue_asset_unavailable'});}});
-  }
+  /* 112.0.4: seen(products) gets the unbroken beginning of the page, once, when three or more foods are there and other files are still on their way */
+  const start=()=>{const out=[];for(const x of slice){const shard=shards.get(x.file),raw=shard?.byRaw.get(keyOf(x.code));if(!raw)break;const p=parseOne(m,shard,raw);if(p&&listed(p,country))out.push(p);}return out;};
+  const came=f=>{if(!seen||mended||maybe||signal?.aborted||shards.size>=files.length)return;const l=start();if(l.length>2){const tell=seen;seen=null;tell(l);}};
+  (await settled(files,async f=>{const shard=await loadRaw(m,f,signal);shards.set(f,shard);came();return shard;},signal,()=>Boolean(seen))).forEach((r,i)=>{if(r.status!=='fulfilled')failed.push({file:files[i],code:r.reason.code||'catalogue_asset_unavailable'});});
   const products=[];let unavailable=0;
   for(const x of slice){const shard=shards.get(x.file),raw=shard?.byRaw.get(keyOf(x.code));if(!raw){unavailable++;continue;}const p=parseOne(m,shard,raw);if(p&&listed(p,country))products.push(p);else unavailable++;}
   return {products,partial:failed.length>0,recordMode:'dated-catalogue-record-v1',provider:'off-catalogue',source:'Open Food Facts catalogue snapshot',hasMore:pageNo*size<total,total,page:pageNo,pageSize:size,unavailable,mended,maybe,catalogue:info(m,country,{matchingRecords:total,failedFiles:failed,status:failed.length?'partial':expired?'expired':'ready',expired})};
  }
- return {query,product,lists,search,manifest,stats:()=>({...counters,rawFiles:cache.size,normalizedShards:normalized.size}),clear:()=>{cache.clear();raws.clear();normalized.clear();searchRows.clear();searchIndexes.clear();}};
+ return {query,product,lists,search,warm,manifest,stats:()=>({...counters,rawFiles:cache.size,normalizedShards:normalized.size}),clear:()=>{cache.clear();raws.clear();normalized.clear();searchRows.clear();searchIndexes.clear();}};
 }
 export const marketCatalogue=createCatalogue();
