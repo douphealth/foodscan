@@ -1,6 +1,12 @@
-# FoodScan 112.0.1: notes for the next change
+# FoodScan 112.0.2: notes for the next change
 
-What people get and the way back: `RELEASE-112.0.1.md`.
+What people get and the way back: `RELEASE-112.0.2.md`.
+
+- **Numbers typed by hand**: `typed()`, `long()` and `wrongDigits()` of `assets/fs-digits-v119.mjs`, for every field that takes a barcode. Do not test the digits anywhere else.
+- **Back**: `go()` in `fs-app` gives every entry of the history a number (`history.state.fs`) and keeps the place of each in memory. A screen that rewrites its address must hand on `history.state`, never `null`. `fs-search` keeps its last answer for ten minutes.
+- **First screen on a phone**: the rules marked 112.0.2 at the end of `fs-v119.css` go by the height of the window. After a change of the first screen look at 390 x 844, 390 x 745, 390 x 664 and 360 x 740: the search field must stand above the bar.
+- **The sentence on the card**: `plainWhy()` in `fs-card`; it names only what the calculation gives points for.
+- **Names**: the modules of 112.0.2 keep the names v119. They are read only as part of the packed folder, which has a new address; the one that `/prices/` reads itself (`fs-words`) only got new sentences.
 
 - **Order of work**: change the modules `assets/*-v119.*` and `src/`, then `node build.mjs --update-manifest`, `node build.mjs`, and `tools/bundle.mjs` last. The next release that changes modules needs the names v120. Changed data under an old name needs a new `?v=`.
 - **Numbers that do not agree**: `disagreements(p)` in `src/domain/grade.js`, the same text in `assets/domain-v119.mjs` (a test compares them). It only marks or withholds; the older, harder checks are `doubts()` in `fs-shelf`. After a change of either: `tools/build-swaps.mjs`, then `tools/build-estimates.mjs`, then `--check` on both and on `build-peers`. `node tools/doubt-check.mjs 20` prints counts and examples.

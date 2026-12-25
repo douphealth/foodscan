@@ -9,6 +9,7 @@
  *   'nothing'        the file was read in full and no food in it passes
  *   'no-comparison'  the kind of food or its numbers are not known, or this kind is not collected for this country
  *   'unavailable'    the file could not be read (network, refusal, damaged): try again; never to be shown as "nothing better"
+ * With `rank` (fs-findable) the sort of food and how easy it is to find come first: a food nobody can find, or of another sort, is refused. `level` lets the same letter pass (the best of its kind).
  * Nothing here knows about allergens. For a person who avoids something `needsCheck` is true: read the full record first, and never call a food safe. */
 import { skeleton } from './search-rank-v119.mjs';
 import { kindOf, sameKind, sameProduct, trulyBetter, clearRecord, soldIn, HIGH, STEP, isDrink } from './better-rules-v119.mjs';
@@ -61,7 +62,7 @@ export function openFile(file, { market = '', group = '' } = {}) {
 }
 const words = s => new Set(String(s || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().match(/[\p{L}]{3,}/gu) || []);
 /** base: a parsed product or foodOf(...). watch: what this person watches, of 'sugars', 'salt', 'saturatedFat'. */
-export function choose(base, foods, { seen = Infinity, country = '', baseGrade = base?.grade || null, watch = [], avoids = false, max = 3 } = {}) {
+export function choose(base, foods, { seen = Infinity, country = '', baseGrade = base?.grade || null, watch = [], avoids = false, max = 3, rank = null, level = false } = {}) {
   const k = kindOf(base), n = base?.nutrition || {}, look = watch.filter(w => WATCH.includes(w)), t = isDrink(k.group) ? 'drink' : 'food', out = [], done = (state, extra = {}) => ({ state, group: k.group, offers: [], looked: foods.length, needsCheck: Boolean(avoids), ...extra });
   if (!k.group) return done('no-comparison', { reason: 'kind not known' });
   if (k.group === 'water' && !(n.sugars > 0.5)) return done('already-good');
@@ -70,13 +71,14 @@ export function choose(base, foods, { seen = Infinity, country = '', baseGrade =
   const high = look.filter(w => fin(n[w]) !== null && n[w] > HIGH[t][w]); if (baseGrade === 'A' && !high.length) return done('already-good');
   const mine = new Set((base.categories || []).slice(-5)), my = words(base.name), refused = {};
   for (const c of foods) {
-    const gain = LET.indexOf(baseGrade) - LET.indexOf(c.grade), no = why => { refused[why] = (refused[why] || 0) + 1; }; if (gain < 0 || (gain === 0 && !look.length)) { no('letter'); continue; } if (sameProduct(base, c)) { no('same product'); continue; } if (!sameKind(base, c).ok) { no('kind'); continue; } if (!soldIn(c, country).ok) { no('country'); continue; } if (!clearRecord(c).ok) { no('numbers'); continue; }
+    const gain = LET.indexOf(baseGrade) - LET.indexOf(c.grade), no = why => { refused[why] = (refused[why] || 0) + 1; }; if (gain < 0 || (level ? gain > 0 : gain === 0 && !look.length)) { no('letter'); continue; } if (sameProduct(base, c)) { no('same product'); continue; } if (!sameKind(base, c).ok) { no('kind'); continue; } if (!soldIn(c, country).ok) { no('country'); continue; } if (!clearRecord(c).ok) { no('numbers'); continue; }
+    const f = rank ? rank(c, k.group) : null; if (f && !f.like) { no('another sort'); continue; } if (f && !f.tier) { no('hard to find'); continue; }
     if (look.some(w => fin(c.nutrition[w]) === null || (fin(n[w]) !== null && c.nutrition[w] > n[w] + STEP[t][w] * 0.4) || c.nutrition[w] > HIGH[t][w])) { no('watched'); continue; }
-    const less = look.filter(w => fin(n[w]) !== null && n[w] - c.nutrition[w] >= STEP[t][w] && c.nutrition[w] <= n[w] * 0.7), b = trulyBetter(base, c, { baseGrade, grade: c.grade }); if (!b.ok && !less.length) { no('not truly better'); continue; } if (gain === 0 && !less.length) { no('letter'); continue; }
+    const less = look.filter(w => fin(n[w]) !== null && n[w] - c.nutrition[w] >= STEP[t][w] && c.nutrition[w] <= n[w] * 0.7), b = trulyBetter(base, c, { baseGrade, grade: c.grade }); const letters = !b.ok && f?.like === 2 && gain >= 2 && b.why === 'only the letter differs'; if (!b.ok && !less.length && !letters) { no('not truly better'); continue; } if (gain === 0 && !less.length && !level) { no('letter'); continue; }
     const near = mine.size ? c.categories.filter(x => mine.has(x)).length / mine.size : 0, name = [...words(c.name)].filter(x => my.has(x)).length;
-    out.push({ product: c, grade: c.grade, gain, step: gain >= 2 || less.length ? 'clear' : 'small', better: [...new Set([...b.better, ...less])], worse: b.worse, near, score: Math.min(gain, 3) * 1.5 + less.length * 1.5 + near * 4 + Math.min(name, 3) * 0.7 + b.better.length * 0.4 - b.worse.length + Math.min(2, Math.log10(1 + (c.scans || 0)) * 0.7) + homeOf(c.barcode, country) * 1.2 + (c.image ? 0.4 : 0) + (c.brand ? 0.4 : -0.6) });
+    out.push({ product: c, grade: c.grade, gain, ...(f ? { like: f.like, tier: f.tier } : {}), step: (gain >= 2 && !letters) || less.length ? 'clear' : 'small', better: [...new Set([...b.better, ...less])], worse: b.worse, near, score: Math.min(gain, 3) * 1.5 + less.length * 1.5 + near * 4 + Math.min(name, 3) * 0.7 + b.better.length * 0.4 - b.worse.length + Math.min(2, Math.log10(1 + (c.scans || 0)) * 0.7) + homeOf(c.barcode, country) * 1.2 + (c.image ? 0.4 : 0) + (c.brand ? 0.4 : -0.6) + (f?.fame || 0) });
   }
-  out.sort((a, b) => (a.step === b.step ? 0 : a.step === 'clear' ? -1 : 1) || b.score - a.score || String(a.product.barcode).localeCompare(String(b.product.barcode)));
+  out.sort((a, b) => (b.like || 0) - (a.like || 0) || (b.tier || 0) - (a.tier || 0) || (a.step === b.step ? 0 : a.step === 'clear' ? -1 : 1) || b.score - a.score || String(a.product.barcode).localeCompare(String(b.product.barcode)));
   const makers = new Set(), twins = new Set(), first = [], rest = []; for (const o of out) { const m = skeleton(o.product.brand), x = o.product.nutrition, twin = [x.kcal, x.sugars, x.saturatedFat, x.salt, x.protein].join(); if (twins.has(twin)) continue; twins.add(twin); (m && makers.has(m) ? rest : first).push(o); makers.add(m); } const offers = [...first, ...rest].slice(0, max);
   return offers.length ? done(offers[0].step === 'clear' ? 'better' : 'small-step', { offers }) : seen < 20 ? done('no-comparison', { reason: 'too few foods of this kind are collected here', refused }) : done('nothing', { refused });
 }
@@ -89,8 +91,9 @@ export const loader = (fetcher = globalThis.fetch, memo = new Map()) => async (p
   if (memo.has(path)) return memo.get(path); const r = await fetcher(path, { signal, headers: { accept: 'application/json' } }); if (r.status === 404 || (r.ok && !/json/i.test(r.headers.get('content-type') || ''))) return null; if (!r.ok) throw new Error('http ' + r.status);
   const j = await r.json(); memo.set(path, j); return j;
 };
-export async function findChoices(base, { country, load = loader(), signal, folder, ...o } = {}) {
+/** rank: null, or a promise of the function that says how alike and how easy to find a food is; it is read together with the file. */
+export async function findChoices(base, { country, load = loader(), signal, folder, rank = null, ...o } = {}) {
   const group = kindOf(base).group, none = (state, reason, retry = false) => ({ state, reason, retry, group, offers: [], looked: 0, needsCheck: Boolean(o.avoids) }); if (!group) return none('no-comparison', 'kind not known'); if (!MARKETS.includes(country)) return none('no-comparison', 'country not collected');
-  try { const file = await load(pathOf(country, group, folder), signal); if (file === null || file === undefined) return none('no-comparison', 'this kind is not collected for this country'); return choose(base, openFile(file, { market: country, group }), { country, ...o, seen: file.seen ?? Infinity }); }
+  try { const [file, how] = await Promise.all([load(pathOf(country, group, folder), signal), rank]); if (file === null || file === undefined) return none('no-comparison', 'this kind is not collected for this country'); return choose(base, openFile(file, { market: country, group }), { country, ...o, rank: how, seen: file.seen ?? Infinity }); }
   catch (e) { if (signal?.aborted) throw e; return none('unavailable', String(e?.message || e).slice(0, 80), true); }
 }

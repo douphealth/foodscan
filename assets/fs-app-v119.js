@@ -11,7 +11,7 @@ import { c as pickLang, f as setLang, d as t } from './chunk-6K6QREZY-v119.js';
 import { html, raw, s, on, icon, paint, toast, sheet, closeSheet, lang, loadWords, empty, assess } from './fs-ui-v119.js';
 import { shop, applyBig, applyTheme } from './fs-store-v119.mjs';
 
-export const BUILD = 'foodscan-112.0.1'; // equals CACHE in sw.js
+export const BUILD = 'foodscan-112.0.2'; // equals CACHE in sw.js
 const page = () => import('./fs-product-v119.js'), EXAMPLE = '3168930010906', BESIDE = '5010029000016', demo = () => import('./chunk-OR7WUKMJ-v119.js').then(m => m.loadDemo()).then(d => ({ ...d, choice: p => { const x = p.barcode === EXAMPLE ? d.product(BESIDE) : null; return x ? { state: 'better', offers: [{ product: x, grade: assess(x).grade, step: 'clear' }], looked: 0 } : { state: 'no-comparison', offers: [], looked: 0 }; } }));
 const ROUTES = [
   [/^\/?$/, 'home', () => import('./fs-home-v119.js').then(m => el => m.renderHome(el))],
@@ -54,6 +54,11 @@ function run(host) {
   applyTheme(); applyBig(); matchMedia('(prefers-color-scheme: dark)').addEventListener?.('change', applyTheme); const share = readShare(); imageFallback(); clicks();
   paint(host, html`<a class="n-skip" href="#view" data-act="go:skip">${t('Skip to content')}</a><header class="n-top"></header><main id="view" tabindex="-1"></main><nav class="n-dock" aria-label="${s('Main', 'Κύρια')}"></nav><div id="sheet" hidden></div><div id="toast" role="status" aria-live="polite"></div>`);
   const view = host.querySelector('#view'), bar = host.querySelector('.n-top'), dk = host.querySelector('.n-dock'); let first = true, route = 'home', stop = null, clean = null, moves = 0;
+  /* 112.0.2: Back returns to the line the person left. Each entry of the history carries a number (history.state.fs); the places are kept in memory only. */
+  const places = new Map(); let here = 0, stay = false;
+  const entry = () => { const n = history.state?.fs; if (n) return n; const k = Math.max(Date.now(), here + 1); try { history.replaceState({ ...history.state, fs: k }, ''); } catch {} return k; };
+  const settle = (y, signal) => { let over = false; const end = performance.now() + 4000; for (const e of ['wheel', 'touchstart', 'pointerdown', 'keydown']) addEventListener(e, () => { over = true; }, { passive: true, capture: true, signal });
+    (function step() { if (over || signal.aborted) return; view.scrollTop = y; if (Math.abs(view.scrollTop - y) > 2 && performance.now() < end) setTimeout(step, 50); })(); };
   const count = () => { const n = shop().filter(i => !i.done).length; for (const c of host.querySelectorAll('[data-count]')) { c.textContent = n > 99 ? '99+' : String(n); c.hidden = !n; c.setAttribute('aria-label', s('{n} to buy', '{n} για αγορά', { n })); } };
   const mark = () => { for (const a of host.querySelectorAll('[data-nav]')) a.dataset.nav === route ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'); };
   const chrome = () => { paint(bar, top()); paint(dk, dock()); count(); mark(); };
@@ -61,7 +66,8 @@ function run(host) {
   addEventListener('fs:next', count); addEventListener('storage', e => { if (e.key?.startsWith('foodscan:shop')) count(); });
 
   async function go({ keep = false } = {}) {
-    const w = where(); if (w === null) return; const [path, q = ''] = w.split('?'), query = new URLSearchParams(q); let hit = null, found = null;
+    const w = where(); if (w === null) return; const at = entry(), y = at !== here ? places.get(at) || 0 : 0; if (here) places.set(here, view.scrollTop); here = at;
+    const [path, q = ''] = w.split('?'), query = new URLSearchParams(q); let hit = null, found = null;
     for (const r of ROUTES) if ((hit = path.match(r[0]))) { found = r; break; }
     stop?.abort(); try { clean?.(); } catch {} const c = new AbortController(); stop = c; clean = null; if (!keep) closeSheet();
     const name = found ? found[1] : 'missing', later = !first; if (first) { first = false; visit(SEEN[name] || name, { shared: share.shared }); vitals(SEEN[name] || name); } else moves++;
@@ -74,7 +80,7 @@ function run(host) {
       const make = found ? await found[2](hit, query) : null; if (c.signal.aborted) return; clearTimeout(slow);
       if (!['compare', 'how'].includes(name) && !(name === 'product' && query.get('full') === '1')) old(false);
       if (!make) { swap(); paint(el, html`<div class="n-page">${empty(html`<span class="n-empty__i">${icon('search', 34)}</span>`, s('This page does not exist', 'Αυτή η σελίδα δεν υπάρχει'), '', html`<a class="n-btn n-btn--main" href="#/">${s('Go to the start', 'Πήγαινε στην αρχή')}</a>`)}</div>`); return; }
-      swap(); const done = await make(el, query, { signal: c.signal }); if (c.signal.aborted) { try { done?.(); } catch {} return; } clean = typeof done === 'function' ? done : null;
+      swap(); const done = await make(el, query, { signal: c.signal }); if (c.signal.aborted) { try { done?.(); } catch {} return; } clean = typeof done === 'function' ? done : null; if (y) settle(y, c.signal);
       if (later && !keep && !['scan', 'search'].includes(name)) { const h = el.querySelector('h1'); if (h) { h.setAttribute('tabindex', '-1'); h.focus({ preventScroll: true }); } }
     } catch (e) { clearTimeout(slow); if (c.signal.aborted) return; console.error(e); swap(); paint(el, html`<div class="n-page">${empty(html`<span class="n-empty__i">${icon('alert', 34)}</span>`, navigator.onLine ? s('Something went wrong', 'Κάτι πήγε στραβά') : s('You are offline', 'Δεν έχεις σύνδεση'), s('Your list and your foods are still here.', 'Η λίστα και τα τρόφιμά σου είναι εδώ.'), html`<button type="button" class="n-btn n-btn--main" data-act="reload">${s('Try again', 'Δοκίμασε ξανά')}</button>`)}</div>`); }
   }
@@ -84,7 +90,9 @@ function run(host) {
   addEventListener('pointerdown', e => { unlockAudio(); const c = e.target.closest?.('a[href^="#/p/"]')?.getAttribute('href').match(/^#\/p\/(\d{8,14})$/)?.[1]; if (c) { page().catch(() => {}); lookup(c).catch(() => {}); } }, { passive: true, capture: true });
   addEventListener('keydown', e => { if (e.isTrusted && ['Enter', ' '].includes(e.key)) unlockAudio(); });
   addEventListener('click', e => { const k = EVENT[e.target.closest?.('[data-act]')?.dataset.act]; if (k) track('action', { kind: k }); }, { capture: true, passive: true });
-  addEventListener('hashchange', () => go()); addEventListener('offline', () => toast(s('You are offline. Your list and foods you opened still work.', 'Χωρίς σύνδεση. Η λίστα και όσα άνοιξες λειτουργούν.'))); addEventListener('online', () => toast(s('Back online', 'Υπάρχει ξανά σύνδεση')));
+  addEventListener('hashchange', () => { const n = history.state?.fs; if (stay) { stay = false; if (n === here) return; }
+    if (n < here && document.body.classList.contains('has-sheet')) { closeSheet(); stay = true; history.forward(); return; }   // Back on a phone closes the open sheet first, as in every app
+    go(); }); addEventListener('offline', () => toast(s('You are offline. Your list and foods you opened still work.', 'Χωρίς σύνδεση. Η λίστα και όσα άνοιξες λειτουργούν.'))); addEventListener('online', () => toast(s('Back online', 'Υπάρχει ξανά σύνδεση')));
   chrome(); go();
 }
 

@@ -16,6 +16,8 @@ const FORM = {
 };
 export const WEAK = new Set([...Object.keys(FORM), 'croissant']);
 const said = (t, axis) => Object.keys(axis).filter(k => axis[k].test(t)), same = (a, b) => a.length === b.length && a.every(x => b.includes(x));
+/** Looser, for chocolate only and only when no food passes alike: the same sort of chocolate with the same things in it, though a record does not say whether it is a bar. */
+export function near(base, cand, group) { if (group !== 'chocolate') return false; const sort = p => said(fold(p.name), COCOA), s = sort(base), t = sort(cand), kinds = p => said(fold((p.categories || []).join(' ')), COCOA), x = s.length ? s : kinds(base), y = t.length ? t : kinds(cand); return x.length > 0 && same(x, y) && same(said(fold(base.name), INSIDE), said(fold(cand.name), INSIDE)) && !/date|bite|coated|κουβερτουρ/.test(fold(cand.name)); }
 /** true: this food may stand beside that one as something similar. Asked only for the kinds in WEAK. */
 export function alike(base, cand, group) {
   const a = text(base), b = text(cand); if (group === 'croissant') return same(said(a, { filled: /filled|chocol|cream|jam|γεμιστ|σοκολατ|cioccol|creme|cocoa/ }), said(b, { filled: /filled|chocol|cream|jam|γεμιστ|σοκολατ|cioccol|creme|cocoa/ }));

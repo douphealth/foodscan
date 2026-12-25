@@ -1,4 +1,5 @@
 /* Start: the shelf that follows the person (fs-first), the search, and for people who came back, what they left here. 111.1: the shelf is there for everybody; in 111.0 people who came back still got the picture of 110. */
+import { typed, long } from './fs-digits-v119.mjs';
 import { j as history } from './chunk-JOUXBJOG-v119.js';
 import { html, raw, s, u, num, badge, photo, packRow, on, icon, paint, know, addBtn, sheet, title, toast } from './fs-ui-v119.js';
 import { me, profile, shop, entries, today, exportAll } from './fs-store-v119.mjs';
@@ -35,14 +36,14 @@ export function renderHome(el) {
     ${old ? '' : html`<section><h2>${s('Or try one of these', 'Ή δοκίμασε ένα από αυτά')}</h2><ul class="n-try" data-try>${tries()}</ul>${credit()}</section>`}
     <section class="n-keep"><a class="n-line" href="/prices/">${icon('columns', 20)}<span>${s('Supermarket prices', 'Τιμές σούπερ μάρκετ')}</span>${icon('right', 18)}</a>${old ? html`<button type="button" class="n-line" data-act="me:save">${icon('bookmark', 20)}<span>${s('Save a copy', 'Κράτα αντίγραφο')}</span>${icon('right', 18)}</button>` : ''}</section>
     <section class="n-guides"><h2>${s('Good to read', 'Αξίζει να διαβάσεις')}</h2><div>${guideLines(['nutella', 'scanner', 'calculators', 'plan'])}</div></section>
-    <footer class="n-foot"><a href="/how/">${s('How the grade is worked out', 'Πώς βγαίνει ο βαθμός')}</a><a href="/challenge/">${s('Food challenge', 'Πρόκληση τροφίμων')}</a><a href="https://gearuptofit.com/" target="_blank" rel="noopener">GearUpToFit.com</a>${guideLinks(['vegan', 'halfMarathon', 'keto', 'supplements'])}<p>${s('Free, no account. Information from labels, not medical advice. Food data: Open Food Facts (ODbL).', 'Δωρεάν, χωρίς λογαριασμό. Πληροφορίες από ετικέτες, όχι ιατρική συμβουλή. Δεδομένα: Open Food Facts (ODbL).')}</p></footer></div>`);
+    <footer class="n-foot"><a href="/how/">${s('How the grade is worked out', 'Πώς βγαίνει ο βαθμός')}</a><a href="/credits/">${s('Where the data comes from', 'Από πού είναι τα δεδομένα')}</a><a href="/challenge/">${s('Food challenge', 'Πρόκληση τροφίμων')}</a><a href="https://gearuptofit.com/" target="_blank" rel="noopener">GearUpToFit.com</a>${guideLinks(['vegan', 'halfMarathon', 'keto', 'supplements'])}<p>${s('Free, no account. Information from labels, not medical advice. Food data: Open Food Facts (ODbL).', 'Δωρεάν, χωρίς λογαριασμό. Πληροφορίες από ετικέτες, όχι ιατρική συμβουλή. Δεδομένα: Open Food Facts (ODbL).')}</p></footer></div>`);
   wireUsual(() => { const b = el.querySelector('[data-usual]'); if (b) { paint(b, usualRows({ max: 4 })); fillFlags(b); } }); fillFlags(el);
   const first = firstShelf(el.querySelector('[data-first]'), { askAge });
   const redo = () => { first(); const t = el.querySelector('[data-try]'); if (t) { paint(t, html`${tries()}`); fillFlags(t); } };
   on('me:save', () => { saveCopy(exportAll()); toast(s('Copy saved in your downloads', 'Το αντίγραφο είναι στις λήψεις σου')); });
   const heard = e => { if (['me', 'profile'].includes(e.detail)) redo(); }; addEventListener('fs:next', heard);
   el.querySelector('#hq')?.addEventListener('focus', () => import('./fs-find-v119.mjs').then(m => m.warmSearch(marketOf(profile()))).catch(() => {}), { once: true });   // only now is the country's search file fetched
-  el.onsubmit = e => { if (!e.target.matches('[data-find]')) return; e.preventDefault(); const q = e.target.querySelector('input').value.trim(), d = q.replace(/\s/g, ''); if (/^(\d{8}|\d{12,14})$/.test(d)) location.hash = '#/p/' + d; else location.hash = q ? '#/s/' + encodeURIComponent(q) : '#/s/'; };
+  el.onsubmit = e => { if (!e.target.matches('[data-find]')) return; e.preventDefault(); const q = e.target.querySelector('input').value.trim(), d = typed(q); if (long(d)) location.hash = '#/p/' + d; else location.hash = q ? '#/s/' + encodeURIComponent(q) : '#/s/'; };
   return () => { removeEventListener('fs:next', heard); el.onsubmit = null; };
 }
 export function askAge() {
