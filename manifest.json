@@ -1,0 +1,126 @@
+{
+ "version": 80,
+ "built": "2026-12-26T09:10:15.792Z",
+ "shards": 64,
+ "observatoryById": {
+  "shards": 64,
+  "products": 0
+ },
+ "withCandidates": 1829,
+ "barcodes": 14749,
+ "withObservations": 10320,
+ "withEstimate": 11813,
+ "estimatesByClass": {
+  "A": 888,
+  "B": 2186,
+  "C": 2116,
+  "D": 1735,
+  "E": 4888
+ },
+ "sources": {
+  "posokanei": {
+   "snapshot": "2026-11-18",
+   "fetchedAt": "2026-11-18T18:44:15.745954+00:00",
+   "products": 1456,
+   "reference": 10334,
+   "date": "2026-11-18",
+   "ageDays": 38,
+   "stale": true
+  },
+  "bazaar": {
+   "snapshot": "2026-11-24",
+   "fetchedAt": "2026-11-24T14:02:35+00:00",
+   "products": 6291,
+   "lastCrawl": {
+    "date": "2026-12-26",
+    "status": "blocked",
+    "reason": "bot_verification"
+   }
+  },
+  "lidl": {
+   "snapshot": "2026-12-26",
+   "fetchedAt": "2026-12-26T09:10:03.801Z",
+   "products": 2607,
+   "lastCrawl": {
+    "date": "2026-12-26",
+    "status": "ok",
+    "products": 317
+   }
+  },
+  "ekatanalotis": {
+   "snapshot": "2026-06-16",
+   "products": 2701,
+   "historical": true
+  }
+ },
+ "estimator": {
+  "referenceItems": 13211,
+  "classes": {
+   "A": {
+    "n": 30,
+    "usable": true,
+    "lo": -0.528,
+    "hi": 0.092,
+    "medianAbsPctError": 24.8,
+    "within25pct": 57,
+    "within50pct": 97
+   },
+   "B": {
+    "n": 29,
+    "usable": true,
+    "lo": -0.53,
+    "hi": 0.301,
+    "medianAbsPctError": 25.2,
+    "within25pct": 45,
+    "within50pct": 90
+   },
+   "C": {
+    "n": 37,
+    "usable": true,
+    "lo": -0.795,
+    "hi": 0.752,
+    "medianAbsPctError": 36.2,
+    "within25pct": 32,
+    "within50pct": 62
+   },
+   "D": {
+    "n": 27,
+    "usable": true,
+    "lo": -0.631,
+    "hi": 1.126,
+    "medianAbsPctError": 23.8,
+    "within25pct": 52,
+    "within50pct": 74
+   },
+   "E": {
+    "n": 124,
+    "usable": true,
+    "lo": -1.265,
+    "hi": 0.67,
+    "medianAbsPctError": 37.9,
+    "within25pct": 34,
+    "within50pct": 58
+   }
+  },
+  "shownClasses": [
+   "A",
+   "B",
+   "C",
+   "D",
+   "E"
+  ],
+  "holdout": {
+   "E": {
+    "fit": 62,
+    "test": 62,
+    "coverage80": 82
+   }
+  },
+  "truthEvaluated": 123
+ },
+ "estimatorCarried": {
+  "from": "2026-12-23T20:29:44.807Z",
+  "reason": "4313 estimates, previous 11813",
+  "date": "2026-12-26"
+ }
+}
