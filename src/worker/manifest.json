@@ -89,13 +89,13 @@
   },
   {
    "file": "src/worker/prices.js",
-   "lines": 1757,
-   "bytes": 173551
+   "lines": 1769,
+   "bytes": 175015
   },
   {
    "file": "src/worker/webprices.js",
-   "lines": 527,
-   "bytes": 47910
+   "lines": 621,
+   "bytes": 58136
   },
   {
    "file": "src/worker/photo.js",
@@ -128,5 +128,5 @@
    "bytes": 14605
   }
  ],
- "sha256": "13df5588794898323cb9da187c6ff5dc8c9832e54b743da5d36737c61ef8d2a6"
+ "sha256": "2229285d7ae26f70ce22ca23b62dcbebd90b6f36484710628664909be7d3c7a1"
 }

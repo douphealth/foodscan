@@ -121,9 +121,23 @@ function fsWebProductBlock(text, title, code) {
 }
 /* 109: what a number next to the product is when it is NOT the price to pay now: a price per kg/litre/100 g, an old or recommended price,
  * a delivery charge, a free-delivery threshold or a bottle deposit. Matched on folded text (no accents, final sigma folded). */
-const FS_WEB_PER_UNIT_AFTER = /^\s*(?:€|eur(?!\p{L})|\$|£)?\s*(?:\/|ανα(?!\p{L})|per(?!\p{L})|το\s+κιλ)/u;
-const FS_WEB_PER_UNIT_BEFORE = /(?:ανα|per|τιμη\s+(?:κιλου|λιτρου|μοναδασ)|prix\s+(?:au|par)\s+(?:kilo|kg|litre)|kilopreis|grundpreis|unit\s+price|price\s+per)\s*(?:κιλο|kg|λιτρο|lt|l|100\s*(?:g|γρ|ml))?\s*:?\s*[€$£]?\s*$/u;
+const FS_WEB_PER_UNIT_AFTER = /^\s*(?:€|eur(?!\p{L})|\$|£|zł|pln(?!\p{L})|kr(?!\p{L})\.?|chf(?!\p{L}))?\s*(?:\/|ανα(?!\p{L})|per(?!\p{L})|το\s+κιλ|(?:l\s*\/\s*kg|kg|lt?)\s*\)|(?:za|pro|je|par|por|al|le|il|el)\s+(?:1\s*)?(?:kilo|kg|litre|litro|liter|l(?!\p{L})|100))/u;
+const FS_WEB_PER_UNIT_BEFORE = /(?:ανα|per|τιμη\s+(?:κιλου|λιτρου|μοναδασ)|prix\s+(?:au|par)\s+(?:kilo|kg|litre)|kilopreis|grundpreis|unit\s+price|price\s+per|cena\s+za|(?<!\d)(?:1|100)\s*(?:kg|l|lt|g|ml)\s*=)\s*(?:1\s*)?(?:κιλο|kg|λιτρο|lt|l|100\s*(?:g|γρ|ml))?\s*:?\s*[€$£]?\s*$/u;
 const FS_WEB_NOT_SELLING = /(?:αρχικη\s+τιμη|παλια\s+τιμη|προτεινομενη(?:\s+λιανικη)?(?:\s+τιμη)?|πριν|was|rrp|uvp|statt|instead\s+of|prix\s+barre|prezzo\s+consigliato|μεταφορικ\p{L}*|αποστολ\p{L}*|delivery|shipping|livraison|versand|spedizione|envio|ελαχιστη\s+παραγγελια|minimum\s+order|δωρεαν\s+(?:μεταφορικα|αποστολη)\s+(?:για|απο|ανω)|free\s+(?:delivery|shipping)\s+(?:over|from|above)|εγγυοδοσια|deposit|pfand)[^\d]{0,20}$/u;
+// 113.1: the lowest price of the last 30 days, which EU shops must print beside an offer, is not the price of today.
+const FS_WEB_LOWEST_30 = /(?<!\d)30\s*-?\s*(?:ημερ|dni|tag|jours|giorni|dias|dag|days)\p{L}*[^\d]{0,30}$/u;
+// 113.1: signs that the price beside them is an offer (it will change soon, so the daily job looks again earlier). Never used to accept a price.
+const FS_WEB_PROMO_NEAR = /~~|αρχικη\s+τιμη|original\s+price|pierwotna\s+cena|prix\s+initial|ursprunglicher\s+preis|prezzo\s+originale|precio\s+original|preco\s+original|παλια\s+τιμη|εκπτωση|(?<!\d)30\s*(?:ημερ|dni|tag|jours|giorni|dias|days)|[-−–]\s?\d{1,2}\s?%|statt|uvp|prix\s+barre|prezzo\s+consigliato/u, FS_WEB_PROMO_TITLE = /[-−–]\s?\d+(?:[.,]\d+)?\s?[€%]|προσφορα|δωρο|(?<![\p{L}\d])\d\s?\+\s?\d(?![\p{L}\d])/u;
+/* 113.1: WooCommerce shops print "2,10 € Original price was: 2,10 €. 1,49 € Current price is: 1,49 €". The first number is the old price (the words
+ * after it say so, and repeat the same number); before, such an offer was "two different prices" and gave nothing. "3,60 zł netto" is without VAT. */
+const FS_WEB_OLD_WORDS = "αρχικη τιμη ηταν|original price was|pierwotna cena|le prix initial etait|ursprunglicher preis war|il prezzo originale era|el precio original era|o preco original era";
+const FS_WEB_OLD_BEFORE = new RegExp(`(?:${FS_WEB_OLD_WORDS})[^\\d]{0,14}$`, "u"), FS_WEB_OLD_AFTER = new RegExp(`^\\s*(?:€|eur|£|gbp|zł|pln)?\\s*(?:${FS_WEB_OLD_WORDS})[^\\d]{0,14}(\\d+[.,]\\d{2})`, "u");
+const fsWebOldPrice = (value, before, after) => { const a = fsWebFold(after), m = a.match(FS_WEB_OLD_AFTER); return FS_WEB_OLD_BEFORE.test(fsWebFold(before)) || Boolean(m && Number(m[1].replace(",", ".")) === value) || /^\s*(?:€|eur|£|gbp|zł|pln)?\s*(?:netto|bez vat|excl\.? vat|ex\.? vat|zzgl)(?!\p{L})/u.test(a); };
+/** 113.1: the whole barcode in the ADDRESS of a product page (carrefour.fr/p/…-3228857000166) names the product as surely as in its text. */
+function fsWebCodeInPath(url, code) {
+  const digits = String(code || "").replace(/^0+/, ""); if (digits.length < 12) return false;
+  try { return new RegExp(`(?<![\\p{L}\\d])0*${digits}(?![\\p{L}\\d])`, "u").test(decodeURIComponent(new URL(url).pathname)); } catch { return false; }
+}
 /** Every place `price` is printed in `text`, as {at, end}. */
 function fsWebPriceSpots(price, text) {
   const [i, d] = price.toFixed(2).split(".");
@@ -135,8 +149,9 @@ function fsWebPriceSpots(price, text) {
 function fsWebSellingPriceSpot(block, s) {
   const rawBefore = block.slice(Math.max(0, s.at - 40), s.at), rawAfter = block.slice(s.end, s.end + 24);
   if (/~~[^~\d]{0,3}$/.test(rawBefore) && /^[^~\d]{0,4}~~/.test(rawAfter)) return false; // struck through
+  if (fsWebOldPrice(Number(block.slice(s.at, s.end).replace(/[^\d.,]/g, "").replace(",", ".")), rawBefore, block.slice(s.end, s.end + 70))) return false;
   const before = fsWebFold(rawBefore), after = fsWebFold(rawAfter);
-  return !FS_WEB_PER_UNIT_AFTER.test(after) && !FS_WEB_PER_UNIT_BEFORE.test(before) && !FS_WEB_NOT_SELLING.test(before);
+  return !FS_WEB_PER_UNIT_AFTER.test(after) && !FS_WEB_PER_UNIT_BEFORE.test(before) && !FS_WEB_NOT_SELLING.test(before) && !FS_WEB_LOWEST_30.test(before);
 }
 /** 109: the price must be printed as a selling price in the product's own part of the page. Before, any equal number anywhere on the page was
  *  enough: a delivery charge, a per-kg price, an old struck-through price or another product's price passed the check. */
@@ -203,7 +218,7 @@ function fsWebVerifyOffers(raw, pages, q, now = new Date()) {
   for (const o of Array.isArray(raw) ? raw : []) {
     const url = String(o?.url || ""), text = byUrl.get(url);
     const price = Number(o?.price), currency = String(o?.currency || "").toUpperCase();
-    if (!text || !(price > 0.05 && price < 1000)) continue;
+    if (!text || !(price > 0.05 && price < 500)) continue; // 113.1: a shop printed 999 € for a jar it does not price yet
     const currencies = q.currencies?.length ? q.currencies : null;
     if (!/^[A-Z]{3}$/.test(currency) || (currencies && !currencies.includes(currency))) continue;
     if (!["barcode", "exact"].includes(o?.match) || o?.inStock === false) continue;
@@ -216,17 +231,18 @@ function fsWebVerifyOffers(raw, pages, q, now = new Date()) {
     if (!block || !block.replace(/\s/g, "").includes(pack.replace(/\s/g, ""))) continue;
     if (o.match === "exact" && !fsWebIdentityMatches(title, q)) continue;
     if (q.quantity && (!fsWebPackKey(q.quantity) || fsWebPackKey(q.quantity) !== fsWebPackKey(pack))) continue;
-    if (o.match === "barcode" && !new RegExp(`(?<!\\d)0*${q.code.replace(/^0+/, "")}(?!\\d)`).test(block)) continue;
+    if (o.match === "barcode" && !new RegExp(`(?<!\\d)0*${q.code.replace(/^0+/, "")}(?!\\d)`).test(block) && !fsWebCodeInPath(url, q.code)) continue;
     if (!q.quantity && o.match !== "barcode") continue;
     if (!fsWebPriceEvidence(price, block, pack)) continue;
     const availability = fsWebStock(block);
     if (availability === "out_of_stock") continue;
     const host = new URL(url).hostname.replace(/^www\./, "");
+    const promo = FS_WEB_PROMO_TITLE.test(fsWebFold(title)) || fsWebPriceSpots(price, block).some(s => fsWebSellingPriceSpot(block, s) && FS_WEB_PROMO_NEAR.test(fsWebFold(block.slice(Math.max(0, s.at - 80), s.end + 80))));
     const offer = {
       retailer: String(o?.retailer || host).slice(0, 80), price: Math.round(price * 100) / 100, currency, url,
       inStock: availability === "in_stock" ? true : null, availability, match: o.match, productTitle: String(o?.productTitle || "").slice(0, 140),
       packSize: String(o?.packSize || "").slice(0, 40), checkedAt: now.toISOString(),
-      countryCode: q.market, countryEvidence: String(o.countryEvidence || "").slice(0, 180), evidenceVersion: 3,
+      countryCode: q.market, countryEvidence: String(o.countryEvidence || "").slice(0, 180), evidenceVersion: 3, ...(promo ? { promo: true } : {}),
     };
     const prev = out.get(host);
     if (!prev || offer.price < prev.price) out.set(host, offer);
@@ -327,14 +343,15 @@ Answer with ONE JSON object and nothing else: {"offers":[{"url":string,"retailer
  *    struck-through old prices and other products' prices further down are ignored; two different candidates make it ambiguous and it is skipped.
  * Then fsWebVerifyOffers checks it again exactly like a model's answer (price on the page, title and pack on the page, barcode on the page, country).
  * A page that says the item is sold out is dropped by the verifier (inStock false). */
-const FS_WEBCLAW_BLOCK = /(^|[./])b2b\.|skroutz\.|bestprice\.|shopflix\.|kotsovolos\.|public\.gr|openfoodfacts|e-katanalotis|posokanei/i;
-async function fsWebclaw(env, path, body, signal) {
+const FS_WEBCLAW_BLOCK = /(^|[./])b2b\.|skroutz\.|bestprice\.|shopflix\.|eydo\.|supersave\.pt|guidaspesa\.|wholesale|kotsovolos\.|public\.gr|openfoodfacts|e-katanalotis|posokanei/i;
+async function fsWebclaw(env, path, body, signal, meter) {
   // one slow shop page must not stall a lookup: each request has its own limit (default 20 s) on top of the caller's
   const own = AbortSignal.timeout(Number(env.FS_WEBCLAW_TIMEOUT_MS) || 20000), both = signal && typeof AbortSignal.any === "function" ? AbortSignal.any([signal, own]) : signal || own;
   const r = await fetch(`${env.WEBCLAW_BASE || "https://api.webclaw.io/v1"}${path}`, {
     method: "POST", signal: both, headers: { Authorization: `Bearer ${env.WEBCLAW_API_KEY}`, "Content-Type": "application/json", Accept: "application/json" }, body: JSON.stringify(body),
   });
   if (!r.ok) throw new Error(`webclaw_${r.status}`);
+  if (meter) meter.credits = (meter.credits || 0) + 1; // 113.1: every answered call is one credit (measured 31 Dec 2026)
   return JSON.parse(await limitedText(r, 8e6)); // 108.6: capped read
 }
 const fsWebPlain = md => String(md || "").replace(/!\[[^\]]*\]\([^)]*\)/g, " ").replace(/\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[ \t]+/g, " ").replace(/ /g, " ");
@@ -342,9 +359,21 @@ const fsWebPlain = md => String(md || "").replace(/!\[[^\]]*\]\([^)]*\)/g, " ").
  *  snippets show whether a page carries the barcode. Step 2: only results of a shop of the shopper's country whose snippet, title or address contains
  *  THIS barcode (and that are not trade, comparison or nutrition sites) are scraped, at most FS_WEBCLAW_SCRAPES (default 3). A product that no page
  *  carries costs one search and nothing more. Returns the pages that can be read, in the shape fsWebVerifyOffers expects. */
-async function fsWebclawSearch(env, q, signal) {
+async function fsWebclawRead(env, p, signal, meter) {
+  const doc = await fsWebclaw(env, "/scrape", { url: p.url, formats: ["markdown"] }, signal, meter);
+  const text = fsWebPlain(doc?.markdown || doc?.data?.markdown || "").slice(0, 20000);
+  return text && !FS_WEB_INJECTION.test(text) ? { url: p.url, title: String(doc?.metadata?.title || p.title || ""), site: String(doc?.metadata?.site_name || ""), text } : null;
+}
+/** 113.1: a page where this product was found before is read again directly: 1 credit, not a search plus its pages (2 to 4). The same rules decide
+ *  whether its price counts. An address that is no longer allowed is left out. */
+async function fsWebclawKnown(env, q, urls, signal, meter) {
+  const ok = [...new Set(urls)].filter(url => { try { return /^https:\/\//.test(url) && !FS_WEB_BLOCK.test(url) && !FS_WEBCLAW_BLOCK.test(url) && fsWebDomainCountry(url) === q.market; } catch { return false; } }).slice(0, 2);
+  const pages = await Promise.all(ok.map(url => fsWebclawRead(env, { url }, signal, meter).catch(() => null)));
+  return pages.filter(Boolean);
+}
+async function fsWebclawSearch(env, q, signal, meter) {
   const lang = FS_WEB_LANG[q.market] || "en", code = q.code.replace(/^0+/, ""), has = new RegExp(`(^|\\D)0*${code}(\\D|$)`);
-  const data = await fsWebclaw(env, "/search", { query: code, country: q.market.toLowerCase(), lang, num_results: Math.max(3, Math.min(10, Number(env.FS_WEBCLAW_RESULTS) || 10)), scrape: false }, signal);
+  const data = await fsWebclaw(env, "/search", { query: code, country: q.market.toLowerCase(), lang, num_results: Math.max(3, Math.min(10, Number(env.FS_WEBCLAW_RESULTS) || 10)), scrape: false }, signal, meter);
   const picks = [];
   for (const it of Array.isArray(data?.results) ? data.results : []) {
     let url = String(it?.url || ""); try { const u = new URL(url); for (const k of [...u.searchParams.keys()]) if (/^(srsltid|utm_|gclid|fbclid)/.test(k)) u.searchParams.delete(k); url = u.toString(); } catch { continue; }
@@ -355,27 +384,35 @@ async function fsWebclawSearch(env, q, signal) {
   const pages = [];
   const chosen = picks.slice(0, Math.max(1, Math.min(5, Number(env.FS_WEBCLAW_SCRAPES) || 3)));
   const scrape = async p => {
-    try {
-      const doc = await fsWebclaw(env, "/scrape", { url: p.url, formats: ["markdown"] }, signal);
-      const text = fsWebPlain(doc?.markdown || doc?.data?.markdown || "").slice(0, 20000);
-      if (text && !FS_WEB_INJECTION.test(text)) pages.push({ url: p.url, title: String(doc?.metadata?.title || p.title), site: String(doc?.metadata?.site_name || ""), text });
-    } catch {}
+    try { const page = await fsWebclawRead(env, p, signal, meter); if (page) pages.push(page); } catch {}
   };
   if (env.FS_WEBCLAW_SERIAL) for (const p of chosen) await scrape(p); // the batch: one request at a time per lookup (webclaw answers "busy" to bursts)
   else await Promise.all(chosen.map(scrape)); // a shopper waiting: in parallel
   return pages;
 }
-/** The euro amounts of a text with their positions; per-kg/litre/100 g prices and struck-through ones are left out.
+/* 113.1: how each currency is printed. Before, only euro amounts were read, so a paid search in Britain or Poland could never give a price. */
+const FS_WEB_MONEY = { EUR: "€|EUR", GBP: "£|GBP", PLN: "zł|PLN", SEK: "kr|SEK", NOK: "kr|NOK", DKK: "kr|DKK", CHF: "CHF|Fr\\.", CZK: "Kč|CZK", RON: "lei|RON", USD: "\\$|USD", CAD: "\\$|CAD", AUD: "\\$|AUD" };
+/* 113.1: countries where a paid barcode search can pay off, tried with real barcodes on 31 December 2026 (3 to 8 each): local shops print the barcode,
+ * under an address of that country, in a currency that is read here. Not the US (its shops are .com, which proves no country), the Netherlands or Austria (no hits). */
+const FS_WEBCLAW_MARKETS = "GR CY FR IT ES DE BE PT IE GB PL";
+function fsWebclawMarket(env, q) {
+  const list = String(env?.FS_WEB_MARKETS || FS_WEBCLAW_MARKETS).toUpperCase().split(/[\s,]+/);
+  return list.includes(q.market) && (q.currencies?.length ? q.currencies : ["EUR"]).some(c => FS_WEB_MONEY[c]);
+}
+/** The amounts of a text in one currency, with their positions; per-kg/litre/100 g prices and struck-through ones are left out.
  *  109: also old/recommended prices, delivery charges, free-delivery thresholds and deposits (FS_WEB_NOT_SELLING), which used to compete with the
  *  price or be taken for it. */
-function fsWebEuroAmounts(text) {
-  const out = [];
-  for (const m of text.matchAll(/(?:€\s*(\d{1,3}(?:[.,]\d{3})*[.,]\d{2})|(\d{1,3}(?:[.,]\d{3})*[.,]\d{2})\s*(?:€|EUR\b))/g)) {
+function fsWebAmounts(text, currency = "EUR") {
+  const out = [], money = FS_WEB_MONEY[currency], num = "(\\d{1,3}(?:[.,]\\d{3})*[.,]\\d{2})(?!\\d)";
+  if (!money) return out;
+  for (const m of text.matchAll(new RegExp(`(?:(?:${money})\\s*${num}|${num}\\s*(?:${money})(?!\\p{L}))`, 'gu'))) {
     const raw = m[1] || m[2], after = text.slice(m.index + m[0].length, m.index + m[0].length + 22), before = text.slice(Math.max(0, m.index - 14), m.index);
     if (/^\s*(?:\/|ανά|per\b|το\s+κιλ|\/\s*(?:kg|κιλ|lt|l\b|λίτρ|100))/i.test(after) || /(?:ανά|per)\s*(?:κιλ[όο]|kg|λίτρο|lt|100\s*g)?\s*:?\s*$/i.test(before) || (/~~\s*$/.test(before) && /^\s*~~/.test(after))) continue; // struck through: inside ~~ ~~
     if (/[-−–]\s?$/.test(before) && /[(\s]\s*[-−–]\s?$/.test(" " + before) && !/(?:^|\n)\s*[-−–]\s$/.test(before)) continue; // "(-0,30€)", "… -0,30€": money off, never the price
-    if (FS_WEB_NOT_SELLING.test(fsWebFold(text.slice(Math.max(0, m.index - 40), m.index)))) continue;
+    const said = fsWebFold(text.slice(Math.max(0, m.index - 40), m.index));
+    if (FS_WEB_NOT_SELLING.test(said) || FS_WEB_LOWEST_30.test(said) || FS_WEB_PER_UNIT_BEFORE.test(said) || FS_WEB_PER_UNIT_AFTER.test(fsWebFold(after))) continue;
     const v = Number(raw.replace(/[.,](?=\d{3}(?:[.,]|$))/g, "").replace(",", "."));
+    if (fsWebOldPrice(v, text.slice(Math.max(0, m.index - 40), m.index), text.slice(m.index + m[0].length, m.index + m[0].length + 70))) continue;
     if (v > 0.05 && v < 1000) out.push({ v: Math.round(v * 100) / 100, at: m.index });
   }
   return out;
@@ -384,16 +421,23 @@ function fsWebEuroAmounts(text) {
  *  109: nothing after a "related products" heading that follows the product counts (another product's barcode or price), and stock is read, not
  *  assumed: the offer carries inStock false only when the page says so; "in stock" itself is decided by the verifier from the page. */
 function fsWebFromPage(q, page, why = {}) {
-  const code = q.code.replace(/^0+/, ""), text = page.text, at = text.search(new RegExp(`(^|\\D)0*${code}(\\D|$)`));
+  const code = q.code.replace(/^0+/, ""), text = page.text, head = text.match(/^#{1,2}\s+(.{3,160})$/m), title = (head ? head[1] : page.title).trim();
+  let at = text.search(new RegExp(`(^|\\D)0*${code}(\\D|$)`));
+  if (at < 0 && head && fsWebCodeInPath(page.url, q.code)) { // and the heading must be this product's: a "no longer sold" page keeps the address and lists other products
+    const path = fsWebLatin(decodeURIComponent(new URL(page.url).pathname)); if ((fsWebLatin(title).match(/\p{L}{4,}/gu) || []).some(w => path.includes(w))) at = text.indexOf(head[0]);
+  }
   if (at < 0) { why.reason = 'barcode_not_on_page'; return null; }
-  const head = text.match(/^#{1,2}\s+(.{3,160})$/m), title = (head ? head[1] : page.title).trim();
   if (!title || !text.includes(title)) { why.reason = 'no_title'; return null; }
-  const packMatch = title.match(/(\d+(?:[.,]\d+)?\s*(?:x|×)\s*\d+(?:[.,]\d+)?\s*(?:kg|gr|g|ml|cl|lt|l)\b|\d+(?:[.,]\d+)?\s*(?:kg|gr|g|ml|cl|lt|l)\b)/i);
+  const PACK = /(\d+(?:[.,]\d+)?\s*(?:x|×)\s*\d+(?:[.,]\d+)?\s*(?:kg|gr|g|ml|cl|lt|l)\b|\d+(?:[.,]\d+)?\s*(?:kg|gr|g|ml|cl|lt|l)\b)/i;
+  let packMatch = title.match(PACK);
+  // 113.1: some shops print the size under the name. It counts only right there, and only when it is the size this product is known to have.
+  if (!packMatch && head && q.quantity) { const under = text.slice(text.indexOf(head[0]) + head[0].length).slice(0, 140).match(PACK); if (under && fsWebPackKey(under[1]) && fsWebPackKey(under[1]) === fsWebPackKey(q.quantity)) packMatch = under; }
   const pack = packMatch ? packMatch[1] : "";
   if (!pack || !fsWebPackKey(pack)) { why.reason = 'no_pack_in_title'; why.title = title; return null; }
   const from = head ? text.indexOf(head[0]) : at, rel = text.slice(from).search(FS_WEB_RELATED), cut = rel >= 0 ? from + rel : text.length;
   if (at >= cut) { why.reason = 'barcode_only_in_related'; return null; }
-  const amounts = fsWebEuroAmounts(text).filter(a => a.at < cut);
+  const currency = (q.currencies?.length ? q.currencies : ["EUR"]).find(c => FS_WEB_MONEY[c]);
+  const amounts = fsWebAmounts(text, currency).filter(a => a.at < cut);
   const near = amounts.filter(a => (a.at > from && a.at - from < 700) || (a.at > at && a.at - at < 300));
   const first = near.sort((x, y) => x.at - y.at)[0];
   if (!first) { why.reason = 'no_price_near_product'; return null; }
@@ -401,7 +445,7 @@ function fsWebFromPage(q, page, why = {}) {
   if (competing.length) { why.reason = 'ambiguous_price'; why.prices = [first.v, ...competing.map(a => a.v)]; return null; } // two different prices side by side: ambiguous (unless one is the "without VAT" twin)
   const stock = fsWebStock(text.slice(Math.max(0, from), Math.min(cut, from + 1500)));
   const host = new URL(page.url).hostname.replace(/^www\./, "");
-  return { url: page.url, retailer: page.site || host, price: first.v, currency: "EUR", ...(stock === "out_of_stock" ? { inStock: false } : {}), match: "barcode", productTitle: title, packSize: pack, countryCode: q.market, countryEvidence: "" };
+  return { url: page.url, retailer: page.site || host, price: first.v, currency, ...(stock === "out_of_stock" ? { inStock: false } : {}), match: "barcode", productTitle: title, packSize: pack, countryCode: q.market, countryEvidence: "" };
 }
 /* 108.6: the tables (foodscan_web_prices, foodscan_web_budget, foodscan_web_claims) come from d1-schema/prices_db.sql, a migration run once,
  * not from every lookup. If they are missing, the claim below fails and no paid search is started. */
@@ -411,7 +455,7 @@ let fsWebLimitWarned = false;
  *  "2.5"): 0, so a typo never turns into unlimited or "one a day" spending; the error is logged once. */
 function fsWebDailyLimit(env) {
   const raw = env.FS_WEB_DAILY_LIMIT;
-  if (raw === undefined || raw === null) return { limit: fsWebUsesWebclaw(env) ? 20 : 300, valid: true };
+  if (raw === undefined || raw === null) return { limit: fsWebUsesWebclaw(env) ? 100 : 300, valid: true }; // 113.1: 100 (was 20); the month's credits are the real ceiling
   const n = typeof raw === "number" ? raw : /^\s*\d+\s*$/.test(String(raw)) ? Number(raw) : NaN;
   if (Number.isSafeInteger(n) && n >= 0) return { limit: n, valid: true };
   if (!fsWebLimitWarned) { fsWebLimitWarned = true; console.error(JSON.stringify({ app: "FoodScan", error: "invalid_FS_WEB_DAILY_LIMIT", value: String(raw).slice(0, 20) })); }
@@ -424,6 +468,41 @@ async function fsWebSpend(env) {
   const { limit, valid } = fsWebDailyLimit(env);
   if (!valid) return "budget_invalid";
   if (limit <= 0) return "budget_zero";
+  if (fsWebUsesWebclaw(env)) {
+    const refused = await fsWebReserve(env); if (refused) return refused;
+    const day = await fsWebCountLookup(env, limit); if (day) await fsWebSettle(env, 0);
+    return day;
+  }
+  return fsWebCountLookup(env, limit);
+}
+/* 113.1: the site's own ceiling of webclaw CREDITS a month (FS_WEB_MONTHLY_CREDITS, default 2,400), kept in the same table under the key "credits-2026-12".
+ * Each lookup first reserves the most it can cost and gives back what it did not use, so many shoppers at once cannot pass the ceiling. The month is
+ * opened little by little (day 1: three days' worth), so one busy day cannot use it up. */
+const FS_WEB_LOOKUP_MAX = 6; // two known pages, then one search and three pages
+const fsWebMonthKey = (now = new Date()) => "credits-" + now.toISOString().slice(0, 7);
+function fsWebMonthly(env, now = new Date()) {
+  const raw = env.FS_WEB_MONTHLY_CREDITS, limit = raw === undefined || raw === null ? 2400 : /^\s*\d+\s*$/.test(String(raw)) ? Number(raw) : 0;
+  const days = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate();
+  return { limit, open: Math.floor(limit * Math.min(1, (now.getUTCDate() + 2) / days)) };
+}
+async function fsWebReserve(env) {
+  const { limit, open } = fsWebMonthly(env);
+  if (limit < FS_WEB_LOOKUP_MAX) return "credits_zero";
+  const row = await env.FOODSCAN_PRICES_DB.prepare("INSERT INTO foodscan_web_budget(day,n) VALUES(?,?) ON CONFLICT(day) DO UPDATE SET n=n+excluded.n WHERE n+excluded.n <= ? RETURNING n").bind(fsWebMonthKey(), FS_WEB_LOOKUP_MAX, open).first();
+  return row ? null : "credits_month";
+}
+/** Give back what a lookup reserved and did not use. */
+async function fsWebSettle(env, used) {
+  const back = FS_WEB_LOOKUP_MAX - Math.min(FS_WEB_LOOKUP_MAX, used);
+  if (back > 0) await env.FOODSCAN_PRICES_DB.prepare("UPDATE foodscan_web_budget SET n=MAX(0,n-?) WHERE day=?").bind(back, fsWebMonthKey()).run().catch(() => {});
+}
+/** For /api/prices/status: how much of this month's credits the site has used. */
+async function fsWebBudgetNow(env) {
+  if (!fsWebConfigured(env) || !fsWebUsesWebclaw(env)) return null;
+  const row = await env.FOODSCAN_PRICES_DB.prepare("SELECT n FROM foodscan_web_budget WHERE day=?").bind(fsWebMonthKey()).first().catch(() => null), { limit } = fsWebMonthly(env);
+  return { month: fsWebMonthKey().slice(8), used: Number(row?.n || 0), limit };
+}
+async function fsWebCountLookup(env, limit) {
   const row = await env.FOODSCAN_PRICES_DB.prepare("INSERT INTO foodscan_web_budget(day,n) VALUES(?,1) ON CONFLICT(day) DO UPDATE SET n=n+1 WHERE n < ? RETURNING n").bind(new Date().toISOString().slice(0, 10), limit).first();
   return row ? null : "budget";
 }
@@ -442,15 +521,22 @@ function fsWebIpAllowed(ip, now = Date.now()) {
   return recent.length < FS_WEB_IP_HOUR;
 }
 function fsWebIpNote(ip, now = Date.now()) { if (ip) fsWebIpLog.set(ip, [...(fsWebIpLog.get(ip) || []), now]); }
-async function fsWebRun(env, q) {
+async function fsWebRun(env, q, known = null) {
   const db = env.FOODSCAN_PRICES_DB, ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 45000);
-  let result, ttl;
+  let result, ttl, searched = known?.searched || 0; const meter = { credits: 0 };
+  let reserved = false;
   try {
     if (fsWebBreakerOpen()) return { status: "unavailable", items: [], reason: "provider_paused", checkedAt: new Date().toISOString() }; // not cached, nothing spent
     const refused = await fsWebSpend(env);
     if (refused) return { status: "unavailable", items: [], reason: refused, checkedAt: new Date().toISOString() }; // not cached: tomorrow's budget answers
-    let offers;
-    if (fsWebUsesWebclaw(env)) { const pages = await fsWebclawSearch(env, q, ctl.signal); offers = fsWebVerifyOffers(pages.map(p => fsWebFromPage(q, p)).filter(Boolean), pages, q); } // 92: no model
+    let offers = [];
+    if (fsWebUsesWebclaw(env)) { // 92: no model
+      reserved = true;
+      const read = pages => fsWebVerifyOffers(pages.map(p => fsWebFromPage(q, p)).filter(Boolean), pages, q);
+      // 113.1: the pages where it was found before come first; the whole web is searched again only when they no longer answer, or every 45 days (new shops)
+      if (known?.urls?.length && Date.now() - searched < 45 * 24 * 3600e3) offers = read(await fsWebclawKnown(env, q, known.urls, ctl.signal, meter));
+      if (!offers.length) { offers = read(await fsWebclawSearch(env, q, ctl.signal, meter)); searched = Date.now(); }
+    }
     else { const pages = await fsWebSearch(env, q, ctl.signal); offers = pages.length ? fsWebVerifyOffers(await fsWebExtract(env, q, pages, ctl.signal), pages, q) : []; }
     result = { status: offers.length ? "ok_with_data" : "ok_empty", items: offers, checkedAt: new Date().toISOString() };
     ttl = fsWebUsesWebclaw(env) ? (offers.length ? 3 * 24 * 3600e3 : 7 * 24 * 3600e3) : offers.length ? FS_WEB_TTL_OK : FS_WEB_TTL_EMPTY; // 92: shop prices change slowly; credits are scarce
@@ -460,10 +546,10 @@ async function fsWebRun(env, q) {
     fsWebNoteFailure();
     result = { status: "unavailable", items: [], checkedAt: new Date().toISOString() };
     ttl = FS_WEB_TTL_FAIL;
-  } finally { clearTimeout(timer); }
+  } finally { clearTimeout(timer); if (reserved) await fsWebSettle(env, meter.credits); }
   const now = Date.now();
   await db.prepare("INSERT INTO foodscan_web_prices(barcode,market,status,payload,checked_at,expires_at) VALUES(?,?,?,?,?,?) ON CONFLICT(barcode,market) DO UPDATE SET status=excluded.status,payload=excluded.payload,checked_at=excluded.checked_at,expires_at=excluded.expires_at")
-    .bind(q.code, q.market, result.status, JSON.stringify({ version: 2, items: result.items }), now, now + ttl).run().catch(() => {});
+    .bind(q.code, q.market, result.status, JSON.stringify({ version: 2, items: result.items, ...(searched ? { searched } : {}) }), now, now + ttl).run().catch(() => {});
   return result;
 }
 /** A stored answer in the shape the price route expects, or null when it holds nothing usable for this query. */
@@ -487,6 +573,7 @@ async function fsWebLookup(env, ctx, q, opts) {
   // "fresh" (rescan / try again) re-checks the web, but never more than every 30 minutes per product and country.
   const tooRecent = row && Date.now() - Number(row.checked_at) < 30 * 60e3;
   if (row && Date.now() < Number(row.expires_at) && (!opts.fresh || tooRecent)) { const hit = fsWebFromRow(row, q); if (hit) return hit; }
+  if (opts.noSpend || (fsWebUsesWebclaw(env) && !fsWebclawMarket(env, q))) return { status: "disabled", items: [] }; // 113.1: nothing to gain from a paid search
   const key = `${q.code}|${q.market}`;
   let p = fsWebInflight.get(key);
   if (!p) {
@@ -510,18 +597,25 @@ async function fsWebLookup(env, ctx, q, opts) {
       return { status: "pending", items: [] };
     }
     fsWebIpNote(opts.ip, started);
-    p = fsWebRun(env, q).finally(() => { fsWebInflight.delete(key); return db.prepare("DELETE FROM foodscan_web_claims WHERE barcode=? AND market=?").bind(q.code, q.market).run().catch(() => {}); });
+    p = fsWebRun(env, q, fsWebKnownPages(row, opts.known)).finally(() => { fsWebInflight.delete(key); return db.prepare("DELETE FROM foodscan_web_claims WHERE barcode=? AND market=?").bind(q.code, q.market).run().catch(() => {}); });
     fsWebInflight.set(key, p);
     try { ctx?.waitUntil?.(p.catch(() => {})); } catch {}
   }
-  const done = await Promise.race([p, new Promise(r => setTimeout(() => r(null), opts.waitMs))]);
+  let timer; const done = await Promise.race([p, new Promise(r => { timer = setTimeout(() => r(null), opts.waitMs); })]).finally(() => clearTimeout(timer));
   return done || { status: "pending", items: [] };
 }
-/** The object the price route talks to: env.FS_WEB_PRICES from a host, else this module. */
-function fsWebService(env, ctx, deep, ip = "") {
+/** 113.1: where this product was found before: the last live answer, else the price the daily job published. */
+function fsWebKnownPages(row, pre) {
+  let old = {}; try { old = JSON.parse(row?.payload || "{}"); } catch {}
+  const urls = (Array.isArray(old.items) ? old.items : []).map(o => o?.url).filter(Boolean);
+  if (urls.length) return { urls, searched: Number(old.searched) || Number(row.checked_at) || 0 };
+  return pre?.urls?.length ? pre : null;
+}
+/** The object the price route talks to: env.FS_WEB_PRICES from a host, else this module. `extra`: {known: pages of the daily job, noSpend: only stored answers}. */
+function fsWebService(env, ctx, deep, ip = "", extra = {}) {
   if (env?.FS_WEB_PRICES) return env.FS_WEB_PRICES;
   if (!fsWebConfigured(env)) return null;
   // Waits (milliseconds): the price card waits up to 8 s for the search (the app's own timeout is 12 s); the follow-up (deep=1) waits for the whole search.
   const wait = Number(env.FS_WEB_WAIT_MS) || 8000, deepWait = Number(env.FS_WEB_DEEP_WAIT_MS) || 40000;
-  return { lookup: q => fsWebLookup(env, ctx, q, deep ? { waitMs: deepWait, fresh: Boolean(q.fresh), ip } : { waitMs: wait, fresh: Boolean(q.fresh), ip }) };
+  return { lookup: q => fsWebLookup(env, ctx, q, { waitMs: deep ? deepWait : wait, fresh: Boolean(q.fresh), ip, ...extra }) };
 }

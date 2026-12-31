@@ -9,12 +9,12 @@ import { ROOT, makeEnv, compare, peek, json, signedRemote } from './helpers.mjs'
 const P = await import(pathToFileURL(path.join(ROOT, 'price-refresh/tools/webclaw-prefill.mjs')).href);
 const DAY = 864e5, now = Date.parse('2026-11-11T12:00:00Z');
 
-test('the plan skips products priced elsewhere, does never-tried products first, re-checks a found price after 6 days and an empty one after 45', () => {
+test('the plan skips products priced elsewhere, re-checks a found price after a week, an empty one after 45 days, and leaves foreign barcodes nobody opened', () => {
   const cat = [{ code: '5201024005438', brands: 'Lays' }, { code: '4000000000006', brands: '' }, { code: '5201310006071', brands: 'Yfantis' }, { code: '5200000000009', brands: 'X' }, { code: '5209999999995', brands: 'Y' }];
   const priced = new Set([P.key14('5200000000009')]);
   const state = new Map([[P.key14('5201310006071'), { t: new Date(now - 7 * DAY).toISOString(), o: [{ p: 4.58 }] }], [P.key14('5209999999995'), { t: new Date(now - 10 * DAY).toISOString(), o: [] }]]);
   const due = P.plan(cat, priced, state, now).map(d => d.k.replace(/^0+/, ''));
-  assert.deepEqual(due, ['5201024005438', '4000000000006', '5201310006071'], 'priced elsewhere skipped; empty one re-checked only after 45 days; Greek and branded first among the new');
+  assert.deepEqual(due, ['5201310006071', '5201024005438'], '113.1: what was found before first (1 credit), then new Greek products');
 });
 
 test('shards round-trip, 100 files by the last two digits, with a manifest', () => {

@@ -87,11 +87,21 @@ jobs:
         # the Greek data above must publish even if Open Prices is unreachable on the first run (no previous snapshot to keep)
         continue-on-error: true
 
-      - name: Web-shop prices via webclaw (barcode search, prices read by code; keeps the previous ones without the WEBCLAW_API_KEY secret)
+      # 113.1: price files that shops give us with their permission (price-refresh/shop-feeds.json); no credits. Does nothing while the list is empty.
+      - name: Shops' own price files
+        env:
+          SHOP_FEED_URLS: ${{ secrets.SHOP_FEED_URLS }}
+        run: node tools/shop-feeds.mjs --list shop-feeds.json --prev prev/web --out out/web
+        continue-on-error: true
+        timeout-minutes: 20
+
+      # 113.1: selective. Known pages are read again directly, offers and opened products first, under a monthly ceiling of credits.
+      - name: Web-shop prices via webclaw (prices read by code; keeps the previous ones without the WEBCLAW_API_KEY secret)
         env:
           WEBCLAW_API_KEY: ${{ secrets.WEBCLAW_API_KEY }}
-          WEBCLAW_DAILY_LOOKUPS: ${{ vars.WEBCLAW_DAILY_LOOKUPS || '1500' }}
-        run: node tools/webclaw-prefill.mjs --catalogue ../assets/greece-r20261208 --seeds out/seeds --prev prev/web --out out/web --parallel 3
+          WEBCLAW_MONTHLY_CREDITS: ${{ vars.WEBCLAW_MONTHLY_CREDITS || '4000' }}
+          WEBCLAW_DAILY_LOOKUPS: ${{ vars.WEBCLAW_DAILY_LOOKUPS || '400' }}
+        run: node tools/webclaw-prefill.mjs --catalogue ../assets/greece-r20261208 --seeds out/seeds --prev prev/web --out out/web --parallel 3 --minutes 100 --demand https://food-scan.gearuptofit.com/api/prices/demand
         continue-on-error: true
         timeout-minutes: 150
 

@@ -36,15 +36,19 @@ It lists up to 500 barcodes by opens, with `no_grade`, `est_grade`, `no_price`, 
 
 ## 4. Web price search with webclaw (one secret, no AI)
 **Settings → Variables and Secrets → Add** (type *Secret*): `WEBCLAW_API_KEY` = your webclaw key (the `wc_…` key from the webclaw dashboard; never in the code or a file in the repository). That is all: with it, the web search uses webclaw and reads prices by code; Firecrawl and Anthropic are not used even if their keys exist.
-- When it runs: only for a barcode with **no current price** from the free sources, in the shopper's country. One lookup = one webclaw search for the barcode (up to `FS_WEBCLAW_RESULTS`, default 8, result pages scraped by webclaw).
+- When it runs: only for a barcode with **no current price** from the free sources, in the shopper's country. A product found before is read again on its own page (1 credit); else one webclaw search for the barcode and at most 3 pages (2 to 4 credits). Only in the countries of `FS_WEB_MARKETS` (default `GR CY FR IT ES DE BE PT IE GB PL`).
 - What counts: a page of the shopper's country (".gr" for Greece) that prints **this barcode**, whose product heading names a pack size equal to the label's, with one price attached to the product; per-kg prices, struck-through prices, other products, sold-out items, trade (B2B), comparison and nutrition sites never count. Then the 84 verifier checks it again.
-- Credits: answers are kept 3 days (7 days when nothing was found); at most `FS_WEB_DAILY_LIMIT` new lookups a day (default **20** with webclaw). Raise it only if your webclaw plan has the credits.
+- Credits: answers are kept 3 days (7 days when nothing was found); at most `FS_WEB_DAILY_LIMIT` new lookups a day (default **100** with webclaw) and `FS_WEB_MONTHLY_CREDITS` credits a month (default **2400**, opened day by day). `/api/prices/status` shows `webCredits`: month, used, limit.
 - Measured on 11 Nov 2026 (`RELEASE-92.0.0.md`): 8 prices accepted, 0 wrong; a price for 25 % of products that had none (5 of 20).
 
 ## 4a. Web-shop prices found ahead of any scan (93): one GitHub secret
-The daily GitHub job (`.github/workflows/refresh-prices.yml`) looks up every catalogue product that has no current price in the Greek sources, with the same webclaw search and the same price rules, and publishes the verified prices to the `prices-data` branch (`web/`), which the site reads (a copy is also bundled with the site in `assets/gr-web-v93/`).
+The daily GitHub job (`.github/workflows/refresh-prices.yml`) looks up the catalogue products that have no current price in the Greek sources, the most useful first (opened by people, found before, sold in supermarkets, other Greek ones), with the same webclaw search and the same price rules, and publishes the verified prices to the `prices-data` branch (`web/`), which the site reads (a copy is also bundled with the site in `assets/gr-web-v93/`).
 - GitHub → the repository → **Settings → Secrets and variables → Actions → New repository secret**: name `WEBCLAW_API_KEY`, value your `wc_…` key. Without it the job keeps the previous prices.
-- Optional repository **variable** `WEBCLAW_DAILY_LOOKUPS` (default 1500). A lookup with no shop page costs about 1–2 credits, one with a price about 3–5; found prices are re-checked after 6 days, products with nothing found after 45 days; the job stops before fewer than 2,000 credits remain.
+- Optional repository **variables**: `WEBCLAW_MONTHLY_CREDITS` (default 4000, spread over the days of the month) and `WEBCLAW_DAILY_LOOKUPS` (default 400 a run; **0 pauses it**). A price is read again after 2 to 14 days, on its own page (about 1 credit); a product with nothing found after 45, then 90 days. The job stops before fewer than 2,000 credits remain. `web/manifest.json` on `prices-data` shows what it used (`spend`).
+- Which products people open comes from the site's own counts (`/api/prices/demand`: barcodes opened at least 3 times in 30 days, no persons, no counts). It needs the D1 table `foodscan_scan_daily`.
+
+## 4a-2. A shop's own price file (113.1): no credits, every day
+A shop that gives permission in writing: one entry in `price-refresh/shop-feeds.json` (id, name, domain, permission, address). Skroutz, BestPrice and Google Shopping XML are read. An address that must stay private goes into the GitHub secret `SHOP_FEED_URLS` as `{"myshop": "https://…"}`.
 
 ## 4b. Web price search with Firecrawl and Claude: two secrets (instead of 4)
 **Settings → Variables and Secrets → Add** (type *Secret*):

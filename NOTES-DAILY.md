@@ -1,6 +1,15 @@
-# FoodScan 113.0.0: notes for the next change
+# FoodScan 113.1.0: notes for the next change
 
-What people get and the way back: `RELEASE-113.0.0.md`.
+What people get and the way back: `RELEASE-113.1.0.md`.
+
+- **When a price is read again**: `nextLook()` in `price-refresh/tools/webclaw-prefill.mjs` (offers 2 or 4 days, moving 4 or 7, steady 14, nothing found 45 then 90; a chain on its weekday). What comes first: `plan()`. Do not go back to one period for everything.
+- **Credits**: an answered call of webclaw is one. Two ceilings that do not know each other: the site (`FS_WEB_MONTHLY_CREDITS`, table `foodscan_web_budget`, row `credits-YYYY-MM`) and the daily job (`WEBCLAW_MONTHLY_CREDITS`, `spend` in `web/manifest.json`). Both open day by day. Something that is not a number spends nothing.
+- **Known page first**: `fsWebclawKnown()`; a search only when the page has no price any more, or after 45 days.
+- **Countries of the paid search**: `FS_WEBCLAW_MARKETS`, measured with real barcodes. Add one only after trying ten barcodes of it. A currency needs a line in `FS_WEB_MONEY`.
+- **Reading a page**: the barcode in the text, or the whole barcode in the address together with a heading that fits it. Two prices with no words between them stay ambiguous. A new shop layout: first a line in `qa/release1131.test.mjs`.
+- **Shops' own price files**: `price-refresh/shop-feeds.json`. No shop without a written permission. An entry taken off the list takes its prices along.
+
+## From 113.0.0
 
 - **Countries**: one table, `assets/fs-lands-v119.mjs` (barcodes of the country, look-ups that count as "known here"). Choices, search, "best of its kind" and "easy to find" read it; keep no other list. Words people use there: `SAY` in `search-light`. Shops with own brands: `SHOPS` and `ALSO` in `better-rules`.
 - **A new country, or new foods**: `tools/build-choices.mjs` (the steps are at its top) from the daily export. A new country goes into the folders that are there; a new harvest of a country that was published needs a new REVISION for all of them. Checked by building France again: 6,260 foods in both, 4 changed kind, 98 % the same letter.

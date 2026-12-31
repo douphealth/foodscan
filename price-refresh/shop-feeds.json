@@ -1,0 +1,4 @@
+{
+ "about": "Price files of shops that gave FoodScan permission. One entry per shop: {\"id\": \"myshop\", \"retailer\": \"My Shop\", \"host\": \"myshop.gr\", \"permission\": \"who, how, when\", \"url\": \"https://...\"}. If the address is private leave url out and put it in the GitHub secret SHOP_FEED_URLS as {\"myshop\": \"https://...\"}. Formats read: Skroutz XML, BestPrice XML, Google Shopping XML.",
+ "feeds": []
+}

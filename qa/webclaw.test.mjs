@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { read, makeEnv, compare, fakeD1, json } from './helpers.mjs';
 const src = read('src/worker/webprices.js');
-const W = new Function(src + '\nreturn { fsWebFromPage, fsWebVerifyOffers, fsWebEuroAmounts, fsWebConfigured };')();
+const W = new Function(src + '\nreturn { fsWebFromPage, fsWebVerifyOffers, fsWebAmounts, fsWebConfigured };')();
 const q = { code: '05201024005438', market: 'GR', currencies: ['EUR'], name: 'lays chorizo and onion', brand: 'Lays', quantity: '95 γρ' };
 const page = (url, text, title = '') => ({ url, title, site: '', text });
 
@@ -13,7 +13,7 @@ test('the price attached to the product is read; per-kg prices, struck-through o
   const o = W.fsWebFromPage(q, kiosk); assert.equal(o.price, 1.8); assert.equal(o.packSize, '95gr'); assert.equal(o.match, 'barcode');
   const shop = page('https://shop-example.gr/lays', "# LAY'S Chorizo 95gr\n~~2,10€~~ 1,85 €\n(19,47 € / κιλό)\nBarcode: 5201024005438\n\n## Σχετικά προϊόντα\nOREO 154g 1,74 €\nFROU FROU 200g 2,19 €");
   assert.equal(W.fsWebFromPage(q, shop).price, 1.85, 'the struck-through 2,10 and the per-kilo 19,47 are ignored');
-  assert.deepEqual(W.fsWebEuroAmounts('0,87 € / 100 g and 2,60 € and ανά κιλό 8,00 €').map(a => a.v), [2.6]);
+  assert.deepEqual(W.fsWebAmounts('0,87 € / 100 g and 2,60 € and ανά κιλό 8,00 €').map(a => a.v), [2.6]);
 });
 
 test('no barcode on the page, no pack size, two different prices side by side, or sold out: no price', () => {
@@ -36,7 +36,7 @@ test('WEBCLAW_API_KEY alone switches the search on (no Firecrawl, no Anthropic);
   assert.equal(W.fsWebConfigured({ FOODSCAN_PRICES_DB: {}, WEBCLAW_API_KEY: 'x' }), true);
   assert.equal(W.fsWebConfigured({ FOODSCAN_PRICES_DB: {}, FIRECRAWL_API_KEY: 'x' }), false);
   const db = fakeD1('prices_db.sql'); db.exec(read('d1-schema/prices_db.sql'));
-  const env = makeEnv({ FOODSCAN_PRICE_DATA_URL: 'off', FOODSCAN_PRICES_DB: db, WEBCLAW_API_KEY: 'test-key' });
+  const env = makeEnv({ FOODSCAN_PRICE_DATA_URL: 'off', FOODSCAN_PRICES_DB: db, WEBCLAW_API_KEY: 'test-key', FS_WEB_DEEP_WAIT_MS: '4000' });
   const calls = [], scraped = [];
   const pages = { 'https://www.kiosk-example.gr/p/3605': "# LAY'S CHORIZO & ONION 95gr\n- **Model:** 5201024005438\n1,80€\nΧωρίς ΦΠΑ: 1,80€" };
   const webclaw = [/^https:\/\/api\.webclaw\.io\/v1\/(search|scrape)/, (url, init) => { const body = JSON.parse(init.body); assert.equal(init.headers.Authorization, 'Bearer test-key');

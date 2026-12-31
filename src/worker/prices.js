@@ -1481,7 +1481,7 @@ async function fsWebPrefill(request, env, code) {
   if (!e || !Array.isArray(e.o) || !e.o.length) return null;
   const items = e.o.filter(o => o && Number(o.p) > 0 && /^https:\/\//.test(String(o.u || ''))).slice(0, 8).map(o => ({retailer:fsPriceText(o.r, 80), price:Math.round(Number(o.p) * 100) / 100, currency:'EUR', url:String(o.u), inStock:o.a === 'i' ? true : null, availability:o.a === 'i' ? 'in_stock' : 'unknown', match:'barcode',
     productTitle:fsPriceText(o.n, 140), packSize:fsPriceText(o.k, 40), checkedAt:String(o.c || e.t || ''), countryCode:'GR', countryEvidence:'', evidenceVersion:2}));
-  return items.length ? {status:'ok_with_data', items, checkedAt:String(e.t || ''), cached:true, prefilled:true} : null;
+  return items.length ? {status:'ok_with_data', items, checkedAt:String(e.t || ''), cached:true, prefilled:true, known:{urls:items.map(o => o.url), searched:Date.parse(e.s || e.t) || 0}} : null;
 }
 // 101: a web-shop price crawled AHEAD of the scan is not re-read on the shop's page at scan time, so it is shown as "last seen (date)"
 // and never ranked as the cheapest (same rule as a stored shop price whose live check failed).
@@ -1577,6 +1577,15 @@ async function fsPriceOutcome(request, env, url) {
   } catch { return done({recorded:false, reason:'database_error'}); }
   return done({recorded:true});
 }
+/** 113.1: which products people open and find no fresh price for, so the daily job spends its credits on them first. Barcodes only, in two groups and
+ *  in barcode order: no counts, no days, nothing about who. A product counts from its third opening in 30 days. */
+async function fsPriceDemand(env) {
+  const db = env?.FOODSCAN_PRICES_DB; if (!db) return fsPriceJson({error:'not_configured'}, 503);
+  let rows; try { rows = (await db.prepare(`SELECT barcode, SUM(n) AS opens FROM foodscan_scan_daily WHERE day >= ? GROUP BY barcode HAVING opens >= 3 ORDER BY opens DESC LIMIT 600`).bind(fsPriceToday(Date.now() - 30 * 864e5)).all())?.results || []; }
+  catch { return fsPriceJson({error:'temporarily_unavailable'}, 503); }
+  const pick = f => rows.filter(f).map(r => String(r.barcode)).sort();
+  return fsPriceJson({days:30, often:pick(r => Number(r.opens) >= 10), some:pick(r => Number(r.opens) < 10)}, 200, {'Cache-Control':'public, max-age=3600'});
+}
 /* ===== FoodScan 101: per-country price-source registry =====
  * One entry per source: which country, what it covers, its licence or legal basis, how often it is refreshed, how FoodScan reads it,
  * and whether it is ON. GET /api/prices/sources[?market=XX] adds each source's HEALTH: for database-fed sources the last run recorded
@@ -1635,24 +1644,25 @@ async function fsPricesRoute(request,env,ctx) {
     const h={'Cache-Control':'no-store','X-FoodScan-Version':FS_PRICE_VERSION,'Content-Type':'application/json; charset=utf-8'};
     if(publicPath==='confirm')return new Response(null,{status:405,headers:{...h,Allow:'POST'}});
     if(publicPath==='outcome')return new Response(null,{status:405,headers:{...h,Allow:'GET, POST'}});
-    if(!['health','status','peek','sources','compare'].includes(publicPath))return new Response(null,{status:404,headers:h});
+    if(!['health','status','peek','sources','demand','compare'].includes(publicPath))return new Response(null,{status:404,headers:h});
     if(publicPath==='compare'&&(!fsPriceValidBarcode(url.searchParams.get('barcode')||'')||!fsPriceScope(url,request)))return new Response(null,{status:400,headers:h});
     return new Response(null,{status:200,headers:h});
   }
   if(publicPath==='health')return fsPriceHealth(request,env);
   if(publicPath==='status'){
-    let probe='not_run';
+    let probe='not_run'; const webCredits=await fsWebBudgetNow(env);
     if(url.searchParams.get('probe')==='1'){
       try{const r=await fetch('https://prices.openfoodfacts.org/api/v1/status',{headers:{'Accept':'application/json','User-Agent':`FoodScan/${FS_PRICE_VERSION} (https://food-scan.gearuptofit.com)`},signal:AbortSignal.timeout(4000)});probe=r.ok?'responding':'http_'+r.status;}
       catch{probe='network_unavailable';}
     }
     return fsPriceJson({version:FS_PRICE_VERSION,route:'ready',endpoint:url.pathname,serverSideProxy:true,sources:{webSearch:(env?.FS_WEB_PRICES||fsWebConfigured(env))?(env?.WEBCLAW_API_KEY?'on (webclaw, prices read by code; WEBCLAW_API_KEY and FOODSCAN_PRICES_DB present)':'on (FIRECRAWL_API_KEY, ANTHROPIC_API_KEY and FOODSCAN_PRICES_DB present)'):'off (needs the D1 binding FOODSCAN_PRICES_DB and the secret WEBCLAW_API_KEY, or FIRECRAWL_API_KEY with ANTHROPIC_API_KEY)',openPrices:'public_api',licensedFeeds:env?.FOODSCAN_PRICES_DB?'configured':'not_configured',observatory:'seed+d1',ekatanalotis:'seed_historical',retailerWeb:'seed+d1 (bazaar-online.gr, lidl.gr, kritikos-sm.gr + live product-page check)'},health:'/api/prices/health',probe,
-      policy:'evidence_only: no estimated, benchmark or multiplier prices; missing prices are reported as not available',currentDays:FS_PRICE_CURRENT_DAYS,
+      policy:'evidence_only: no estimated, benchmark or multiplier prices; missing prices are reported as not available',currentDays:FS_PRICE_CURRENT_DAYS,...(webCredits?{webCredits}:{}),
       sourceLicenses:{openPrices:FS_PRICE_LICENSES['op:'],observatory:FS_GR_SOURCES.posokanei.license,ekatanalotis:FS_GR_SOURCES.ekatanalotis.license,bazaar:FS_GR_SOURCES.bazaar.license,lidl:FS_GR_SOURCES.lidl.license,kritikos:FS_GR_SOURCES.kritikos.license,licensedFeeds:'per feed (license_ref on every row)'}});
   }
   if(publicPath==='peek')return fsPricePeek(request,env,ctx,url);
   if(publicPath==='sources')return fsPriceSources(request,env,url);
   if(publicPath==='confirm')return fsPriceConfirm(request,env);
+  if(publicPath==='demand')return fsPriceDemand(env);
   if(publicPath==='outcome')return fsPriceOutcome(request,env,url);
   if(publicPath!=='compare')return fsPriceJson({error:'not_found'},404);
   const code=url.searchParams.get('barcode')||'',scope=fsPriceScope(url, request);
@@ -1712,7 +1722,9 @@ async function fsPricesRoute(request,env,ctx) {
     // 84: the web search costs money, so it runs only when the cheap sources left this barcode without a CURRENT price in the shopper's market (or the shopper
     // asked again). deep=1 is the app's follow-up to a search that was still running: it waits for the whole search inside its own request.
     // 105: never for a snapshot: a shop price that is only still being checked must not start a paid search.
-    const webSvc = snapshot || url.searchParams.get('web') === '0' ? null : fsWebService(env, ctx, url.searchParams.get('deep') === '1', request.headers.get('CF-Connecting-IP') || ''); // web=0: a chip, never the paid search
+    // 113.1: a price the daily job read in a shop in the last 3 days (as long as a live answer is kept) is not paid for again; an older one is read again on its own page.
+    const preFresh = !forceFresh && (preWeb?.items || []).some(o => o.ageDays <= 3);
+    const webSvc = snapshot || url.searchParams.get('web') === '0' ? null : fsWebService(env, ctx, url.searchParams.get('deep') === '1', request.headers.get('CF-Connecting-IP') || '', {known:pre?.known, noSpend:preFresh}); // web=0: a chip, never the paid search
     if (webSvc && payload.summary.currentOffers === 0) {
       web = await fsPriceWebOffers({FS_WEB_PRICES:webSvc}, code, scope, meta, forceFresh).catch(()=>({status:'unavailable',items:[]}));
       if (preWeb && !(web.items||[]).length) web = preWeb; // 93: a live search that finds nothing never hides the prices found ahead

@@ -33,6 +33,6 @@ test('a product whose only price is old is searched again, before products no sh
   const known = new Set(), priced = pricedFrom(dir, now, known);
   assert.deepEqual([...priced], ['05200000000201']); assert.equal(known.size, 3);
   const cat = ['5200000000001', '5200000000101', '5200000000201', '5200000000301'].map(code => ({ code, brands: 'x' }));
-  assert.deepEqual(plan(cat, priced, new Map(), now, known).map(d => d.k), ['05200000000101', '05200000000301', '05200000000001']);
+  assert.deepEqual(plan(cat, priced, new Map(), now, { known }).map(d => d.k), ['05200000000101', '05200000000301', '05200000000001']);
   fs.rmSync(dir, { recursive: true, force: true });
 });
