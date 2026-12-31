@@ -1984,7 +1984,7 @@ var INDEXABLE = [
 
 // worker/_worker.js
 /* FoodScan 79.0.0: ONE release number for the HTML, /api/health, /api/prices/health, the price files, the service worker and the release notes. */
-var VERSION = "112.0.4";
+var VERSION = "113.0.0";
 var BUILD = "9900-daily-portions";
 var CACHE_SCHEMA = "p23-greece-catalogue";
 var SITE = "https://food-scan.gearuptofit.com".startsWith("__") ? "" : "https://food-scan.gearuptofit.com";
@@ -2514,10 +2514,10 @@ function fromIndex(hit2) {
   return record;
 }
 var isoName = (text2) => String(text2).normalize("NFKC").toLowerCase().replace(/[^\p{L}\p{N}' ]+/gu, " ").replace(/\s+/g, " ").trim().slice(0, 80);
-async function indexSearch(env, origin, query, sort, size, ip = "unknown", page = 1) {
+async function indexSearch(env, origin, query, sort, size, ip = "unknown", page = 1, more = "") {
   const u = new URL(INDEX_ORIGIN);
   u.searchParams.set("q", query);
-  u.searchParams.set("langs", SEARCH_LANGS);
+  u.searchParams.set("langs", more ? SEARCH_LANGS + "," + more : SEARCH_LANGS);
   u.searchParams.set("page_size", String(size));
   u.searchParams.set("page", String(page));
   u.searchParams.set("fields", INDEX_FIELDS);
@@ -2645,12 +2645,31 @@ function categorySearch(request,env,ctx) {
     coverage:"Country-filtered paginated source records, including imports. Not all supermarket products, retailer availability, stock or price. Complete primary-source records are checked with the same grading kernel as product reports; partial index hints require enrichment."};
  });
 }
+/* 113: a search reads the country's own language too. The eight languages of SEARCH_LANGS are always asked; these are the ones that are missing there. */
+var COUNTRY_LANGS = { poland: "pl", sweden: "sv", norway: "no,nb", denmark: "da", finland: "fi,sv", iceland: "is", "czech-republic": "cs", slovakia: "sk", hungary: "hu", romania: "ro", moldova: "ro", bulgaria: "bg", croatia: "hr", serbia: "sr", slovenia: "sl", "bosnia-and-herzegovina": "bs,hr", lithuania: "lt", latvia: "lv", estonia: "et", turkey: "tr", russia: "ru", ukraine: "uk,ru", israel: "he", japan: "ja", "south-korea": "ko", china: "zh", taiwan: "zh", "hong-kong": "zh", thailand: "th", vietnam: "vi", indonesia: "id", malaysia: "ms", india: "hi", morocco: "ar", algeria: "ar", tunisia: "ar", egypt: "ar", "saudi-arabia": "ar", "united-arab-emirates": "ar", lebanon: "ar" };
+var KNOWN_COUNTRY = new Set(Object.values(COUNTRY_BY_REGION));
+/** 113: the foods sold in the visitor's country first, page by page. Before, every country got the same twelve foods of the world. With few of them on the first page the
+ * foods of the world follow (the same words, no country), so a search never finds less than it did. */
 function textSearch(request, env, ctx) {
   const url = new URL(request.url), query = isoName(url.searchParams.get("q") || ""), full = url.searchParams.get("detail") === "full", ip = request.headers.get("CF-Connecting-IP") || "unknown";
   if (query.length < 2) return error("invalid_query", "Type at least 2 letters or digits to search.", 400);
-  const viaIndex = () => indexSearch(env, url.origin, query, "", 12, ip);
-  const viaOff = () => offSearch(env, url.origin, { search_terms: query, search_simple: "1", action: "process", json: "1", sort_by: "unique_scans_n" }, 12, true, ip);
-  return cachedSearch(request, ctx, "search", `${full ? "full" : "fast"}/${encodeURIComponent(query)}`, async () => ({ ...await firstWorking(full ? [viaOff, viaIndex] : [viaIndex, viaOff]), query }));
+  const country = marketCountry(request), page = marketPage(request), SIZE = 12, FEW = 6;
+  if (country && !KNOWN_COUNTRY.has(country)) return error("invalid_country", "Choose a source-listed country.", 400);
+  if (!page) return error("invalid_page", "Page must be from 1 to 50.", 400);
+  const run = where => {
+    const viaIndex = () => indexSearch(env, url.origin, where ? `${query} countries:"en:${where}"` : query, "", SIZE, ip, page, COUNTRY_LANGS[country]);
+    const viaOff = () => offSearch(env, url.origin, { search_terms: query, search_simple: "1", action: "process", json: "1", sort_by: "unique_scans_n", ...where ? { tagtype_0: "countries", tag_contains_0: "contains", tag_0: "en:" + where } : {} }, SIZE, true, ip, page);
+    return firstWorking(full ? [viaOff, viaIndex] : [viaIndex, viaOff]);
+  };
+  return cachedSearch(request, ctx, "search", `${full ? "full" : "fast"}/${country || "any"}/${page}/${encodeURIComponent(query)}`, async () => {
+    if (!country) return { ...await run(""), query, country: null, page };
+    const here = await run(country), sold = here.products.length; if (sold >= FEW || (page > 1 && sold)) return { ...here, query, country, page, sold };
+    let world = null; try { world = await run(""); } catch (e) { if (!sold) throw e; }   // the country's own few foods are an answer, also when the second question is refused
+    const seen = new Set(here.products.map(p => String(p.code))), rest = (world?.products || []).filter(p => !seen.has(String(p.code))); if (!rest.length) return { ...here, query, country, page, sold };
+    // two sources in one answer: neither one's promise about its records holds for all of them
+    const mixed = sold && world.source !== here.source ? { source: here.source + "+" + world.source, partial: true, recordMode: null } : {};
+    return { ...world, ...mixed, products: [...here.products, ...rest], total: null, hasMore: Boolean(here.hasMore || world.hasMore), query, country, page, sold };
+  });
 }
 var healthMemo = null;
 async function deepHealth(request, env) {
@@ -3987,7 +4006,10 @@ const fsObsShardId = id => String(parseInt(id.slice(0, 6), 16) % FS_OBS_SHARDS).
 // 101: bundled copy packed in 8 files (p-N.json); the remote copy keeps its 64 (o-NN.json)
 const fsObsBundledId = id => String(parseInt(id.slice(0, 6), 16) % 8);
 const fsObsShard = (request, env, id) => fsV80Cached(new URL(request.url).origin + '|o-' + fsObsShardId(id), () =>
-  fsV80Read(request, env, FS_OBS_ROOT + 'p-' + fsObsBundledId(id) + '.json', 'o-' + fsObsShardId(id) + '.json', d => d && d.v === 82 && d.items && typeof d.items === 'object', d => Date.parse(d.built)));
+  fsV80Read(request, env, FS_OBS_ROOT + 'p-' + fsObsBundledId(id) + '.json', 'o-' + fsObsShardId(id) + '.json', d => d && d.v === 82 && d.items && typeof d.items === 'object', d => Date.parse(d.built),
+    // 113: a newer copy with (nearly) nothing in it never replaces a full one: the published files were empty from 19 Dec 2026 and "Is this your product?" found no price.
+    // The bundled file holds 8 of the remote's shards, so an eighth of its size is what a complete remote file has; under a third of that it is a fault.
+    (b, a) => Object.keys(b.items).length >= Object.keys(a.items).length / 24));
 function fsObsCandidates(k) {
   if (!Array.isArray(k)) return [];
   return k.slice(0, 4).map(x => Array.isArray(x) && fsObsId(x[0]) ? {id:x[0], name:fsPriceText(x[1], 90), chains:Math.max(0, Math.min(20, Number(x[2]) || 0)), date:fsPriceISO(x[3]), similarity:Math.max(0, Math.min(100, Number(x[4]) || 0)),

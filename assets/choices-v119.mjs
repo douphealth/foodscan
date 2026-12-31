@@ -12,9 +12,11 @@
  * With `rank` (fs-findable) the sort of food and how easy it is to find come first: a food nobody can find, or of another sort, is refused. `level` lets the same letter pass (the best of its kind).
  * Nothing here knows about allergens. For a person who avoids something `needsCheck` is true: read the full record first, and never call a food safe. */
 import { skeleton } from './search-rank-v119.mjs';
+import { LANDS, MARKETS } from './fs-lands-v119.mjs';
 import { kindOf, sameKind, sameProduct, trulyBetter, clearRecord, soldIn, HIGH, STEP, isDrink } from './better-rules-v119.mjs';
 const LET = 'ABCDE', fin = v => typeof v === 'number' && Number.isFinite(v) ? v : null, two = v => v === null ? null : Math.round(v * 100) / 100;
-export const MARKETS = ['greece', 'united-states', 'united-kingdom', 'germany', 'france', 'spain', 'italy'], QUOTA = { A: 140, B: 120, C: 90, D: 50 }, WATCH = ['sugars', 'salt', 'saturatedFat'];
+export { MARKETS };
+export const QUOTA = { A: 140, B: 120, C: 90, D: 50 }, WATCH = ['sugars', 'salt', 'saturatedFat'];
 
 /** The rows of data/raw/<cc>.json {c,n,b,g,p,v,k,l,co,st,i,s,q,cm,t} as Open Food Facts records. v: kJ, sugars, saturated fat, salt, fibre, protein, fat, carbohydrate, kcal (found by comparing rows with their full records, not by a label in the file). */
 export function fromRaw(r) {
@@ -31,9 +33,8 @@ export function foodOf(raw) {
 const img = v => (/(front_[a-z]{2}\.\d+)/.exec(v) || [])[1] || '', TABLE = { water: 'w', cheese: 'c', 'white-cheese': 'c', 'fresh-cheese': 'c', 'cream-cheese': 'c', 'spread-fat': 'f', oil: 'f', cream: 'f', nuts: 'f', 'nut-butter': 'f' };
 export const imgOf = img;
 /* The number of scans is worldwide: sorted by it alone, the "best known" foods of the United States were Moroccan waters. A barcode given out in the country counts five times. */
-const HOME = { 'united-kingdom': /^50/, germany: /^4[0-4]/, france: /^3[0-7]/, spain: /^84/, italy: /^8[0-3]/, greece: /^52[01]/ };
 /** 1 a barcode of this country, 0.5 a short barcode (says nothing), 0 another country's */
-export const homeOf = (code, market) => { const c = String(code || '').replace(/^0+(?=\d{12}$)/, ''); if (c.length <= 8) return 0.5; const d = c.padStart(13, '0'); return market === 'united-states' ? (/^(?:0[013]|0[6-9]|1[0-3])/.test(d) ? 1 : 0) : HOME[market]?.test(d) ? 1 : 0; };
+export const homeOf = (code, market) => { const c = String(code || '').replace(/^0+(?=\d{12}$)/, ''); if (c.length <= 8) return 0.5; const d = c.padStart(13, '0'); return LANDS[market]?.home.test(d) ? 1 : 0; };
 export const known = (raw, market) => (raw.unique_scans_n || 0) * (1 + 4 * homeOf(raw.code, market));
 /** One row, or a word that says why the food is left out. */
 export function packRow(raw, cats, market) {

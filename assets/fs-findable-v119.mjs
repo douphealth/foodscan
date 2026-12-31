@@ -4,17 +4,17 @@
  *   SWAPS                           the simple change of kind when nothing of the kind is better: chocolate spread -> nut butter
  * The book is /assets/find-…/greece.json, made by tools/build-findable.mjs from the price files of this repository and the public look-up counts of Open Food Facts.
  * For the other countries the look-ups stand in the choices files. A price or a shop is never shown from here: the screen asks /api/prices/peek as before. */
-import { homeOf } from './choices-v119.mjs';
+import { homeOf } from './choices-v119.mjs'; import { LANDS } from './fs-lands-v119.mjs';
 export const BOOK = 'r20261225', bookPath = country => country === 'greece' ? `/assets/find-${BOOK}/greece.json` : '';
 const bare = c => String(c || '').replace(/^0+/, ''), fold = v => ' ' + String(v || '').normalize('NFKD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/ς/g, 'σ').replace(/[^\p{L}\p{N}%]+/gu, ' ').trim() + ' ';
 /* Look-ups that count as "known here", a barcode of the country counted five times: about the better known half of that country's file. Two countries cannot be compared: France looks up ten times as much. */
-const KNOWN = { 'united-kingdom': 40, 'united-states': 25, germany: 60, france: 200, spain: 40, italy: 30 }, ABROAD = 40;
+const ABROAD = 40;   // the numbers stand in fs-lands
 export function findable(food, country, book = null) {
   if (country === 'greece') {
     if (!book) return null; const e = book.foods[bare(food.barcode)]; if (!e) return { tier: 0, known: 0, shops: 0, date: '' }; const [shops, date, scans, here] = e;
     return { tier: shops ? 3 : here ? 2 : scans >= 100 ? 1 : 0, known: scans, shops, date };
   }
-  const floor = KNOWN[country]; if (!floor) return null; const home = homeOf(food.barcode, country), known = (food.scans || 0) * (1 + 4 * home);
+  const floor = LANDS[country]?.floor; if (!floor) return null; const home = homeOf(food.barcode, country), known = (food.scans || 0) * (1 + 4 * home);
   return { tier: home === 1 && known >= floor ? 2 : known >= Math.max(ABROAD, floor) ? 1 : 0, known, shops: 0, date: '' };
 }
 /** A record without a maker is hard to look for on a shelf: it stands behind the others, and a little known one goes. */

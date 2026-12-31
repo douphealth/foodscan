@@ -1245,7 +1245,10 @@ const fsObsShardId = id => String(parseInt(id.slice(0, 6), 16) % FS_OBS_SHARDS).
 // 101: bundled copy packed in 8 files (p-N.json); the remote copy keeps its 64 (o-NN.json)
 const fsObsBundledId = id => String(parseInt(id.slice(0, 6), 16) % 8);
 const fsObsShard = (request, env, id) => fsV80Cached(new URL(request.url).origin + '|o-' + fsObsShardId(id), () =>
-  fsV80Read(request, env, FS_OBS_ROOT + 'p-' + fsObsBundledId(id) + '.json', 'o-' + fsObsShardId(id) + '.json', d => d && d.v === 82 && d.items && typeof d.items === 'object', d => Date.parse(d.built)));
+  fsV80Read(request, env, FS_OBS_ROOT + 'p-' + fsObsBundledId(id) + '.json', 'o-' + fsObsShardId(id) + '.json', d => d && d.v === 82 && d.items && typeof d.items === 'object', d => Date.parse(d.built),
+    // 113: a newer copy with (nearly) nothing in it never replaces a full one: the published files were empty from 19 Dec 2026 and "Is this your product?" found no price.
+    // The bundled file holds 8 of the remote's shards, so an eighth of its size is what a complete remote file has; under a third of that it is a fault.
+    (b, a) => Object.keys(b.items).length >= Object.keys(a.items).length / 24));
 function fsObsCandidates(k) {
   if (!Array.isArray(k)) return [];
   return k.slice(0, 4).map(x => Array.isArray(x) && fsObsId(x[0]) ? {id:x[0], name:fsPriceText(x[1], 90), chains:Math.max(0, Math.min(20, Number(x[2]) || 0)), date:fsPriceISO(x[3]), similarity:Math.max(0, Math.min(100, Number(x[4]) || 0)),

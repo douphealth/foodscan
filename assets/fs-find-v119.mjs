@@ -1,6 +1,7 @@
 /* The page's side of fs-find-worker: ask(job, data) -> its answer; throws when it cannot answer in time (the caller then says "could not check", never "nothing"). */
 let worker = null, seq = 0, tried = false; const wait = new Map();
-export const COUNTRIES = new Set(['united-states', 'united-kingdom', 'germany', 'france', 'spain', 'italy']);   // with a search file of their own; Greece has its own index
+import { MARKETS } from './fs-lands-v119.mjs';
+export const COUNTRIES = new Set(MARKETS.filter(m => m !== 'greece'));   // with a search file of their own; Greece has its own index
 function start() {
   if (worker || tried) return worker; if (typeof Worker === 'undefined') { tried = true; return null; }
   try { worker = new Worker('/assets/fs-find-worker-v119.mjs', { type: 'module' }); worker.onmessage = e => { const w = wait.get(e.data?.id); if (!w) return; wait.delete(e.data.id); e.data.ok ? w.ok(e.data.value) : w.no(new Error(e.data.error)); };

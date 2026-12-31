@@ -43,11 +43,11 @@ export function renderBest(el, { kind = '', c = '' } = {}, { signal } = {}) {
   return k ? one(el, { k, market, q, nation, signal }) : all(el, { market, q, nation, signal });
 }
 
-/* another country: which seven there are, and a choice. Nothing is shown as if it were from the visitor's own shops. */
+/* another country: which ones there are, and a choice. Nothing is shown as if it were from the visitor's own shops. */
 function places(el, { kind, own }) {
   const out = own && !MARKETS.includes(own);
-  paint(el, html`<div class="n-page b-page"><header class="b-head"><h1>${u('Best of its kind', 'Το καλύτερο στο είδος του')}</h1><p class="n-lead">${out ? u('We do not have the foods of your country yet ({c}). We have seven countries.', 'Δεν έχουμε ακόμα τα τρόφιμα της χώρας σου ({c}). Έχουμε επτά χώρες.', { c: countryName(own) }) : u('We have the foods of seven countries.', 'Έχουμε τα τρόφιμα από επτά χώρες.')}</p></header>
-    <section><h2>${u('Which one do you want to see?', 'Ποια θέλεις να δεις;')}</h2><ul class="b-lands">${MARKETS.map(m => html`<li><a class="n-btn n-btn--soft" href="#/best${kind ? '/' + kind : ''}${m === own ? '' : '?c=' + m}">${countryName(m)}</a></li>`)}</ul></section>
+  paint(el, html`<div class="n-page b-page"><header class="b-head"><h1>${u('Best of its kind', 'Το καλύτερο στο είδος του')}</h1><p class="n-lead">${out ? u('We do not have the foods of your country yet ({c}). We have {n} countries.', 'Δεν έχουμε ακόμα τα τρόφιμα της χώρας σου ({c}). Έχουμε {n} χώρες.', { c: countryName(own), n: MARKETS.length }) : u('We have the foods of {n} countries.', 'Έχουμε τα τρόφιμα από {n} χώρες.', { n: MARKETS.length })}</p></header>
+    <section><h2>${u('Which one do you want to see?', 'Ποια θέλεις να δεις;')}</h2><ul class="b-lands">${[...MARKETS].sort((a, b) => countryName(a).localeCompare(countryName(b), lang())).map(m => html`<li><a class="n-btn n-btn--soft" href="#/best${kind ? '/' + kind : ''}${m === own ? '' : '?c=' + m}">${countryName(m)}</a></li>`)}</ul></section>
     <p class="n-note">${icon('info', 20)}<span>${u('You see what is sold there. The same food can have another recipe in your shop.', 'Βλέπεις τι πουλάνε εκεί. Το ίδιο τρόφιμο μπορεί να έχει άλλη συνταγή στο δικό σου μαγαζί.')}</span></p></div>`);
 }
 

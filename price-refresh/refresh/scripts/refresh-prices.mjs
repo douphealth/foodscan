@@ -27,7 +27,7 @@ import { shardSeeds, unshard } from '../../tools/lib/shard-seeds.mjs';
 import { shopBlocked, robotsVerdict } from '../../tools/source-alerts.mjs';   // 107: a captcha page in place of the shop's page
 import { estimatorProblem, carryEstimates } from '../../tools/lib/estimator-gate.mjs';   // 107: a failed estimator no longer stops the prices
 import { priceLinks } from '../src/pricelink.mjs';
-import { newestSnapshotDay, MAX_BACK_DAYS, feedPublishedSince } from '../src/snapshot-day.mjs';
+import { newestSnapshotDay, feedPublishedSince, ageOfDay, pricedProducts, fullestSeed } from '../src/snapshot-day.mjs';
 import { FEED_URL as EK_FEED } from '../src/ekatanalotis.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), repo = path.resolve(here, '..', '..');
@@ -47,18 +47,19 @@ const base = n => prevSeed(n) || bundledSeed(n);
 if (!base('posokanei-latest.json') || !base('bazaar-eshop-latest.json') || !base('lidl-eshop-latest.json') || !base('ekatanalotis-latest.json')) throw new Error('no previous seeds: pass --prev <dir with seeds/> or keep data/seeds in the repository');
 
 /* 1. observatory snapshot + links from the previous seed */
-const pkFile = path.join(work, 'pk.json');
+const pkFile = path.join(work, 'pk.json'), oldPk = base('posokanei-latest.json');
 // 98.1: the archive is third-party and can pause; take its newest snapshot of the last 45 days with its TRUE date (a pause must not stop the shop crawls)
 const pkPick = await newestSnapshotDay(async day => {
   try { await download(`https://raw.githubusercontent.com/spyrosavl/posokanei/main/data/${day.slice(0, 4)}/posokanei-${day}.json`, pkFile); return true; }
   catch (e) { log('no snapshot for', day, String(e).slice(0, 80)); return false; }
-});
-if (!pkPick) throw new Error(`no posokanei snapshot in the last ${MAX_BACK_DAYS} days`);
-const pkDate = pkPick.day;
-log('posokanei snapshot', pkDate, (fs.statSync(pkFile).size / 1048576).toFixed(1) + ' MB', pkPick.stale ? `STALE: ${pkPick.ageDays} days old, kept with its true date` : 'fresh');
-if (pkPick.stale) console.log(`::warning title=Observatory snapshot is ${pkPick.ageDays} days old::The posokanei archive has not published since ${pkDate}. Observatory prices keep that date (shown as "last recorded" after 7 days); Bazaar, Lidl and Open Prices were still refreshed.`);
-const snap = readJSON(pkFile); if (!Array.isArray(snap.products) || snap.products.length < 5000) throw new Error('posokanei snapshot rejected: ' + (snap.products?.length || 0) + ' products');
-const oldPk = base('posokanei-latest.json');
+}, { known: String(oldPk.source?.snapshot || '').slice(0, 10) });
+// 113: the archive is gone altogether (or has been silent longer than it keeps): the previous observatory data is carried forward with its true date, and the
+// shops and Open Prices still publish. Before, this was an error that stopped every price of the site.
+const pkDate = pkPick?.day || String(oldPk.source?.snapshot || '').slice(0, 10), pkAge = pkPick ? pkPick.ageDays : ageOfDay(pkDate), pkStale = pkPick ? pkPick.stale : true;
+if (!pkPick) { log('no observatory snapshot can be read; the previous one of', pkDate, 'is carried forward'); console.log(`::warning title=Observatory archive unreachable::No snapshot can be read. The observatory prices of ${pkDate} are carried forward with that date; all other sources were still refreshed.`); }
+if (pkPick) log('posokanei snapshot', pkDate, (fs.statSync(pkFile).size / 1048576).toFixed(1) + ' MB', pkPick.stale ? `STALE: ${pkPick.ageDays} days old, kept with its true date` : 'fresh');
+if (pkPick?.stale) console.log(`::warning title=Observatory snapshot is ${pkPick.ageDays} days old::The posokanei archive has not published since ${pkDate}. Observatory prices keep that date (shown as "last recorded" after 7 days); Bazaar, Lidl and Open Prices were still refreshed.`);
+const snap = pkPick ? readJSON(pkFile) : null; if (snap && (!Array.isArray(snap.products) || snap.products.length < 5000)) throw new Error('posokanei snapshot rejected: ' + (snap.products?.length || 0) + ' products');
 const linkDoc = { schema: 2, built: today, links: Object.entries(oldPk.products).map(([ean, p]) => ({ ean: ean.replace(/^0+(?=\d{8})/, ''), pk_id: p.id, pk_name: p.n, method: p.lm || (p.m === 'a' ? 'auto-exact' : 'hand') })) };
 // e-katanalotis: frozen since 16 Jun 2026, history only: carried forward unchanged. 98.1: but look at the ministry file every day, so the day it
 // is published again is reported in the run (a warning on the GitHub run page) instead of the old date staying unseen.
@@ -114,7 +115,7 @@ fs.writeFileSync(path.join(seeds, 'bazaar-eshop-latest.json'), JSON.stringify(bz
 
 /* 2b. 81: new price-anchored links (shop barcode + price == observatory price of the same chain), then the observatory seed */
 const linkFile = path.join(work, 'links.json'), quarantineFile = path.join(work, 'quarantine.json'), autoLinkFile = path.join(work, 'links-auto-price.json');
-{
+if (snap) {
   const strip = e => String(e).replace(/^0+(?=\d{8,})/, '');
   const reviewDoc = readJSON(path.join(repo, 'refresh/data/ean-posokanei-map-v2.json'));
   const rejected = new Set([...(reviewDoc.rejected_in_review || []).map(r => strip(r.ean)), ...(reviewDoc.hand_links_gone || []).map(strip)]);
@@ -125,22 +126,36 @@ const linkFile = path.join(work, 'links.json'), quarantineFile = path.join(work,
   log('price-anchored links: +' + links.length, JSON.stringify(stats));
 }
 fs.writeFileSync(linkFile, JSON.stringify(linkDoc));
-run('node', [path.join(repo, 'refresh/scripts/import.mjs'), '--file', pkFile, '--links', linkFile, '--no-ek', '--seed-dir', seeds, '--now', today, '--quarantine', quarantineFile]);
+// 113: "a chain's price may be at most 30 days old" is measured from the day of the SNAPSHOT. Measured from today, a pause of the archive longer than 30 days
+// dropped every single price: from 19 Dec 2026 the published observatory held 1,456 products with no price at all, and nobody was told. The dates stay true, so
+// the app still shows them as old.
+if (snap) run('node', [path.join(repo, 'refresh/scripts/import.mjs'), '--file', pkFile, '--links', linkFile, '--no-ek', '--seed-dir', seeds, '--now', pkStale ? pkDate : today, '--quarantine', quarantineFile]);
+{ // the seed must hold prices, not only products: otherwise the fullest one we have (previous or bundled) is kept, and said
+  const f = path.join(seeds, 'posokanei-latest.json'), now = fs.existsSync(f) ? readJSON(f) : null, best = fullestSeed([now, oldPk, bundledSeed('posokanei-latest.json')]);
+  if (!now || pricedProducts(now) < pricedProducts(best) * 0.9) { fs.writeFileSync(f, JSON.stringify(best)); log('observatory seed carried forward:', pricedProducts(best), 'priced products of', best.source?.snapshot, 'instead of', now ? pricedProducts(now) : 0);
+    if (now) console.log(`::warning title=Observatory prices carried forward::Today's reading had prices for ${pricedProducts(now)} products, the kept copy for ${pricedProducts(best)}.`); }
+}
 
 /* 3. Open Food Facts extract (the date is inside the file: a cache restore must not make an old extract look new) */
 const offGz = path.join(work, 'off.csv.gz'), offJson = path.join(work, 'off-extract.json'), maxAge = Number(arg('off-max-age-days', 7)) * 86400000;
 const offAge = () => { try { return Date.now() - Date.parse(readJSON(offJson).exportedAt); } catch { return Infinity; } };
-if (!flag('skip-off') && !(offAge() <= maxAge)) { await download('https://openfoodfacts-ds.s3.eu-west-3.amazonaws.com/en.openfoodfacts.org.products.csv.gz', offGz); run('node', [path.join(repo, 'tools/extract-off.mjs'), offGz, offJson, '--seeds', seeds]); fs.rmSync(offGz, { force: true }); }
-if (!fs.existsSync(offJson)) throw new Error('no Open Food Facts extract (run without --skip-off once)');
+if (snap && !flag('skip-off') && !(offAge() <= maxAge)) { await download('https://openfoodfacts-ds.s3.eu-west-3.amazonaws.com/en.openfoodfacts.org.products.csv.gz', offGz); run('node', [path.join(repo, 'tools/extract-off.mjs'), offGz, offJson, '--seeds', seeds]); fs.rmSync(offGz, { force: true }); }
+if (snap && !fs.existsSync(offJson)) throw new Error('no Open Food Facts extract (run without --skip-off once)');
 
 /* 4. estimates */
 const stage = path.join(work, 'out-stage'); fs.rmSync(stage, { recursive: true, force: true });
-run('node', [path.join(repo, 'tools/build-price-data.mjs'), '--pk', pkFile, '--off', offJson, '--seeds', seeds, '--out', stage, '--now', today]);
+if (!snap) { // 113: candidates and observatory products by id cannot be rebuilt without the archive: yesterday's files, with today's shop dates in the manifest
+  const m = prev && fs.existsSync(path.join(prev, 'manifest.json')) ? readJSON(path.join(prev, 'manifest.json')) : null, keep = m ? fs.readdirSync(prev).filter(f => /^[eo]-\d\d\.json$/.test(f)) : []; if (keep.length !== 128) throw new Error('no observatory snapshot and no complete previous data to carry forward');
+  fs.mkdirSync(stage, { recursive: true }); for (const f of keep) fs.copyFileSync(path.join(prev, f), path.join(stage, f)); for (const f of ['links-auto-price.json', 'quarantine.json']) if (fs.existsSync(path.join(prev, f))) fs.copyFileSync(path.join(prev, f), path.join(stage, f));
+  const shopNow = (id, d) => ({ ...m.sources[id], snapshot: d.source.snapshot, fetchedAt: d.source.fetched_at, products: Object.keys(d.products).length }); m.built = new Date().toISOString(); m.sources = { ...m.sources, bazaar: shopNow('bazaar', bz), lidl: shopNow('lidl', li) };
+  fs.writeFileSync(path.join(stage, 'manifest.json'), JSON.stringify(m, null, 1));
+} else run('node', [path.join(repo, 'tools/build-price-data.mjs'), '--pk', pkFile, '--off', offJson, '--seeds', seeds, '--out', stage, '--now', today]);
 
 /* 5. gate */
 const nm = readJSON(path.join(stage, 'manifest.json')), newPk = readJSON(path.join(seeds, 'posokanei-latest.json'));
 const counts = { posokanei: Object.keys(newPk.products).length, bazaar: Object.keys(bz.products).length, lidl: Object.keys(li.products).length };
-if (counts.posokanei < Object.keys(oldPk.products).length * 0.9) throw new Error(`gate: ${counts.posokanei} observatory links read, previous ${Object.keys(oldPk.products).length}`);
+// 113: fewer products are a loss only when prices were lost with them (a published copy without prices must not block the kept copy that has them)
+if (counts.posokanei < Object.keys(oldPk.products).length * 0.9 && !(pricedProducts(newPk) > pricedProducts(oldPk))) throw new Error(`gate: ${counts.posokanei} observatory links read, previous ${Object.keys(oldPk.products).length}`);
 if (counts.bazaar < nBz0 * 0.9 || counts.lidl < nLi0 * 0.9) throw new Error(`gate: web-shop seeds shrank (bazaar ${nBz0} -> ${counts.bazaar}, lidl ${nLi0} -> ${counts.lidl})`);
 // 107: the estimator gate no longer stops the PRICES from publishing. It calibrates on prices of the last 14 days; on 9 Dec 2026 the
 // observatory (frozen 18 Nov) and Bazaar (frozen 24 Nov, captcha) had both left that window, leaving 1,344 Lidl prices instead of ~7,400,
@@ -149,14 +164,14 @@ if (counts.bazaar < nBz0 * 0.9 || counts.lidl < nLi0 * 0.9) throw new Error(`gat
 // manifest (estimatorCarried) and the log, and the day's prices publish. With no previous estimates to keep, the gate still stops the run.
 const pmFile = prev ? path.join(prev, 'manifest.json') : null, pm = pmFile && fs.existsSync(pmFile) ? readJSON(pmFile) : null;
 const prevEst = prev && fs.existsSync(prev) ? fs.readdirSync(prev).filter(f => /^e-\d\d\.json$/.test(f)) : [];
-const estFail = estimatorProblem(nm, pm), carryEst = carryEstimates(estFail, pm, prevEst.length);
+const estFail = snap ? estimatorProblem(nm, pm) : null, carryEst = carryEstimates(estFail, pm, prevEst.length);
 if (estFail && !carryEst) throw new Error('gate: ' + estFail);
 if (carryEst) { log(`estimator not calibrated today (${estFail}); the previous estimates of ${pm.estimator.builtAt || pm.built} are kept, the prices publish`);
   console.log(`::warning title=Price estimates carried forward::${estFail}. The previous estimate files and their calibration (built ${pm.built}) were kept; today's recorded prices were still published.`); }
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(path.join(out, 'seeds'), { recursive: true });
 for (const f of fs.readdirSync(stage)) if (f !== 'validation.json' && !(carryEst && /^e-\d\d\.json$/.test(f))) fs.copyFileSync(path.join(stage, f), path.join(out, f));
 if (carryEst) for (const f of prevEst) fs.copyFileSync(path.join(prev, f), path.join(out, f));
-{ const mf = path.join(out, 'manifest.json'), m = readJSON(mf); m.sources.posokanei = { ...m.sources.posokanei, ageDays: pkPick.ageDays, stale: pkPick.stale };
+{ const mf = path.join(out, 'manifest.json'), m = readJSON(mf); m.sources.posokanei = { ...m.sources.posokanei, ageDays: pkAge, stale: pkStale, priced: pricedProducts(newPk) };
   for (const id of ['bazaar', 'lidl']) if (m.sources[id]) m.sources[id] = { ...m.sources[id], lastCrawl: crawl[id] };
   if (carryEst) { for (const k of ['estimator', 'withEstimate', 'estimatesByClass']) if (k in pm) m[k] = pm[k]; m.estimatorCarried = { from: pm.estimatorCarried?.from || pm.built, reason: estFail, date: today }; }
   fs.writeFileSync(mf, JSON.stringify(m, null, 1)); }   // 98.1: say so when the observatory archive paused

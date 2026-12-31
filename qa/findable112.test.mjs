@@ -37,7 +37,7 @@ test('sorts inside a kind', () => {
 });
 test('how easy to find: a recorded price before look-ups, few look-ups never', () => {
   const b = { foods: { 5200000000001: [2, '2026-11', 0, 0], 5200000000002: [0, '', 30, 1], 40000000003: [0, '', 300, 0], 40000000004: [0, '', 12, 0] }, pure: [] }, t = c => F.findable({ barcode: c }, 'greece', b).tier; assert.deepEqual(['5200000000001', '5200000000002', '40000000003', '40000000004', '5299999999999'].map(t), [3, 2, 1, 0, 0]); assert.equal(t('040000000003'), 1, 'zeros in front of a barcode');
-  const uk = (barcode, scans) => F.findable({ barcode, scans }, 'united-kingdom').tier; assert.equal(uk('5000112633320', 39), 2); assert.equal(uk('5000112633320', 3), 0); assert.equal(uk('8006380226001', 30), 0); assert.equal(uk('8006380226001', 60), 1); assert.equal(F.findable({ barcode: '5200000000001' }, 'greece', null), null); assert.equal(F.findable({ barcode: '1' }, 'sweden'), null);
+  const uk = (barcode, scans) => F.findable({ barcode, scans }, 'united-kingdom').tier; assert.equal(uk('5000112633320', 39), 2); assert.equal(uk('5000112633320', 3), 0); assert.equal(uk('8006380226001', 30), 0); assert.equal(uk('8006380226001', 60), 1); assert.equal(F.findable({ barcode: '5200000000001' }, 'greece', null), null); assert.equal(F.findable({ barcode: '1' }, 'cyprus'), null);
   assert.equal(F.tierOf({ brand: '' }, { tier: 1 }), 0, 'no maker on record and hardly known'); assert.equal(F.tierOf({ brand: '' }, { tier: 3 }), 1.5);
 });
 test('the list is missing on the server: the choice still works as before; it cannot be read: "could not check now", never "nothing better"', async () => {

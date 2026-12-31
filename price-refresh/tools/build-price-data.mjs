@@ -17,7 +17,9 @@ const read = f => JSON.parse(fs.readFileSync(f, 'utf8'));
 const PK = read(arg('pk')), OFF = read(arg('off')), SEEDS = arg('seeds'), OUT = arg('out');
 const NOW = arg('now', new Date().toISOString().slice(0, 10));
 const key14 = c => String(c).replace(/\D/g, '').padStart(14, '0');
-const DAYS_BEFORE = n => new Date(Date.parse(NOW + 'T00:00:00Z') - n * 86400000).toISOString().slice(0, 10);
+const before = (day, n) => new Date(Date.parse(day + 'T00:00:00Z') - n * 86400000).toISOString().slice(0, 10), DAYS_BEFORE = n => before(NOW, n);
+// 113: the age of an observatory price is measured from its snapshot, not from today: a paused archive must not empty the o-NN.json files (it did, from 19 Dec 2026)
+const PK_DAY = (d => (/^\d{4}-\d{2}-\d{2}$/.test(d) && d < NOW ? d : NOW))(String(PK.date || '').slice(0, 10));
 const round2 = n => Math.round(n * 100) / 100;
 const med = a => { const s = a.slice().sort((x, y) => x - y); return s.length ? (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2) : null; };
 
@@ -219,7 +221,7 @@ for (const p of PK.products) {
   // and a chain more than 40 % below the other chains' median is quarantined (a unit or pack error, not a price)
   const rows = (p.retailer_prices || []).filter(r => r.country === 'GR' && CHAIN_MAP[r.retailer] && r.price >= 0.01 && r.price <= 10000 && /^\d{4}-\d{2}-\d{2}/.test(String(r.last_updated || '')))
     .map(r => ({ retailer_id: CHAIN_MAP[r.retailer][0], price: round2(r.price), observed_at: String(r.last_updated).slice(0, 10), discount_type: r.is_discount === true ? 'SALE' : '' }))
-    .filter(r => r.observed_at >= DAYS_BEFORE(30) && r.observed_at <= DAYS_BEFORE(-1));
+    .filter(r => r.observed_at >= before(PK_DAY, 30) && r.observed_at <= DAYS_BEFORE(-1));
   const { keep } = quarantineOutliers(rows); if (!keep.length) continue;
   const u = String(p.unit || '').toLowerCase(), q = Number(p.unit_quantity);
   const rec = { n: String(p.name || '').replace(/\s+/g, ' ').trim().slice(0, 120), p: keep.map(r => [r.retailer_id, r.price, r.observed_at, r.discount_type ? 1 : 0]) };

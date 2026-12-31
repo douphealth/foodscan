@@ -1,4 +1,4 @@
-/* The one better choice, and what to say when there is none. For the seven countries with files of their own (assets/choices-r…) it comes from the one small file of that country and kind
+/* The one better choice, and what to say when there is none. For the countries with files of their own (fs-lands) (assets/choices-r…) it comes from the one small file of that country and kind
  * of food, read in a worker; only when that gives nothing is the live search asked, and its foods pass the same rules (better-rules). Every food is then checked for this person and for
  * everybody at home: with something to avoid, its full record is read first. The answer has a state: better, small-step, already-good, nothing, no-comparison, unavailable.
  * A refusal (429, 503, no connection) is "unavailable" and can be tried again. It is never "nothing better".
@@ -6,24 +6,25 @@
  * anybody has is not offered. When nothing is left the answer is "nothing", and `instead` may hold the best of the kind with the same letter, or a simple change of kind; it is never in `offers`. */
 import { d as lookup, e as find } from './chunk-BIWX2LG4-v119.js';
 import { assess, s, u, num } from './fs-ui-v119.js';
-import { k as marketOf, o as check } from './chunk-TTXUOT36-v119.js';
+import { k as marketOf, o as check, codeOf } from './chunk-TTXUOT36-v119.js';
 import { swapScore, readableName, RANK, GLUTEN_FREE } from './fs-core-v119.mjs';
 import { me, profile, people } from './fs-store-v119.mjs'; import { clashes } from './fs-shelf-v119.mjs'; import { fitsAll, silent, avoided, anyMust } from './fs-must-v119.mjs';
-import { ask, prepare } from './fs-find-v119.mjs';
+import { ask, prepare, COUNTRIES as FILED } from './fs-find-v119.mjs';
 import { b as lang } from './chunk-6K6QREZY-v119.js';
 export const inGreece = () => marketOf(profile()) === 'greece';
 export const warm = prepare;
-/** Recorded shelf prices for up to 5 barcodes a question: { code: { price, retailer, date, current } }. Greece only; nothing is estimated. */
+/** 113: the two letters of the visitor's country, for the prices. '' when it is not known: then no price is asked for, and none is shown. */
+export const priceMarket = () => codeOf(marketOf(profile()));
+/** Recorded shelf prices of the visitor's country for up to 5 barcodes a question: { code: { price, currency, shop, date, now } }. Nothing is estimated. */
 const prices = new Map();
 export async function peek(codes, signal) {
-  const out = {}, ask = []; for (const c of [...new Set(codes)]) prices.has(c) ? prices.get(c) && (out[c] = prices.get(c)) : ask.push(c);
-  if (!inGreece()) return out;
+  const out = {}, ask = [], market = priceMarket(), at = c => market + c; if (!market) return out; for (const c of [...new Set(codes)]) prices.has(at(c)) ? prices.get(at(c)) && (out[c] = prices.get(at(c))) : ask.push(c);
   for (let i = 0; i < ask.length; i += 5) {
     const part = ask.slice(i, i + 5);
     try {
-      const r = await fetch(`/api/prices/peek?codes=${part.join(',')}&market=GR`, { signal, headers: { accept: 'application/json' } }); if (!r.ok) continue;
+      const r = await fetch(`/api/prices/peek?codes=${part.join(',')}&market=${market}`, { signal, headers: { accept: 'application/json' } }); if (!r.ok) continue;
       const j = await r.json(), items = Array.isArray(j.items) ? j.items : Object.values(j.items || {});
-      for (const c of part) { const it = items.find(x => String(x?.code || x?.barcode) === c), o = it?.best || it?.latest, v = o && Number(o.price) > 0 ? { price: Number(o.price), currency: it.currency || o.currency || 'EUR', shop: String(o.retailer || o.store || ''), date: o.date || '', now: !!it.best, unit: o.unitPrice || null } : null; prices.set(c, v); if (v) out[c] = v; }
+      for (const c of part) { const it = items.find(x => String(x?.code || x?.barcode) === c), o = it?.best || it?.latest, v = o && Number(o.price) > 0 ? { price: Number(o.price), currency: it.currency || o.currency || 'EUR', shop: String(o.retailer || o.store || ''), date: o.date || '', now: !!it.best, unit: o.unitPrice || null } : null; if (it && it.status !== 'temporarily_unavailable') prices.set(at(c), v); /* no answer is not "no price": asked again next time */ if (v) out[c] = v; }
     } catch (e) { if (signal?.aborted) throw e; }
   }
   return out;
@@ -41,7 +42,7 @@ export const notThis = (base, cand) => { not.add(pair(base, cand)); };
 const slim = p => ({ barcode: String(p.barcode), name: p.name || '', brand: p.brand || '', basis: p.basis, categories: p.categories || [], countries: p.countries || [], nutrition: { ...p.nutrition }, image: p.image || '' });
 /* a food of the country's file: its letter and numbers are the dated ones of that file; its own page reads the full record */
 const listed = (x, base) => ({ ...x.product, basis: base.basis, letter: x.grade, partial: true, allergens: [], traces: [], labels: [], analysis: [], ingredients: '', quantity: '' });
-const UNDER = { A: 'B', B: 'C', C: 'D', D: 'E' }, FILED = new Set(['united-kingdom', 'united-states', 'germany', 'france', 'spain', 'italy']);
+const UNDER = { A: 'B', B: 'C', C: 'D', D: 'E' };
 /** -> { state, offers: [{ product, grade, check, step: 'clear' | 'small', similar }], instead: [{ ..., step: 'best' | 'kind', pure }], looked, retry, must } */
 export async function choice(base, { signal, max = 1 } = {}) {
   const a = assess(base), grade = a.grade, person = me(), rules = profile(), key = [base.barcode, grade, JSON.stringify(person), JSON.stringify(rules), JSON.stringify(people()), lang()].join('|');

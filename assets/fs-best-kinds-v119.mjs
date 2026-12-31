@@ -19,6 +19,7 @@ export const AISLES = [
     'fresh-cheese': ['Fresh cheese|Φρέσκο τυρί|Fromage frais|Frischkäse, körnig|Queso fresco|Formaggio fresco', 'cottage ricotta ανθότυρο μυζήθρα κατίκι'],
     'cream-cheese': ['Cream cheese|Τυρί κρέμα|Fromage à tartiner|Frischkäse|Queso crema|Formaggio spalmabile', 'spread philadelphia'],
     'spread-fat': ['Butter, margarine|Βούτυρο, μαργαρίνη|Beurre, margarine|Butter, Margarine|Mante\u00ADquilla, margarina|Burro, margarina', ''],
+    creamer: ['Coffee creamer|Κρέμα για τον καφέ|Crème pour café|Kaffeesahne|Crema para café|Panna per il caffè', ''],
     cream: ['Cream|Κρέμα γάλακτος|Crème|Sahne|Nata|Panna', ''],
     'cold-cut': ['Ham, cold cuts|Ζαμπόν, αλλαντικά|Jambon, charcuterie|Schinken, Aufschnitt|Jamón, fiambres|Prosciutto, affettati', 'turkey γαλοπούλα'],
     sausage: ['Sausages, bacon|Λουκάνικα, μπέικον|Saucisses, lardons|Wurst, Speck|Salchichas, beicon|Salsicce, pancetta', 'salami σαλάμι'],

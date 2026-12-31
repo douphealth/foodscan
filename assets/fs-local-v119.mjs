@@ -12,8 +12,8 @@ const ROWS = {
 };
 /* width and height of each picture, so that nothing moves when it arrives */
 const SIZE = {'20159917':[252,340],'20621469':[260,339],'0016000170032':[206,334],'0038000214141':[245,333],'0041192102110':[239,340],'3159470000120':[224,340],'3168930010265':[252,317],'4056489296805':[192,340],'5010029226133':[251,340],'5053827101424':[186,333],'5059319030517':[260,333],'5201024865353':[186,340],'5201049840168':[242,340],'5900020043481':[238,340],'7613287152183':[213,340],'7613287514325':[211,332],'8010265640202':[260,332],'8410188012092':[195,340]};
-/* Places without their own three see the nearest ones; when the country is not known, the language decides. */
-const NEAR = { CA: 'US', MX: 'US', PR: 'US', IE: 'GB', AU: 'GB', NZ: 'GB', MT: 'GB', CY: 'GR', AT: 'DE', CH: 'DE', LI: 'DE', LU: 'FR', BE: 'FR', MC: 'FR', PT: 'ES', AD: 'ES', SM: 'IT' }, BY_LANG = { el: 'GR', de: 'DE', fr: 'FR', es: 'ES', it: 'IT' };
+/* Places without their own three see the nearest ones (113: on the continent the three of Germany, which Lidl and Kellogg’s sell there too); when the country is not known, the language decides. */
+const NEAR = { CA: 'US', MX: 'US', PR: 'US', IE: 'GB', AU: 'GB', NZ: 'GB', MT: 'GB', CY: 'GR', AT: 'DE', CH: 'DE', LI: 'DE', LU: 'FR', BE: 'FR', MC: 'FR', PT: 'ES', AD: 'ES', SM: 'IT', ...Object.fromEntries('NL PL DK SE FI CZ SK HU SI HR RO BG RS EE LV LT'.split(' ').map(c => [c, 'DE'])) }, BY_LANG = { el: 'GR', de: 'DE', fr: 'FR', es: 'ES', it: 'IT' };
 export function placeOf(country = '', lang = 'en') { const c = String(country || '').toUpperCase(); return ROWS[c] ? c : NEAR[c] || BY_LANG[lang] || (c ? 'GB' : 'US'); }
 export function localShelf(country, lang) {
   return ROWS[placeOf(country, lang)].map(([barcode, name, brand, grade, score, [sugars, salt, saturatedFat, protein, fiber, kcal]]) => ({ grade, score, held: false, family: 'cereal', doubts: [],

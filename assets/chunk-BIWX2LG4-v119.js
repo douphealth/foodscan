@@ -189,9 +189,9 @@ async function B(query,{signal,full=false,country,live=false,page=1,mend,instead
  if(!live){try{const local=await marketCatalogue.search(query,{country:wanted,signal,page,mend,seen});if(local.products.length)return {...local,cache:'DATED-CATALOGUE',at:local.catalogue.exportedAt};}catch(e){if(signal?.aborted)throw e;}}
  const other=instead?await instead():null;if(other)return other;
  const paused=pauseError('search');if(paused)throw paused;
- const {res,body,cache}=await _(`/api/search?q=${encodeURIComponent(query)}${full?'&detail=full':''}`,{signal,timeout:10000});
+ const {res,body,cache}=await _(`/api/search?q=${encodeURIComponent(query)}&country=${encodeURIComponent(wanted||'any')}${page>1?'&page='+page:''}${full?'&detail=full':''}`,{signal,timeout:10000}); // 113: the visitor's country, and the next pages
  if(!res.ok){const error=m(body,res);notePause('search',error);throw error;}
- const parsed=normalizePool(body);return {...parsed,source:body?.source||'',cache};
+ const parsed=normalizePool(body);return {...parsed,source:body?.source||'',cache,page,hasMore:body?.hasMore===true};
 }
 var k=2*3600000,I=14*86400000,$=24,v='fs591:pools',w=e=>`fs591:pool:${e}`;
 function q(key){try{const value=JSON.parse(localStorage.getItem(w(key))||'null');return value&&Array.isArray(value.products)&&Number.isFinite(value.at)&&value.at<=Date.now()+60000&&Date.now()-value.at<I?value:null;}catch{return null;}}

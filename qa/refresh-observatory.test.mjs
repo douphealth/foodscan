@@ -38,7 +38,7 @@ test('the refresh script uses it, keeps shop crawls independent, and records the
   assert.match(src, /newestSnapshotDay/);
   assert.doesNotMatch(src, /d < 6 && !pkDate/, 'the 6-day limit is gone');
   assert.match(src, /::warning title=Observatory snapshot/);
-  assert.match(src, /ageDays: pkPick\.ageDays, stale: pkPick\.stale/);
+  assert.match(src, /ageDays: pkAge, stale: pkStale, priced: pricedProducts\(newPk\)/);
 });
 
 const { feedPublishedSince } = await import(pathToFileURL(path.join(ROOT, 'price-refresh/refresh/src/snapshot-day.mjs')).href);

@@ -1,6 +1,16 @@
-# FoodScan 112.0.4: notes for the next change
+# FoodScan 113.0.0: notes for the next change
 
-What people get and the way back: `RELEASE-112.0.4.md`.
+What people get and the way back: `RELEASE-113.0.0.md`.
+
+- **Countries**: one table, `assets/fs-lands-v119.mjs` (barcodes of the country, look-ups that count as "known here"). Choices, search, "best of its kind" and "easy to find" read it; keep no other list. Words people use there: `SAY` in `search-light`. Shops with own brands: `SHOPS` and `ALSO` in `better-rules`.
+- **A new country, or new foods**: `tools/build-choices.mjs` (the steps are at its top) from the daily export. A new country goes into the folders that are there; a new harvest of a country that was published needs a new REVISION for all of them. Checked by building France again: 6,260 foods in both, 4 changed kind, 98 % the same letter.
+- **Server search**: `textSearch` in `src/worker/core.js`. The filter of the search service is `countries:"en:poland"` (not countries_tags). Fewer than 6 foods of the country: the world is asked too. The country is part of the cache key.
+- **Prices in lists**: `peek()` of `fs-better` asks for `priceMarket()`; the memory is per country. Always hand the currency to `money()`.
+- **Daily prices**: `refresh/src/snapshot-day.mjs` finds the known day last; `pricedProducts()` judges a seed by its prices; the 30 days of a chain's price count from the day of the snapshot. Try a pause with a shifted clock and with the archive blocked before changing it.
+- **Sources that have stopped** (31 December 2026): the observatory archive since 18 November, Bazaar since 24 November (it asks for a captcha: not to be got round). Lidl and Open Prices are fresh. The paid web search needs `WEBCLAW_API_KEY`.
+- **Names of the modules**: still v119, for the reason given under 112.0.3. `fs-lands` is read only through the packed folder and the tools.
+
+## From 112.0.4
 
 - **Search, ready before Enter**: `warmSearch(country, words)` of `fs-find`. Six countries: their file, in the worker. Greece: `marketCatalogue.warm()`, first the index, with words also the part files of the first page. It must stay with files of the app: no `/api/` while somebody types.
 - **Files of the catalogue**: `settled()` reads five at a time; the time limit of one file is 10 seconds because more of them share the line.
@@ -36,7 +46,7 @@ Built 24 December 2026 on a copy of 110.0.0. What people get, the release list a
 
 - **One file for the first screen.** `tools/bundle.mjs` makes `assets/b-<checksum>/` from the readable modules. The modules stay the source. Each screen, each language and each background worker has its own file there. Run it last, after every change.
 - **First screen**: `fs-first`, `fs-local` (the packs of each country) and `assets/packs/` (small own pictures).
-- **Better choices**: `fs-better` asks `choices` (files in `assets/choices-r20261224/`, seven countries) in a background worker (`fs-find`, `fs-find-worker`), applies the allergy and person checks of 110 unchanged, and only then asks the live engine. `fs-alike` holds the kinds where a match is weak. A refusal (429, 503, offline) is never shown as "nothing better".
+- **Better choices**: `fs-better` asks `choices` (files in `assets/choices-r20261224/`, 28 countries since 113) in a background worker (`fs-find`, `fs-find-worker`), applies the allergy and person checks of 110 unchanged, and only then asks the live engine. `fs-alike` holds the kinds where a match is weak. A refusal (429, 503, offline) is never shown as "nothing better".
 - **Search**: `search-light` and `search-rank` with `assets/search-r20261224/`; Greece has its own index. The worker asks the source with the field names it knows (the old names gave rows without categories, countries and allergens) and goes on to the next provider when one is busy.
 - **Photo**: `fs-photo` (the only door), `fs-label` (rules), `fs-confirm` (compare step, six languages, own stylesheet), `assets/photo-r20261224/` (reader thread with its own security header). `src/worker/photo.js` is switched off.
 - **Two builds of one page**: the offline copy answers after 1.5 seconds when the network is slow (3.5 before).
