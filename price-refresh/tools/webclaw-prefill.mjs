@@ -21,14 +21,19 @@ export const shardOf = k => k.slice(-2);
 
 /** The worker's own web-price functions, from the worker source file (one source of truth for the rules). */
 export function loadRules(file = path.join(here, '../../src/worker/webprices.js')) {
-  return new Function(fs.readFileSync(file, 'utf8') + '\nreturn { fsWebclawSearch, fsWebFromPage, fsWebVerifyOffers };')();
+  // Since 108.6 webprices.js reads answers with limitedText, which lives in core.js. Without it every lookup failed AFTER its paid search.
+  const helper = /^async function limitedText\([\s\S]*?^}/m.exec(fs.readFileSync(path.join(path.dirname(file), 'core.js'), 'utf8'))?.[0];
+  if (!helper) throw new Error('limitedText not found in core.js');
+  return new Function('const MAX_BODY = 8e6;\n' + helper + '\n' + fs.readFileSync(file, 'utf8') + '\nreturn { fsWebclawSearch, fsWebFromPage, fsWebVerifyOffers };')();
 }
 /** Barcodes that already have a CURRENT price in FoodScan's own Greek sources (observatory links, Bazaar, Lidl; e-katanalotis is only history). */
-export function pricedFrom(seedsDir) {
-  const priced = new Set();
+export function pricedFrom(seedsDir, now = Date.now(), known = new Set()) {
+  // Only a price of the last 7 days counts (the app's own limit for "current"): before, a frozen source kept its products out of this search for good.
+  // `known` collects every barcode the sources list at all: products sold in Greek supermarkets, by far the likeliest to be found.
+  const priced = new Set(), fresh = d => now - Date.parse(d) <= 7 * DAY;
   for (const src of ['pk', 'bz', 'li']) {
     const d = path.join(seedsDir, src); if (!fs.existsSync(d)) continue;
-    for (const f of fs.readdirSync(d).filter(f => /^\d{2}\.json$/.test(f))) { const j = JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')); for (const k of Object.keys(j.products || {})) priced.add(key14(k)); }
+    for (const f of fs.readdirSync(d).filter(f => /^\d{2}\.json$/.test(f))) { const j = JSON.parse(fs.readFileSync(path.join(d, f), 'utf8')); for (const [k, v] of Object.entries(j.products || {})) { known.add(key14(k)); if (src === 'pk' ? v.p?.length && fresh(j.source?.snapshot) : v.p > 0 && fresh(v.f || v.d)) priced.add(key14(k)); } }
   }
   return priced;
 }
@@ -46,16 +51,16 @@ export function writeShards(out, state, meta) {
   put('manifest.json', JSON.stringify({ schema: 1, ...meta }, null, 1));
 }
 /** Which catalogue products to look up today, most useful first: never tried, then found prices about to go stale, then long-ago empty ones. */
-export function plan(catalogue, priced, state, now = Date.now()) {
+export function plan(catalogue, priced, state, now = Date.now(), known = new Set()) {
   const due = [];
   for (const p of catalogue) {
     const k = key14(p.code); if (priced.has(k)) continue;
     const s = state.get(k), age = s ? now - Date.parse(s.t) : Infinity;
     const rank = !s ? 0 : s.o?.length ? (age >= FOUND_EVERY ? 1 : null) : (age >= EMPTY_EVERY ? 2 : null);
     if (rank === null) continue;
-    due.push({ p, k, rank, greek: k.startsWith('0520') ? 0 : 1, branded: p.brands ? 0 : 1 });
+    due.push({ p, k, rank, sold: known.has(k) ? 0 : 1, greek: k.startsWith('0520') ? 0 : 1, branded: p.brands ? 0 : 1 });
   }
-  return due.sort((a, b) => a.rank - b.rank || a.greek - b.greek || a.branded - b.branded || (a.k < b.k ? -1 : 1));
+  return due.sort((a, b) => a.rank - b.rank || a.sold - b.sold || a.greek - b.greek || a.branded - b.branded || (a.k < b.k ? -1 : 1));
 }
 // 109: a: 'i' when the shop's page said the item is in stock (otherwise not known; sold-out items are never stored)
 const compact = o => ({ r: o.retailer, p: o.price, u: o.url, n: o.productTitle, k: o.packSize, c: o.checkedAt, ...(o.availability === 'in_stock' ? { a: 'i' } : {}) });
@@ -69,7 +74,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const key = process.env.WEBCLAW_API_KEY || '', max = Math.max(0, Number(arg('--max', process.env.WEBCLAW_DAILY_LOOKUPS || 600))), parallel = Math.max(1, Math.min(8, Number(arg('--parallel', 2))));
   const state = readShards(prevDir); readShards(out).forEach((v, k) => { if (!state.has(k) || Date.parse(v.t) > Date.parse(state.get(k).t)) state.set(k, v); }); // resume a partial run
   const catalogue = []; for (const f of fs.readdirSync(catDir).filter(f => f.startsWith('part-')).sort()) catalogue.push(...JSON.parse(fs.readFileSync(path.join(catDir, f), 'utf8')).products);
-  const priced = pricedFrom(seeds), due = plan(catalogue, priced, state);
+  const known = new Set(), priced = pricedFrom(seeds, Date.now(), known), due = plan(catalogue, priced, state, Date.now(), known);
   const finish = (extra = {}) => { const withPrice = [...state.values()].filter(v => v.o?.length).length; writeShards(out, state, { built: new Date().toISOString(), source: 'webclaw search + FoodScan price rules (src/worker/webprices.js)', catalogue: catalogue.length, pricedElsewhere: priced.size, tracked: state.size, withPrice, due: due.length, ...extra }); console.error(`web prefill: ${withPrice} products with a web-shop price, ${state.size} tracked, ${due.length} were due, ${JSON.stringify(extra)}`); };
   if (!key) { console.error('web prefill: no WEBCLAW_API_KEY; previous shards kept'); finish({ ran: 0, reason: 'no_key' }); process.exit(0); }
   const before = await usage(key), room = before ? Math.floor((Number(before.credits_remaining) - 2000) / 8) : max; // keep a reserve of 2,000 credits
@@ -87,7 +92,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       }
       const offers = R.fsWebVerifyOffers(pages.map(p => R.fsWebFromPage(q, p)).filter(Boolean), pages, q);
       state.set(item.k, { t: new Date().toISOString(), o: offers.map(compact) }); ran++; if (offers.length) found++;
-    } catch (e) { failed++; const m = String(e.message || e); if (failed <= 3) console.error(`web prefill: ${item.k} failed: ${m.slice(0, 160)}`); if (/webclaw_(401|402|403|429)/.test(m)) stop = m; }
+    } catch (e) { failed++; const m = String(e.message || e); if (failed <= 3) console.error(`web prefill: ${item.k} failed: ${m.slice(0, 160)}`); if (/webclaw_(401|402|403|429)/.test(m) || (!ran && failed >= 10)) stop = m; } // ten failures and no success: something is broken, stop paying
     const done = ran + failed;
     if (done % 25 === 0) console.error(`web prefill: ${done}/${todo.length} looked up, ${found} prices, ${busy} busy retries, ${((Date.now() - started) / 1000 / done).toFixed(1)} s per lookup`);
     if (done % 50 === 0) { finish({ ran, found, failed, busy, partial: true }); }

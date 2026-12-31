@@ -373,6 +373,7 @@ function fsWebEuroAmounts(text) {
   for (const m of text.matchAll(/(?:€\s*(\d{1,3}(?:[.,]\d{3})*[.,]\d{2})|(\d{1,3}(?:[.,]\d{3})*[.,]\d{2})\s*(?:€|EUR\b))/g)) {
     const raw = m[1] || m[2], after = text.slice(m.index + m[0].length, m.index + m[0].length + 22), before = text.slice(Math.max(0, m.index - 14), m.index);
     if (/^\s*(?:\/|ανά|per\b|το\s+κιλ|\/\s*(?:kg|κιλ|lt|l\b|λίτρ|100))/i.test(after) || /(?:ανά|per)\s*(?:κιλ[όο]|kg|λίτρο|lt|100\s*g)?\s*:?\s*$/i.test(before) || (/~~\s*$/.test(before) && /^\s*~~/.test(after))) continue; // struck through: inside ~~ ~~
+    if (/[-−–]\s?$/.test(before) && /[(\s]\s*[-−–]\s?$/.test(" " + before) && !/(?:^|\n)\s*[-−–]\s$/.test(before)) continue; // "(-0,30€)", "… -0,30€": money off, never the price
     if (FS_WEB_NOT_SELLING.test(fsWebFold(text.slice(Math.max(0, m.index - 40), m.index)))) continue;
     const v = Number(raw.replace(/[.,](?=\d{3}(?:[.,]|$))/g, "").replace(",", "."));
     if (v > 0.05 && v < 1000) out.push({ v: Math.round(v * 100) / 100, at: m.index });
