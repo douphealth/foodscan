@@ -86,7 +86,7 @@ test('daily job, whole run: known pages first, never more than the day\'s credit
   // the service, in the child process: every barcode has one Greek shop page
   w('fake.mjs', `import fs from 'node:fs';globalThis.fetch=async(u,o)=>{u=String(u);if(u.endsWith('/usage'))return Response.json({credits_used:0,credits_remaining:9000});const b=JSON.parse(o.body);fs.appendFileSync(process.env.LOG,u.split('/').pop()+' '+(b.query||b.url)+'\\n');const c=String(b.query||b.url).match(/52\\d{11}/)[0];return Response.json(u.endsWith('/search')?{results:[{url:'https://shop.example.gr/p/'+c,title:c}]}:{markdown:'# Demo 95gr\\nEAN '+c+'\\n1,80 €'})};`);
   const go = (out, env) => new Promise((ok, no) => execFile(process.execPath, ['--import', pathToFileURL(path.join(dir, 'fake.mjs')).href, path.join(ROOT, 'price-refresh/tools/webclaw-prefill.mjs'), '--catalogue', path.join(dir, 'cat'), '--seeds', path.join(dir, 'seeds'), '--prev', path.join(dir, 'prev'), '--out', path.join(dir, out), '--parallel', '3'],
-    { env: { ...process.env, WEBCLAW_API_KEY: 'k', LOG: path.join(dir, out + '.log'), ...env } }, e => e ? no(e) : ok({ m: JSON.parse(fs.readFileSync(path.join(dir, out, 'manifest.json'))), calls: fs.existsSync(path.join(dir, out + '.log')) ? fs.readFileSync(path.join(dir, out + '.log'), 'utf8').trim().split('\n') : [] })));
+    { env: { ...process.env, WEBCLAW_API_KEY: 'k', WEBCLAW_SEARCHES_PER_MINUTE: '6000', LOG: path.join(dir, out + '.log'), ...env } }, e => e ? no(e) : ok({ m: JSON.parse(fs.readFileSync(path.join(dir, out, 'manifest.json'))), calls: fs.existsSync(path.join(dir, out + '.log')) ? fs.readFileSync(path.join(dir, out + '.log'), 'utf8').trim().split('\n') : [] })));
   const now = new Date(), left = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() + 1, 0)).getUTCDate() - now.getUTCDate() + 1, monthly = String(40 * left); // 40 credits today
   const [a, b, c] = await Promise.all([go('a', { WEBCLAW_MONTHLY_CREDITS: monthly }), go('b', { WEBCLAW_DAILY_LOOKUPS: '0' }), go('c', { WEBCLAW_MONTHLY_CREDITS: 'many' })]);
   assert.equal(a.calls[0], 'scrape https://shop.example.gr/p/' + codes[7]); assert.ok(a.calls.length <= 40 && a.calls.length >= 30, String(a.calls.length)); assert.equal(a.m.spend.today, a.calls.length); assert.equal(a.m.failed, 0);
@@ -117,7 +117,12 @@ test('an offer as WooCommerce prints it gives the price to pay; a price without 
   // the whole barcode in the page's own address; the size printed right under the name, only when it is the known one
   assert.equal(at('1,49 €', { code: '', path: '/p/demo-5201024005438' }), 1.49); assert.equal(at('1,49 €', { code: '', path: '/p/demo-95201024005438' }), null); assert.equal(at('1,49 €', { code: '', path: '/p?x=5201024005438' }), null);
   assert.equal(at('0.64 €', { code: '', title: 'Hopla 200 g', path: '/p/demo-5201024005438' }), null, 'a "no longer sold" page');
-  assert.equal(at('999,00 €'), null, 'a placeholder');
+  assert.equal(at('999,00 €'), null, 'a placeholder'); assert.equal(at('26,30 €', { title: 'Demo 200 g · Κιβώτιο 10 τεμ' }), null, 'a trade carton');
   assert.equal(at('0,45 €\n(2,25 € L/Kg)'), 0.45); assert.equal(at('2,59 zł\n(12,95 zł kg)', { market: 'PL', cur: 'PLN', tld: 'pl' }), 2.59);
   assert.equal(at('200 g\n1,49 €', { title: 'Demo' }), 1.49); assert.equal(at('400 g\n1,49 €', { title: 'Demo' }), null); assert.equal(at('200 g\n1,49 €', { title: 'Demo', quantity: '' }), null);
+});
+test('daily job: at most 16 searches in any minute, and "too many requests" makes everybody wait instead of ending the day', async () => {
+  let t = 1e6; const p = J.pacer(16, () => t, async ms => { t += ms; }), at = []; for (let i = 0; i < 40; i++) { await p.turn(); at.push(t); }
+  for (const x of at) assert.ok(at.filter(y => y >= x && y < x + 60000).length <= 16);
+  const before = t; p.hold(30000); await p.turn(); assert.ok(t - before >= 30000);
 });

@@ -1479,7 +1479,7 @@ const fsWebPreShard = (request, env, code) => { const id = fsPriceKey(code).slic
 async function fsWebPrefill(request, env, code) {
   const shard = await fsWebPreShard(request, env, code).catch(() => null), e = shard?.products?.[fsPriceKey(code)];
   if (!e || !Array.isArray(e.o) || !e.o.length) return null;
-  const items = e.o.filter(o => o && Number(o.p) > 0 && /^https:\/\//.test(String(o.u || ''))).slice(0, 8).map(o => ({retailer:fsPriceText(o.r, 80), price:Math.round(Number(o.p) * 100) / 100, currency:'EUR', url:String(o.u), inStock:o.a === 'i' ? true : null, availability:o.a === 'i' ? 'in_stock' : 'unknown', match:'barcode',
+  const items = e.o.filter(o => o && Number(o.p) > 0 && /^https:\/\//.test(String(o.u || '')) && !FS_WEB_CARTON.test(fsWebFold(o.n))).slice(0, 8).map(o => ({retailer:fsPriceText(o.r, 80), price:Math.round(Number(o.p) * 100) / 100, currency:'EUR', url:String(o.u), inStock:o.a === 'i' ? true : null, availability:o.a === 'i' ? 'in_stock' : 'unknown', match:'barcode',
     productTitle:fsPriceText(o.n, 140), packSize:fsPriceText(o.k, 40), checkedAt:String(o.c || e.t || ''), countryCode:'GR', countryEvidence:'', evidenceVersion:2}));
   return items.length ? {status:'ok_with_data', items, checkedAt:String(e.t || ''), cached:true, prefilled:true, known:{urls:items.map(o => o.url), searched:Date.parse(e.s || e.t) || 0}} : null;
 }

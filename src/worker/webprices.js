@@ -211,6 +211,8 @@ function fsWebIdentityMatches(title, q) {
   const hit = words.filter(w => has(tL, w)).length;
   return words.length <= 2 ? hit === words.length : hit * 5 >= words.length * 3;
 }
+// 113.1: a trade carton ("HEINZ 342g · Κιβώτιο 10 τεμ", 26.30 €) carries the barcode of one piece, but its price is not the price of one.
+const FS_WEB_CARTON = /(?<!\p{L})(?:χαρτο)?κιβωτι|(?<!\p{L})(?:carton\s+(?:of|de)|case\s+of|karton\s+(?:mit|a|zu)|παλετα)(?!\p{L})/u;
 /** Validate every model answer against the pages and the market; keep one (cheapest) offer per shop. */
 function fsWebVerifyOffers(raw, pages, q, now = new Date()) {
   const byUrl = new Map(pages.map(p => [p.url, p.text]));
@@ -225,7 +227,7 @@ function fsWebVerifyOffers(raw, pages, q, now = new Date()) {
     const country = fsWebDomainCountry(url);
     if (country ? country !== q.market : o?.countryCode !== q.market || !o?.countryEvidence || !text.includes(String(o.countryEvidence))) continue;
     const title = String(o.productTitle || ""), pack = String(o.packSize || "");
-    if (!title || !text.includes(title) || !fsWebPackKey(pack)) continue;
+    if (!title || !text.includes(title) || !fsWebPackKey(pack) || FS_WEB_CARTON.test(fsWebFold(title))) continue;
     // 109: the pack, the barcode, the price and the stock are read in the product's own part of the page (fsWebProductBlock), not anywhere on it.
     const block = fsWebProductBlock(text, title, q.code);
     if (!block || !block.replace(/\s/g, "").includes(pack.replace(/\s/g, ""))) continue;

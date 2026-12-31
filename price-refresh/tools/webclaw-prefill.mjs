@@ -103,6 +103,13 @@ export function record(e, offers, { searched, now = new Date() }) {
 const compact = o => ({ r: o.retailer, p: o.price, u: o.url, n: o.productTitle, k: o.packSize, c: o.checkedAt, ...(o.availability === 'in_stock' ? { a: 'i' } : {}), ...(o.promo ? { d: 1 } : {}) });
 const whole = (v, d) => v === undefined || v === '' ? d : /^\s*\d+\s*$/.test(String(v)) ? Number(v) : 0; // a typo stops the spending, never frees it
 
+/** Searches one after the other at a steady pace. The Growth plan allows 20 a minute (webclaw.io/docs/cloud); the job takes 16, so that somebody who opens
+ *  a product meanwhile gets an answer too. `hold(ms)`: the service said "too many", so everybody waits. */
+export function pacer(perMinute, now = Date.now, sleep = ms => new Promise(r => setTimeout(r, ms))) {
+  const gap = 60000 / Math.max(1, perMinute); let next = 0;
+  return { hold: ms => { next = Math.max(next, now() + ms); }, turn: async () => { for (;;) { const t = now(); if (t >= next) { next = t + gap; return; } await sleep(next - t); } } };
+}
+
 async function usage(key) {
   try { const r = await fetch('https://api.webclaw.io/v1/usage', { headers: { Authorization: `Bearer ${key}`, Accept: 'application/json' }, signal: AbortSignal.timeout(20000) }); return r.ok ? await r.json() : null; } catch { return null; }
 }
@@ -128,7 +135,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const R = loadRules(), env = { WEBCLAW_API_KEY: key, FS_WEBCLAW_RESULTS: process.env.FS_WEBCLAW_RESULTS || '10', FS_WEBCLAW_SERIAL: '1' };
   // A quarter of the day is kept for new products, so that re-reading what is known never takes everything; what either side leaves, the other may use.
   const again = due.filter(d => d.again), fresh = due.filter(d => !d.again), share = Math.floor(room / 4);
-  let stop = '', held = 0; const started = Date.now(), left = () => room - meter.credits - held;
+  let stop = '', held = 0, refused = 0; const pace = pacer(whole(process.env.WEBCLAW_SEARCHES_PER_MINUTE, 16) || 16); const started = Date.now(), left = () => room - meter.credits - held;
   const work = async item => {
     const old = state.get(item.k), most = item.kind === 'page' ? 6 : 4; held += most;
     const q = { code: item.k, market: 'GR', currencies: ['EUR'], name: String(item.p.product_name || ''), brand: String(item.p.brands || '').split(',')[0], quantity: String(item.p.quantity || '') };
@@ -138,14 +145,14 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       if (item.kind === 'page') { count.pages++; offers = read(await R.fsWebclawKnown(env, q, old.o.map(o => o.u), AbortSignal.timeout(60000), meter)); }
       if (!offers.length) {
         searched = true; count.searches++; let pages = null;
-        for (const wait of [0, 3000, 8000, 20000]) { // webclaw answers 503/429 when busy: back off and try again
-          if (wait) await new Promise(r => setTimeout(r, wait));
-          try { pages = await R.fsWebclawSearch(env, q, AbortSignal.timeout(90000), meter); break; } catch (e) { count.busy++; if (!/webclaw_(5\d\d|429)|aborted|timeout|fetch failed/i.test(String(e.message || e)) || wait === 20000) throw e; }
+        for (const wait of [3000, 10000, 30000, 0]) { // webclaw answers 503/429 when busy: everybody waits (after 429 at least half a minute), then again
+          await pace.turn();
+          try { pages = await R.fsWebclawSearch(env, q, AbortSignal.timeout(90000), meter); break; } catch (e) { count.busy++; if (!/webclaw_(5\d\d|429)|aborted|timeout|fetch failed/i.test(String(e.message || e)) || !wait) throw e; pace.hold(/webclaw_429/.test(String(e.message || e)) ? Math.max(30000, wait) : wait); }
         }
         offers = read(pages);
       }
-      state.set(item.k, record(old, offers, { searched })); count.ran++; if (offers.length) count.found++;
-    } catch (e) { count.failed++; const m = String(e.message || e); if (count.failed <= 3) console.error(`web prefill: ${item.k} failed: ${m.slice(0, 160)}`); if (/webclaw_(401|402|403|429)/.test(m) || (!count.ran && count.failed >= 10)) stop = m; } // ten failures and no success: something is broken, stop paying
+      state.set(item.k, record(old, offers, { searched })); count.ran++; refused = 0; if (offers.length) count.found++;
+    } catch (e) { count.failed++; const m = String(e.message || e); if (count.failed <= 3) console.error(`web prefill: ${item.k} failed: ${m.slice(0, 160)}`); if (/webclaw_429/.test(m)) refused++; if (/webclaw_(401|402|403)/.test(m) || refused >= 3 || (!count.ran && count.failed >= 10)) stop = m; } // ten failures and no success: something is broken, stop paying
     held -= most;
     const done = count.ran + count.failed;
     if (done % 25 === 0) console.error(`web prefill: ${done} looked at, ${count.found} with a price, ${meter.credits} of ${room} credits, ${((Date.now() - started) / 1000 / done).toFixed(1)} s each`);

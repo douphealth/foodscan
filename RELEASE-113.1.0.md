@@ -1,6 +1,7 @@
 # FoodScan 113.1.0: prices read again when it matters, for fewer credits
 
 **The daily web prices work again**
+- Its searches go out at 16 a minute, below the 20 the webclaw plan allows. The first run, on 31 December, was faster, was refused after 152 products (78 with a price, 418 credits) and stopped there.
 - From 108.6 to 113.0.0 the daily job paid for each web search and then failed to read the answer. It never published a price. Now it reads it, and it stops after ten failures in a row.
 - A product whose only price was old was left out of the search for good. Now only a price of the last 7 days counts as current.
 
@@ -19,7 +20,7 @@
 
 **Reading a shop page**
 - An offer printed as "Original price was … Current price is …" gave no price. Now the price to pay is read.
-- Money off ("-0,30 €"), the lowest price of the last 30 days, a price without VAT, a price per kilo in brackets and placeholders (999 €) are never taken for the price.
+- Money off ("-0,30 €"), the lowest price of the last 30 days, a price without VAT, a price per kilo in brackets and placeholders (999 €) and a trade carton (10 pieces under the barcode of one) are never taken for the price.
 
 **Shops' own price files**
 - A shop that agrees can give its price list (Skroutz, BestPrice or Google Shopping file); it is read every day at no cost. None has been asked yet, so the list is empty.
