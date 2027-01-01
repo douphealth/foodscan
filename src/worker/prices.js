@@ -193,7 +193,7 @@ function fsPricePack(quantity, amount, unit) {
 function fsSeedArchive(id, source) {
   const a = String(source?.archive || '');
   if (id !== 'posokanei') return a;
-  if (/\/data\/\d{4}\/posokanei-\d{4}-\d{2}-\d{2}\.json$/.test(a)) return a;
+  if (a === 'https://posokanei.gov.gr/' || /\/data\/\d{4}\/posokanei-\d{4}-\d{2}-\d{2}\.json$/.test(a)) return a;
   const d = String(source?.snapshot || '');
   return /^\d{4}-\d{2}-\d{2}$/.test(d) ? `https://raw.githubusercontent.com/spyrosavl/posokanei/main/data/${d.slice(0, 4)}/posokanei-${d}.json` : '';
 }

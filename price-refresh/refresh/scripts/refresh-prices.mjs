@@ -33,7 +33,8 @@ import { FEED_URL as EK_FEED } from '../src/ekatanalotis.mjs';
 const here = path.dirname(fileURLToPath(import.meta.url)), repo = path.resolve(here, '..', '..');
 const arg = (n, d = null) => { const i = process.argv.indexOf('--' + n); return i > -1 ? process.argv[i + 1] : d; }, flag = n => process.argv.includes('--' + n);
 const work = path.resolve(arg('work', 'work')), out = path.resolve(arg('out', 'out')), prev = arg('prev') ? path.resolve(arg('prev')) : null;
-const UA = 'FoodScan-refresh/80 (+https://food-scan.gearuptofit.com/how/; daily price refresh, polite)';
+const UA = 'FoodScan-refresh/114 (+https://food-scan.gearuptofit.com/how/; daily price refresh, polite)';
+const PYTHON = process.platform === 'win32' && spawnSync('python3', ['--version'], { stdio: 'ignore' }).status !== 0 ? 'python' : 'python3';
 const log = (...a) => console.error('[refresh]', ...a);
 const run = (cmd, args, opts = {}) => { log(cmd, args.join(' ').slice(0, 170)); const r = spawnSync(cmd, args, { stdio: 'inherit', cwd: opts.cwd || repo, env: { ...process.env, PYTHONUTF8: '1' } }); if (r.status !== 0) throw new Error(`${cmd} exited with ${r.status}`); };
 const readJSON = f => JSON.parse(fs.readFileSync(f, 'utf8'));
@@ -48,11 +49,52 @@ if (!base('posokanei-latest.json') || !base('bazaar-eshop-latest.json') || !base
 
 /* 1. observatory snapshot + links from the previous seed */
 const pkFile = path.join(work, 'pk.json'), oldPk = base('posokanei-latest.json');
-// 98.1: the archive is third-party and can pause; take its newest snapshot of the last 45 days with its TRUE date (a pause must not stop the shop crawls)
-const pkPick = await newestSnapshotDay(async day => {
-  try { await download(`https://raw.githubusercontent.com/spyrosavl/posokanei/main/data/${day.slice(0, 4)}/posokanei-${day}.json`, pkFile); return true; }
-  catch (e) { log('no snapshot for', day, String(e).slice(0, 80)); return false; }
-}, { known: String(oldPk.source?.snapshot || '').slice(0, 10) });
+// 114.1: try posokanei.gov.gr directly first (polite Python fetcher, honours robots.txt Crawl-delay: 1, zero credits, Law 4727/2020 public-sector data).
+// On HTTP 403/429 or any error it falls back seamlessly to the third-party GitHub archive and then the carried-forward previous seed.
+let pkPick = null, pkDirect = false, pkFetch = null;
+const pkInput = arg('pk-file');
+if (pkInput) {
+  fs.copyFileSync(path.resolve(pkInput), pkFile);
+  const d = readJSON(pkFile), day = String(d?.date || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day) || !Array.isArray(d?.products) || d.products.length < 5000) throw new Error('pk-file invalid or too small');
+  pkDirect = Boolean(d.direct || d.source === 'https://api.posokanei.gov.gr');
+  pkPick = { day, ageDays: ageOfDay(day), stale: ageOfDay(day) > 3 };
+  pkFetch = { date: today, status: 'ok', via: pkDirect ? 'direct' : 'file', products: d.products.length };
+  log('posokanei from --pk-file', day, d.products.length, 'products');
+} else if (!flag('skip-direct-pk')) {
+  const r = spawnSync(PYTHON, [path.join(repo, 'refresh/scripts/posokanei_fetch.py'), '--out', pkFile], { cwd: repo, env: { ...process.env, PYTHONUTF8: '1' }, encoding: 'utf8' });
+  if (r.stderr) process.stderr.write(r.stderr);
+  if (r.status === 0 && fs.existsSync(pkFile)) {
+    try {
+      const d = readJSON(pkFile), day = String(d?.date || '').slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(day) && Array.isArray(d?.products) && d.products.length >= 5000) {
+        pkDirect = true;
+        pkPick = { day, ageDays: ageOfDay(day), stale: ageOfDay(day) > 3 };
+        pkFetch = { date: today, status: 'ok', via: 'direct', products: d.products.length, chains: Object.keys(d.meta?.gr_chains || {}).length };
+        log('posokanei direct fetch ok:', day, d.products.length, 'products');
+      } else {
+        pkFetch = { date: today, status: 'too_small', via: 'direct', products: d?.products?.length || 0 };
+        fs.rmSync(pkFile, { force: true });
+      }
+    } catch (e) {
+      pkFetch = { date: today, status: 'failed', via: 'direct', reason: String(e).slice(0, 120) };
+      fs.rmSync(pkFile, { force: true });
+    }
+  } else {
+    const errLine = String(r.stderr || '').split(/\r?\n/).filter(Boolean).at(-1) || `exit_${r.status}`;
+    const blocked = /blocked_http_403|rate_limited_http_429|robots_disallows/i.test(errLine);
+    pkFetch = { date: today, status: blocked ? 'blocked' : 'failed', via: 'direct', reason: errLine.slice(0, 160) };
+    log('posokanei direct fetch unavailable, falling back to archive:', errLine.slice(0, 160));
+    fs.rmSync(pkFile, { force: true });
+  }
+}
+// 98.1: fallback to the third-party archive (can pause; take its newest snapshot of the last 45 days with its TRUE date)
+if (!pkPick) {
+  pkPick = await newestSnapshotDay(async day => {
+    try { await download(`https://raw.githubusercontent.com/spyrosavl/posokanei/main/data/${day.slice(0, 4)}/posokanei-${day}.json`, pkFile); return true; }
+    catch (e) { log('no snapshot for', day, String(e).slice(0, 80)); return false; }
+  }, { known: String(oldPk.source?.snapshot || '').slice(0, 10) });
+}
 // 113: the archive is gone altogether (or has been silent longer than it keeps): the previous observatory data is carried forward with its true date, and the
 // shops and Open Prices still publish. Before, this was an error that stopped every price of the site.
 const pkDate = pkPick?.day || String(oldPk.source?.snapshot || '').slice(0, 10), pkAge = pkPick ? pkPick.ageDays : ageOfDay(pkDate), pkStale = pkPick ? pkPick.stale : true;
@@ -93,8 +135,8 @@ if (!flag('skip-crawl')) {
       // 107: since 25 Nov 2026 the shop answers this runner with a reCAPTCHA "Bot Verification" page. That is the shop's choice: say so and
       // stop, never try to get past it. The site's own one-page check per scan is unaffected and still confirms today's price.
       if (shopBlocked(fs.readFileSync(path.join(w, 'seed.html'), 'utf8'))) { crawl.bazaar = { date: today, status: 'blocked', reason: 'bot_verification' }; throw new Error('the shop answered with a bot-verification page (reCAPTCHA); not crawled'); }
-      run('python3', [path.join(repo, 'refresh/scripts/bazaar_crawl.py')], { cwd: w }); fs.copyFileSync(path.join(repo, 'refresh/data/bazaar-robots-2026-10-31.txt'), path.join(w, 'robots.txt'));
-      run('python3', [path.join(repo, 'refresh/scripts/bazaar.py'), path.join(w, 'cache'), path.join(work, 'bazaar-new.json'), '--robots', path.join(w, 'robots.txt')]);
+      run(PYTHON, [path.join(repo, 'refresh/scripts/bazaar_crawl.py')], { cwd: w }); fs.copyFileSync(path.join(repo, 'refresh/data/bazaar-robots-2026-10-31.txt'), path.join(w, 'robots.txt'));
+      run(PYTHON, [path.join(repo, 'refresh/scripts/bazaar.py'), path.join(w, 'cache'), path.join(work, 'bazaar-new.json'), '--robots', path.join(w, 'robots.txt')]);
       const nb = readJSON(path.join(work, 'bazaar-new.json'));
       if (Object.keys(nb.products).length > 3000) { Object.assign(bz.products, nb.products); bz.source = { ...bz.source, ...nb.source }; crawl.bazaar = { date: today, status: 'ok', products: Object.keys(nb.products).length }; log('Bazaar crawl', Object.keys(nb.products).length, 'products'); }
       else { crawl.bazaar = { date: today, status: 'too_small', products: Object.keys(nb.products).length }; log('Bazaar crawl too small, previous kept'); }
@@ -104,7 +146,7 @@ if (!flag('skip-crawl')) {
     if (await robotsUnchanged('https://www.lidl-hellas.gr/robots.txt', 'refresh/data/chains-evidence/robots-www.lidl.gr.txt', 'lidl')) {
       const w = path.join(work, 'li'); fs.rmSync(w, { recursive: true, force: true }); fs.mkdirSync(path.join(w, 'cache'), { recursive: true });
       await download('https://www.lidl-hellas.gr/p/export/GR/el/product_sitemap.xml.gz', path.join(w, 'sitemap.xml.gz'));
-      run('python3', [path.join(repo, 'refresh/scripts/lidl_crawl.py'), w]); run('node', [path.join(repo, 'refresh/scripts/lidl-seed.mjs'), w, path.join(work, 'lidl-new.json')]);
+      run(PYTHON, [path.join(repo, 'refresh/scripts/lidl_crawl.py'), w]); run('node', [path.join(repo, 'refresh/scripts/lidl-seed.mjs'), w, path.join(work, 'lidl-new.json')]);
       const nl = readJSON(path.join(work, 'lidl-new.json'));
       if (Object.keys(nl.products).length > 150) { Object.assign(li.products, nl.products); li.source = { ...li.source, ...nl.source }; crawl.lidl = { date: today, status: 'ok', products: Object.keys(nl.products).length }; log('Lidl crawl', Object.keys(nl.products).length, 'products'); }
       else { crawl.lidl = { date: today, status: 'too_small', products: Object.keys(nl.products).length }; log('Lidl crawl too small, previous kept'); }
@@ -129,7 +171,7 @@ fs.writeFileSync(linkFile, JSON.stringify(linkDoc));
 // 113: "a chain's price may be at most 30 days old" is measured from the day of the SNAPSHOT. Measured from today, a pause of the archive longer than 30 days
 // dropped every single price: from 19 Dec 2026 the published observatory held 1,456 products with no price at all, and nobody was told. The dates stay true, so
 // the app still shows them as old.
-if (snap) run('node', [path.join(repo, 'refresh/scripts/import.mjs'), '--file', pkFile, '--links', linkFile, '--no-ek', '--seed-dir', seeds, '--now', pkStale ? pkDate : today, '--quarantine', quarantineFile]);
+if (snap) run('node', [path.join(repo, 'refresh/scripts/import.mjs'), '--file', pkFile, '--links', linkFile, '--no-ek', '--seed-dir', seeds, '--now', pkStale ? pkDate : today, '--quarantine', quarantineFile, ...(pkDirect ? ['--evidence', 'https://posokanei.gov.gr/'] : [])]);
 { // the seed must hold prices, not only products: otherwise the fullest one we have (previous or bundled) is kept, and said
   const f = path.join(seeds, 'posokanei-latest.json'), now = fs.existsSync(f) ? readJSON(f) : null, best = fullestSeed([now, oldPk, bundledSeed('posokanei-latest.json')]);
   if (!now || pricedProducts(now) < pricedProducts(best) * 0.9) { fs.writeFileSync(f, JSON.stringify(best)); log('observatory seed carried forward:', pricedProducts(best), 'priced products of', best.source?.snapshot, 'instead of', now ? pricedProducts(now) : 0);
@@ -171,7 +213,7 @@ if (carryEst) { log(`estimator not calibrated today (${estFail}); the previous e
 fs.rmSync(out, { recursive: true, force: true }); fs.mkdirSync(path.join(out, 'seeds'), { recursive: true });
 for (const f of fs.readdirSync(stage)) if (f !== 'validation.json' && !(carryEst && /^e-\d\d\.json$/.test(f))) fs.copyFileSync(path.join(stage, f), path.join(out, f));
 if (carryEst) for (const f of prevEst) fs.copyFileSync(path.join(prev, f), path.join(out, f));
-{ const mf = path.join(out, 'manifest.json'), m = readJSON(mf); m.sources.posokanei = { ...m.sources.posokanei, ageDays: pkAge, stale: pkStale, priced: pricedProducts(newPk) };
+{ const mf = path.join(out, 'manifest.json'), m = readJSON(mf); m.sources.posokanei = { ...m.sources.posokanei, ageDays: pkAge, stale: pkStale, priced: pricedProducts(newPk), ...(pkFetch ? { lastFetch: pkFetch } : {}) };
   for (const id of ['bazaar', 'lidl']) if (m.sources[id]) m.sources[id] = { ...m.sources[id], lastCrawl: crawl[id] };
   if (carryEst) { for (const k of ['estimator', 'withEstimate', 'estimatesByClass']) if (k in pm) m[k] = pm[k]; m.estimatorCarried = { from: pm.estimatorCarried?.from || pm.built, reason: estFail, date: today }; }
   fs.writeFileSync(mf, JSON.stringify(m, null, 1)); }   // 98.1: say so when the observatory archive paused
