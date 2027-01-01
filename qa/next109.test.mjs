@@ -8,7 +8,7 @@ const me = (...needs) => C.cleanMe({ needs });
 const NEW = fs.readdirSync(path.join(ROOT, 'assets')).filter(f => /^fs-.*-v119\.(m?js|css)$/.test(f));
 
 test('health limits: the published numbers, for adults and by age for children', () => {
-  assert.deepEqual(C.limitsFor(me()), { salt: 5, sugar: 50, plants: 400, fiber: 25, child: false });
+  assert.deepEqual(C.limitsFor(me()), { salt: 5, sugar: 50, plants: 400, fiber: 25, sat: 20, protein: 50, kcal: 2000, child: false });
   const kid = age => C.limitsFor(C.cleanMe({ needs: ['child'], age }));
   assert.deepEqual([kid('2-3').salt, kid('4-6').salt, kid('7-10').salt], [1.1 * 2.5, 1.3 * 2.5, 1.7 * 2.5]);
   assert.deepEqual([kid('2-3').sugar, kid('4-6').sugar, kid('7-10').sugar], [null, 19, 24]);

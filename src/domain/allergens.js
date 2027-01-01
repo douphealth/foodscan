@@ -17,9 +17,11 @@ var ALLERGENS = Object.freeze([
   // Optional ingredient preferences, not allergens: checked the same way, shown apart, and never called a safety issue.
   { key: "seed_oil", tag: ["palm-oil", "palm oil", "sunflower-oil", "soybean-oil", "rapeseed-oil"], label: "Palm & seed oils (palm, sunflower, soy, canola)" },
   { key: "sweeteners", tag: ["aspartame", "sucralose", "acesulfame", "e950", "e951", "e952", "e954", "e955", "e961", "e969"], label: "Artificial sweeteners (aspartame, sucralose, acesulfame K)" },
-  { key: "azo_dyes", tag: ["e102", "e104", "e110", "e122", "e124", "e129"], label: "Six artificial colours (E102, E104, E110, E122, E124, E129)" }
+  { key: "azo_dyes", tag: ["e102", "e104", "e110", "e122", "e124", "e129"], label: "Six artificial colours (E102, E104, E110, E122, E124, E129)" },
+  { key: "pork", tag: ["pork"], label: "Pork" },
+  { key: "alcohol", tag: ["alcohol"], label: "Alcohol" }
 ]);
-var PREFERENCES = /* @__PURE__ */ new Set(["seed_oil", "sweeteners", "azo_dyes"]);
+var PREFERENCES = /* @__PURE__ */ new Set(["seed_oil", "sweeteners", "azo_dyes", "pork", "alcohol"]);
 var LABEL2 = Object.fromEntries(ALLERGENS.map((a) => [a.key, a.label]));
 var STEMS = {
   gluten: [
@@ -284,7 +286,8 @@ function allergensInText(text2) {
   if (!folded) return [];
   const found = [];
   for (const [key, list2] of ENTRIES) if (list2.some((entry) => hit(entry, folded))) found.push(key);
-  return found;
+  const more = [...tongues.named(text2), ...tongues.wishes(text2)];
+  return more.length ? ALLERGENS.map((a) => a.key).filter((k) => found.includes(k) || more.includes(k)) : found;
 }
 function keysFromTags(list2) {
   const set = new Set((list2 || []).map((x) => fold(String(x).replace(/^[a-z]{2}:/, ""))));

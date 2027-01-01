@@ -6,7 +6,7 @@
  *   3. sugar, salt and saturated fat are all stated (and whatever else this person watches).
  * Otherwise it stands apart with the name of what is missing. Order: first what this person watches, then the letter, then its points, then sugar, salt and saturated fat together.
  * No number is invented for it: the reasons shown are the differences themselves. Too close to tell is said as such. */
-import { judge, bandOf, differences, finite, RANK, BANDS, cleanMe } from './fs-core-v119.mjs';
+import { judge, bandOf, differences, finite, RANK, BANDS, cleanMe, watchKeys, cleanWords } from './fs-core-v119.mjs';
 import { disagreements } from './domain-v119.mjs';
 
 const BASICS = ['sugars', 'salt', 'saturatedFat'], LV = { low: 0, medium: 1, high: 2 };
@@ -30,7 +30,7 @@ export function doubts(p, family = '') {
 export const clashes = p => p?.clash || disagreements(p);
 /** The food without the numbers that do not look right: an answer never rests on them. */
 export const trusted = (p, d) => { if (!p || !d?.length) return p; const all = d.some(x => x.k === '*'), n = {}; for (const k in p.nutrition || {}) n[k] = all || d.some(x => x.k === k) ? null : p.nutrition[k]; return { ...p, nutrition: n, clash: clashes(p) }; };
-export const watched = me => [...(me?.needs?.includes('salt') || me?.needs?.includes('child') ? ['salt'] : []), ...(me?.needs?.includes('sugar') || me?.needs?.includes('child') ? ['sugars'] : []), ...(me?.needs?.includes('muscle') ? ['protein'] : [])];
+export const watched = me => [...watchKeys(me), ...(me?.needs?.includes('muscle') ? ['protein'] : [])];
 /** What keeps a food out of the ranking for this person: list of { why, k }. Empty = it can be ranked. */
 export function gaps(x, me = cleanMe()) {
   const n = x.product?.nutrition || {}, out = [];
@@ -66,17 +66,17 @@ export function rankShelf(items, me = cleanMe()) {
   });
 }
 /** Why the first is ahead of the second: at most two differences in its favour and one against, for 100 g or ml. */
-export function whyBest(a, b, me = null) { const w = watched(me).map(k => ({ sugars: 'sugar' })[k] || k), d = differences(b.product, a.product, 100).sort((x, y) => w.includes(y.key) - w.includes(x.key)); return [...d.filter(x => x.better).slice(0, 2), ...d.filter(x => !x.better).slice(0, 1)]; }
+export function whyBest(a, b, me = null) { const w = watched(me).map(k => ({ sugars: 'sugar', saturatedFat: 'sat' })[k] || k), d = differences(b.product, a.product, 100).sort((x, y) => w.includes(y.key) - w.includes(x.key)); return [...d.filter(x => x.better).slice(0, 2), ...d.filter(x => !x.better).slice(0, 1)]; }
 
 /* ---- the household ---- */
-const AVOID = ['gluten', 'milk', 'eggs', 'nuts', 'peanuts', 'soy', 'fish', 'crustaceans', 'molluscs', 'sesame', 'celery', 'mustard', 'lupin', 'sulphites', 'seed_oil', 'sweeteners', 'azo_dyes'];
+const AVOID = ['gluten', 'milk', 'eggs', 'nuts', 'peanuts', 'soy', 'fish', 'crustaceans', 'molluscs', 'sesame', 'celery', 'mustard', 'lupin', 'sulphites', 'seed_oil', 'sweeteners', 'azo_dyes', 'pork', 'alcohol'];
 export function cleanPerson(p) {
   if (!p || typeof p !== 'object') return null; const name = String(p.name ?? '').replace(/[<>\u0000-\u001f]/g, ' ').trim().slice(0, 24); if (!name || typeof p.id !== 'string' || !p.id) return null;
-  const m = cleanMe(p); return { id: p.id.slice(0, 20), name, needs: m.needs, age: m.age, kcal: false, avoids: AVOID.filter(k => Array.isArray(p.avoids) && p.avoids.includes(k)), diet: ['vegetarian', 'vegan'].includes(p.diet) ? p.diet : 'none' };
+  const m = cleanMe(p); return { id: p.id.slice(0, 20), name, needs: m.needs, age: m.age, kcal: false, avoids: AVOID.filter(k => Array.isArray(p.avoids) && p.avoids.includes(k)), diet: ['vegetarian', 'vegan'].includes(p.diet) ? p.diet : 'none', ...(cleanWords(p.words).length && { words: cleanWords(p.words) }) };
 }
 export const cleanPeople = v => (Array.isArray(v?.people) ? v.people : []).map(cleanPerson).filter(Boolean).slice(0, 7);
 /** The same food for each person at home. check(product, rules) is the existing allergen and diet check. */
-export const forEach = (people, { product, grade, held, check }) => people.map(p => ({ person: p, verdict: judge({ product, grade, held, me: p, check: check(product, { avoids: p.avoids, diet: p.diet, country: p.country }) }) }));
+export const forEach = (people, { product, grade, held, check }) => people.map(p => ({ person: p, verdict: judge({ product, grade, held, me: p, check: check(product, { avoids: p.avoids, diet: p.diet, country: p.country, words: p.words }) }) }));
 
 /* ---- what is usually bought ---- */
 export function cleanBought(v) {

@@ -24,8 +24,8 @@
   },
   {
    "file": "src/domain/nutriscore2023.js",
-   "lines": 332,
-   "bytes": 33480
+   "lines": 334,
+   "bytes": 33670
   },
   {
    "file": "src/domain/grade.js",
@@ -33,14 +33,19 @@
    "bytes": 29755
   },
   {
+   "file": "src/domain/tongues.js",
+   "lines": 80,
+   "bytes": 33687
+  },
+  {
    "file": "src/domain/allergens.js",
-   "lines": 316,
-   "bytes": 11415
+   "lines": 319,
+   "bytes": 11706
   },
   {
    "file": "src/domain/second-look.js",
-   "lines": 54,
-   "bytes": 9886
+   "lines": 57,
+   "bytes": 10486
   },
   {
    "file": "src/domain/categories.js",
@@ -128,5 +133,5 @@
    "bytes": 14605
   }
  ],
- "sha256": "28eb8f53ae5c024b29d863cf22366488a4e088c4aebfe5e223915682767ee38d"
+ "sha256": "34b554c77fec2048c8ed2de7b2206bf2acaf9efc72d36b3174f00e72b35ba29a"
 }

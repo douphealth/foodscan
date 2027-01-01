@@ -5,7 +5,7 @@ import { ROOT, read, json, makeEnv, withNetwork, signedRemote } from './helpers.
 const mem = new Map(); globalThis.localStorage = { getItem: k => mem.has(k) ? mem.get(k) : null, setItem: (k, v) => mem.set(k, String(v)), removeItem: k => mem.delete(k), key: i => [...mem.keys()][i] ?? null, get length() { return mem.size; } };
 Object.defineProperty(globalThis, 'navigator', { value: { language: 'en-GB', languages: ['en-GB'], onLine: true }, configurable: true }); globalThis.addEventListener ||= () => {}; globalThis.removeEventListener ||= () => {}; globalThis.dispatchEvent ||= () => true; globalThis.matchMedia ||= () => ({ matches: true, addEventListener() {} }); globalThis.location ||= { hash: '', origin: 'https://x.test', pathname: '/', search: '' };
 globalThis.document ||= { documentElement: { dataset: {}, lang: 'en', classList: { toggle() {}, add() {}, remove() {} } }, querySelector: () => null, querySelectorAll: () => [], addEventListener() {}, activeElement: null, title: '', body: {} };
-const imp = f => import(pathToFileURL(path.join(ROOT, f)).href), L = await imp('assets/fs-lands-v119.mjs'), CH = await imp('assets/choices-v119.mjs'), F = await imp('assets/fs-findable-v119.mjs'), R = await imp('assets/better-rules-v119.mjs'), ST = await imp('assets/fs-store-v119.mjs'), NEW = L.MARKETS.slice(7);
+const imp = f => import(pathToFileURL(path.join(ROOT, f)).href), L = await imp('assets/fs-lands-v119.mjs'), CH = await imp('assets/choices-v119.mjs'), F = await imp('assets/fs-findable-v119.mjs'), R = await imp('assets/better-rules-v119.mjs'), ST = await imp('assets/fs-store-v119.mjs'), NEW = L.MARKETS.slice(7, 28);   // the eleven of 114 are in after11400
 let ip = 1; const ean = n => { const d = String(n).padStart(12, '0'), s = [...d].reduce((a, c, i) => a + c * (i % 2 ? 3 : 1), 0); return d + (10 - s % 10) % 10; };   // with its check digit
 const hit = (code, country) => ({ code: String(code), product_name: 'Food ' + code, brands: ['X'], categories: ['en:breads'], countries: ['en:' + country], nutriscore_grade: 'b', unique_scans_n: 5 });
 /** the search service: local foods for a question with a country, others without one */
@@ -33,9 +33,9 @@ test('the app sends the country and the page, and hears that there is more', asy
   try { const r = await find('melk', { country: 'netherlands', live: true, page: 3 }); assert.equal(r.hasMore, true); assert.match(asked[0], /[?&]country=netherlands&page=3/); await find('melk', { country: '', live: true }); assert.match(asked[1], /[?&]country=any$/); } finally { globalThis.fetch = real; }
 });
 
-test('28 countries have their files: dated, small enough, with photos; the first seven are untouched', () => {
-  assert.equal(L.MARKETS.length, 28); assert.deepEqual(L.MARKETS.slice(0, 7), ['greece', 'united-states', 'united-kingdom', 'germany', 'france', 'spain', 'italy']);
-  for (const m of L.MARKETS) { const dir = path.join(ROOT, 'assets/choices-' + CH.REVISION, m), index = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'))); assert.equal(index.market, m); assert.match(index.exportedAt, NEW.includes(m) ? /^2026-12-28$/ : /^2026-12-(?:08|24)$/); assert.deepEqual(fs.readdirSync(dir).filter(f => f !== 'index.json').map(f => f.slice(0, -5)).sort(), Object.keys(index.groups).sort(), m); if (!NEW.includes(m)) continue;
+test('39 countries have their files: dated, small enough, with photos; the first seven are untouched', () => {
+  assert.equal(L.MARKETS.length, 39); assert.deepEqual(L.MARKETS.slice(0, 7), ['greece', 'united-states', 'united-kingdom', 'germany', 'france', 'spain', 'italy']);
+  for (const m of L.MARKETS) { const dir = path.join(ROOT, 'assets/choices-' + CH.REVISION, m), index = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'))); assert.equal(index.market, m); assert.match(index.exportedAt, NEW.includes(m) || L.MARKETS.indexOf(m) > 27 ? /^2026-12-28$/ : /^2026-12-(?:08|24)$/); assert.deepEqual(fs.readdirSync(dir).filter(f => f !== 'index.json').map(f => f.slice(0, -5)).sort(), Object.keys(index.groups).sort(), m); if (!NEW.includes(m)) continue;
     let rows = 0, photos = 0, home = 0; for (const g of Object.keys(index.groups)) { const b = fs.readFileSync(path.join(dir, g + '.json')), f = JSON.parse(b); assert.equal(f.rows.length, index.groups[g]); assert.ok(zlib.gzipSync(b).length < 40000, m + ' ' + g); for (const r of f.rows) { rows++; if (r[15]) photos++; if (CH.homeOf(r[0], m) === 1) home++; assert.ok('ABCD'.includes(r[3])); } }
     assert.ok(rows > 1500, `${m} ${rows}`); assert.ok(photos / rows > 0.75, m + ' photos'); assert.ok(home / rows > 0.3, m + ' own barcodes ' + home / rows); const s = fs.readFileSync(path.join(ROOT, `assets/search-${CH.REVISION}/${m}.json`)); assert.ok(JSON.parse(s).rows.length > 4000, m); assert.ok(zlib.gzipSync(s).length < 400000, m); }
 });
@@ -47,7 +47,7 @@ test('better choices and search answer in every new country, with foods of that 
   } finally { globalThis.fetch = real; }
 });
 test('one table for the countries: nothing keeps a list of its own; a country without files says so', () => {
-  assert.equal(F.findable({ barcode: '8710000000000', scans: 2 }, 'netherlands').tier, 2); assert.equal(F.findable({ barcode: '8710000000000', scans: 1 }, 'netherlands').tier, 0); assert.equal(F.findable({ barcode: '1' }, 'cyprus'), null); assert.equal(CH.homeOf('5901234123457', 'poland'), 1); assert.equal(CH.homeOf('5901234123457', 'cyprus'), 0);
+  assert.equal(F.findable({ barcode: '8710000000000', scans: 2 }, 'netherlands').tier, 2); assert.equal(F.findable({ barcode: '8710000000000', scans: 1 }, 'netherlands').tier, 0); assert.equal(F.findable({ barcode: '1' }, 'malta'), null); assert.equal(CH.homeOf('5901234123457', 'poland'), 1); assert.equal(CH.homeOf('5901234123457', 'malta'), 0);
   for (const f of ['choices-v119.mjs', 'fs-findable-v119.mjs', 'fs-find-v119.mjs', 'fs-better-v119.js']) assert.doesNotMatch(read('assets/' + f), /'united-kingdom', '|'united-kingdom': \d/, f);
 });
 test("a shop's own brand is offered where that shop is, also in a second country", () => {

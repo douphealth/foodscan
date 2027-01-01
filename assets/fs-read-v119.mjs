@@ -1,8 +1,9 @@
 /* May "nothing found" be said about this ingredient list?
- * The allergen check knows its words in Greek, English, French, German, Spanish and Italian, and not every plural or compound. A Hungarian list with "búzaliszt" (wheat flour),
- * or "fresh eggs", passed as "names none of it": false, and it can hurt someone. This is the second look. It never says "contains"; it only takes "none" away, so that the answer
+ * The allergen check knows its words in Greek, English, French, German, Spanish and Italian (chunk-TTXUOT36) and in the other languages of Europe (fs-tongues, 114), and not every plural or
+ * compound. A list in a language that neither reads, or "fresh eggs", passed as "names none of it": false, and it can hurt someone. This is the second look. It never says "contains"; it only takes "none" away, so that the answer
  * becomes "not known, read the pack". */
 
+import { tonguesOf, flourOpen } from './fs-tongues-v119.mjs';
 /* Greek capitals typed with Latin keys (BYNH KPIΘAPIOY: malt, barley) are read as Greek too */
 const TWIN = { A: 'Α', B: 'Β', E: 'Ε', Z: 'Ζ', H: 'Η', I: 'Ι', K: 'Κ', M: 'Μ', N: 'Ν', O: 'Ο', P: 'Ρ', T: 'Τ', Y: 'Υ', X: 'Χ' };
 /** Lower case, Greek without accents. */
@@ -32,18 +33,20 @@ const MORE = {
   sulphites: /sul(?:ph|f)it|sul(?:ph|f)ur di|θειωδ|διοξειδιο\s+του\s+θει|solfit|(?<![\p{L}\d])e[\s-]*22[0-8]/u,
   seed_oil: /(?<!\p{L})palm|sunflower|rapeseed|canola|soya?(?:bean)? oil|cottonseed|vegetable\s+(?:oil|fat)|φοινικ|ηλιελαι|κραμβελ|σογιελ|φυτικ\p{L}*\s+(?:ελαι|λιπ)|tournesol|colza|sonnenblum|girasol/u,
   sweeteners: /aspartam|sucralos|acesulf|sacch?arin|cyclam|ασπαρταμ|σουκραλ|ακεσουλφ|σακχαριν|κυκλαμ/u,
-  azo_dyes: /tartraz|sunset yellow|allura|ponceau|carmoisin|azorub|quinoline|ταρτραζ|κινολιν|(?<![\p{L}\d])e[\s-]*1(?:02|04|10|22|24|29)(?!\d)/u };
+  azo_dyes: /tartraz|sunset yellow|allura|ponceau|carmoisin|azorub|quinoline|ταρτραζ|κινολιν|(?<![\p{L}\d])e[\s-]*1(?:02|04|10|22|24|29)(?!\d)/u,
+  // gelatine, lard and sausage casings of no named animal; flavourings in alcohol are not written as such anywhere, so nothing more can be asked
+  pork: /gelatin|ζελατιν|gélatine|želatin|żelatyn|schmalz|(?<!\p{L})(?:lard|sausages?|salami|λουκανικ\p{L}*|σαλαμι|wurst|saucisson?)(?!\p{L})|e[\s-]*441/u, alcohol: /liqueur|λικερ|(?<!\p{L})(?:rum|ρουμι|brandy)(?!\p{L})/u };
 /* foods that are made of wheat unless they say so: a record without the grain is a record with a gap */
 const BREADY = /(?:^|[:-])(?:breads?|pastas?|biscuits?|cakes?|noodles|beers?|pizzas?|breakfast-cereals|mueslis?|croissants?|crackers?|rusks?|pies|pastries|wafers|viennoiseries|flours|doughs|sandwiches)(?:$|-)/;
 const claims = (p, re) => (p?.labels || []).some(l => re.test(String(l))), diet = [MILK, EGGS, FISH, SHELL, MOLL, MEAT];
 
 /* "gluten free", "χωρίς γλουτένη", "sans ... gluten": taken out before asking whether a list with a gluten-free label names gluten after all ("may contain traces of gluten") */
 const FREE = /(?<!\p{L})(?:χωρισ|δεν περιεχει|sans|sin|senza|ohne|without|nu contine|bez|brez)(?!\p{L})(?:(?!περιεχ|ιχν|contain|trac|may |peut|puede|può|kann|spur|enth)[^.;]){0,60}?(?:gluten|γλουτεν)|gluten[\s\-–]*(?:fre|fri|und|mentes)/gu;
-export function readable(text) { const t = flat(text); return !OTHER.test(t) && !OTHER_WORD.test(t) && (READS.test(t) || PLAIN.test(t)); }
+export function readable(text) { const t = flat(text); return !OTHER.test(t) && !OTHER_WORD.test(t) && (READS.test(t) || PLAIN.test(t)) || tonguesOf(text).length > 0; }
 /** The settings that may not get "none" from this record, and whether its language is the reason. A printed claim (gluten-free, vegan) counts as an answer, unless the list itself names gluten. */
 export function doubt(p, avoids = [], want = 'none') {
   const t = flat(p?.ingredients), g = t.replace(FREE, ' '), can = readable(p?.ingredients), kinds = (p?.categories || []).map(c => String(c?.id || c));
-  const open = avoids.filter(k => !(k === 'gluten' && claims(p, /gluten-free|no-gluten/) && !/gluten|γλουτεν/.test(g)) && (!can || MORE[k]?.test(k === 'gluten' ? g : t) || (k === 'gluten' && kinds.some(c => BREADY.test(c)))));
+  const open = avoids.filter(k => !(k === 'gluten' && claims(p, /gluten-free|no-gluten/) && !/gluten|γλουτεν/.test(g)) && (!can || MORE[k]?.test(k === 'gluten' ? g : t) || (k === 'gluten' && flourOpen(p?.ingredients)) || (k === 'gluten' && kinds.some(c => BREADY.test(c)))));
   const vegan = want === 'vegan', ok = claims(p, vegan ? /(?:^|:)vegan$/ : /(?:^|:)(?:vegan|vegetarian)$/), odd = want !== 'none' && !ok && (vegan ? diet : [FISH, SHELL, MOLL, MEAT]).some(re => re.test(t));
   return { avoids: open, diet: odd ? want : 'none', language: !can };
 }

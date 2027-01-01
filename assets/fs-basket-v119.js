@@ -16,7 +16,7 @@ export function letters(items) {
   const packs = items.filter(i => i.kind === 'pack'), n = Object.fromEntries(LETTERS.map(g => [g, packs.filter(i => i.grade === g).length])), known = LETTERS.reduce((a, g) => a + n[g], 0);
   return { n: packs.length, by: n, known, none: packs.length - known, good: n.A + n.B };
 }
-const watched = p => [...(p?.needs?.includes('sugar') || p?.needs?.includes('child') ? ['sugars'] : []), ...(p?.needs?.includes('salt') || p?.needs?.includes('child') ? ['salt'] : [])];
+const watched = p => [...(p?.needs?.includes('sugar') || p?.needs?.includes('child') ? ['sugars'] : []), ...(p?.needs?.includes('salt') || p?.needs?.includes('child') ? ['salt'] : []), ...(p?.needs?.includes('heart') ? ['saturatedFat'] : [])];
 /** What stands out in the packaged foods for 100 g or ml: { key, most, foods }. most: these one or two together have more than half of it, and every food's number is known.
  *  { key: '' }: nothing is high, and every number is known. null: the numbers do not say enough. What the person watches comes first. */
 export function standsOut(items, person = null) {

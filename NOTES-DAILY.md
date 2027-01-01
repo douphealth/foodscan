@@ -1,6 +1,14 @@
-# FoodScan 113.1.0: notes for the next change
+# FoodScan 114.0.0: notes for the next change
 
-What people get and the way back: `RELEASE-113.1.0.md`.
+What people get and the way back: `RELEASE-114.0.0.md`.
+
+- **Words of a label in other languages**: one file, `assets/fs-tongues-v119.mjs`. The server runs a copy: `node tools/sync-domain.mjs` first, then `node build.mjs --update-manifest`. Try a change on real lists with `tools/tongues-check.mjs`. A word that is harmless in one language counts as harmless in every language that was recognised on the label ("kyselina mléčná" is not milk).
+- **Pork, alcohol, own words** are wishes, not allergies: only a find is said. Never let them say "not in there".
+- **A country with few foods** has `thin: true` in `fs-lands`: the live comparison is asked too. Floor: 10 foods of a kind.
+- **Names in Cyrillic** are shown only in Bulgaria, Serbia, Ukraine and North Macedonia, Greek names only in Greece and Cyprus (`readableName(name, lang, market)`).
+- **A drink** has at most 6 g of fat in 100 ml (`ns23DrinkEvidence`, in `src/domain/nutriscore2023.js` and in `assets/domain-v119.mjs`: change both).
+
+## From 113.1.0
 
 - **When a price is read again**: `nextLook()` in `price-refresh/tools/webclaw-prefill.mjs` (offers 2 or 4 days, moving 4 or 7, steady 14, nothing found 45 then 90; a chain on its weekday). What comes first: `plan()`. Do not go back to one period for everything.
 - **Credits**: an answered call of webclaw is one. Two ceilings that do not know each other: the site (`FS_WEB_MONTHLY_CREDITS`, table `foodscan_web_budget`, row `credits-YYYY-MM`) and the daily job (`WEBCLAW_MONTHLY_CREDITS`, `spend` in `web/manifest.json`). Both open day by day. Something that is not a number spends nothing.

@@ -16,7 +16,7 @@ export function applyBig() { const on = me().big; on ? document.documentElement.
 /** Light, dark or the device's own. */
 export function applyTheme() { const t = settings().theme, r = document.documentElement; t === 'light' || t === 'dark' ? r.dataset.theme = t : delete r.dataset.theme; const dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches); document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0B140F' : '#F7F6EF'); }
 /** Has this visitor told us anything yet? */
-export const knows = () => { const m = me(), p = profile(); return m.needs.length > 0 || p.avoids.length > 0 || p.diet !== 'none'; };
+export const knows = () => { const m = me(), p = profile(); return m.needs.length > 0 || p.avoids.length > 0 || p.diet !== 'none' || !!p.words?.length || Object.keys(m.own).length > 0; };
 
 export function shop() {
   const v = read(KEYS.shop);

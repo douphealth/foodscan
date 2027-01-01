@@ -117,6 +117,8 @@ function ns23DrinkEvidence(p) {
   if (p?.basis !== 'ml' || p.basisSource === 'assumed') return null;
   const text = ns23Text(p), n = p.nutrition || {};
   if (NS23_LIQUID_FOOD.test(text) || NS23_ALCOHOL_TEXT.test(text) || (ns23Known(n.alcohol) && n.alcohol > 1.2)) return null;
+  // 114: nobody drinks a glass with more than 6 g of fat in 100 ml: coconut milk for cooking is a food (Suzi Wan, 19 g, was given E for C)
+  if (ns23Known(n.fat) && n.fat > 6) return null;
   // a pack sold by weight is not taken for a drink, whatever the record's unit says
   const q = ns23Fold(p.quantity || '');
   if (/\d\s*(?:g|gr|kg|γρ|γραμμαρ[α-ω]*)(?![\p{L}])/u.test(q) && !/\d\s*(?:ml|cl|dl|l|lt|lit|litres?|liters?|λιτρ[α-ω]*|fl)(?![\p{L}])/u.test(q)) return null;

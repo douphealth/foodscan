@@ -9,7 +9,7 @@ import { b as beep } from './chunk-CMYEZZXL-v119.js';
 import { k as marketOf } from './chunk-TTXUOT36-v119.js';
 import { credit, amazonLine, liveURL, guideLines, guidesFor } from './fs-links-v119.mjs';
 import { html, raw, s, u, named, num, grams, HALF, pct, NAME, listWords, badge, photo, title, brandOf, packOf, know, packItem, portionWord, on, icon, paint, assess, sheet, toast, empty, money, dateWord, freshName, freshAmount } from './fs-ui-v119.js';
-import { judge, contents, portions, hundred, differences, limitsFor, bandOf, overPortion, BANDS, isDrink, CUBE, half, RI } from './fs-core-v119.mjs';
+import { judge, contents, portions, hundred, differences, limitsFor, bandOf, overPortion, BANDS, isDrink, CUBE, half } from './fs-core-v119.mjs';
 import { me, profile, people, inShop } from './fs-store-v119.mjs';
 import { choice, whyNone, choiceWord, choiceLine, notThis, peek, warm, GF } from './fs-better-v119.js';
 import { j as codeOk } from './chunk-6K6QREZY-v119.js'; import { typed, wrongDigits } from './fs-digits-v119.mjs';
@@ -66,7 +66,7 @@ function setShelf(root, p, amount, limits, own) {
   const spoons = [...sl.querySelectorAll('svg[data-i]')]; spoons.forEach((el, i) => { const f = Math.max(0, Math.min(1, (c.spoons || 0) - i)); el.querySelector('.n-salt')?.style.setProperty('--k', (f > 0 ? Math.max(0.3, Math.sqrt(f)) : 0).toFixed(2)); el.classList.toggle('is-empty', i > 0 && !f); });
   put(sl, c.salt === null ? s('Salt: not stated', 'Αλάτι: δεν αναφέρεται') : c.salt < 0.05 ? s('Almost no salt', 'Σχεδόν καθόλου αλάτι') : limits.plain ? s('Salt', 'Αλάτι') : s('{p} of a day’s salt', '{p} από το αλάτι της ημέρας', { p: pct(c.salt / limits.salt) }), c.salt === null ? '' : grams(c.salt));
   pieces(st, c.sat >= 0.1 ? exact(c.pats) : [], butter); const b = c.pats;
-  put(st, b === null ? s('Saturated fat: not stated', 'Κορεσμένα: δεν αναφέρονται') : c.sat < 0.1 ? s('Almost no saturated fat', 'Σχεδόν καθόλου κορεσμένα') : limits.child || limits.plain ? s('Saturated fat', 'Κορεσμένα λιπαρά') : s('{p} of a day’s saturated fat', '{p} από τα κορεσμένα της ημέρας', { p: pct(c.sat / RI.saturatedFat) }), b === null ? '' : c.pats < 0.1 ? grams(c.sat) : s('{g}, as in {n} g of butter', '{g}, όσα σε {n} g βούτυρο', { g: grams(c.sat), n: num(c.pats * 10, 0) }));
+  put(st, b === null ? s('Saturated fat: not stated', 'Κορεσμένα: δεν αναφέρονται') : c.sat < 0.1 ? s('Almost no saturated fat', 'Σχεδόν καθόλου κορεσμένα') : limits.child || limits.plain ? s('Saturated fat', 'Κορεσμένα λιπαρά') : s('{p} of a day’s saturated fat', '{p} από τα κορεσμένα της ημέρας', { p: pct(c.sat / limits.sat) }), b === null ? '' : c.pats < 0.1 ? grams(c.sat) : s('{g}, as in {n} g of butter', '{g}, όσα σε {n} g βούτυρο', { g: grams(c.sat), n: num(c.pats * 10, 0) }));
 }
 function deltaWords(d) {
   const n = Math.abs(d.d), less = d.d < 0;
@@ -76,7 +76,7 @@ function deltaWords(d) {
 }
 
 /** Which of the visitor's own choices changed the answer, and where to change it. */
-export const whyYou = () => { const n = me().needs, r = profile(), l = [n.includes('sugar') && s('Sugar, diabetes', 'Ζάχαρη, διαβήτης'), n.includes('salt') && s('Blood pressure', 'Πίεση'), n.includes('child') && s('Child', 'Παιδί'), n.includes('muscle') && s('Muscle', 'Μυς'), n.includes('weight') && s('Weight', 'Βάρος'), r.avoids.length && u('Avoids: {w}', 'Αποφεύγεις: {w}', { w: listWords(r.avoids) }), r.diet !== 'none' && ({ vegetarian: s('Vegetarian', 'Χορτοφαγική'), vegan: s('Vegan', 'Βίγκαν') })[r.diet]].filter(Boolean); return l.length ? html`<p class="n-tip">${icon('user', 18)}<span>${u('“For you”, because in Me you chose: {l}.', '«Για σένα», επειδή στο «Εγώ» έχεις διαλέξει: {l}.', { l: l.join(' · ') })} <a href="#/me">${u('Change it', 'Άλλαξέ το')}</a></span></p>` : ''; };
+export const whyYou = () => { const n = me().needs, r = profile(), l = [n.includes('sugar') && s('Sugar, diabetes', 'Ζάχαρη, διαβήτης'), n.includes('salt') && s('Blood pressure', 'Πίεση'), n.includes('heart') && u('Cholesterol', 'Χοληστερίνη'), n.includes('child') && s('Child', 'Παιδί'), n.includes('muscle') && s('Muscle', 'Μυς'), n.includes('weight') && s('Weight', 'Βάρος'), r.avoids.length && u('Avoids: {w}', 'Αποφεύγεις: {w}', { w: listWords(r.avoids) }), r.words?.length && u('Your words: {w}', 'Δικές σου λέξεις: {w}', { w: r.words.join(', ') }), r.diet !== 'none' && ({ vegetarian: s('Vegetarian', 'Χορτοφαγική'), vegan: s('Vegan', 'Βίγκαν') })[r.diet]].filter(Boolean); return l.length ? html`<p class="n-tip">${icon('user', 18)}<span>${u('“For you”, because in Me you chose: {l}.', '«Για σένα», επειδή στο «Εγώ» έχεις διαλέξει: {l}.', { l: l.join(' · ') })} <a href="#/me">${u('Change it', 'Άλλαξέ το')}</a></span></p>` : ''; };
 
 /* ---- learning the label, when it matters ---- */
 export function learn(p, key) {
@@ -91,7 +91,7 @@ export function learn(p, key) {
     carbohydrates: s('Everything that turns into sugar in the body: sugar and starch together. For diabetes it matters more than the sugar line alone. Agree your amounts with your doctor or dietitian.', 'Όλα όσα γίνονται σάκχαρο στο σώμα: ζάχαρη και άμυλο μαζί. Στον διαβήτη μετράει περισσότερο από τη γραμμή της ζάχαρης μόνη της. Τις ποσότητές σου τις ορίζεις με τον γιατρό ή τον διαιτολόγο σου.'),
     kcal: s('The label gives energy in kJ and kcal. An average adult needs about 2000 kcal; your need may be different.', 'Η ετικέτα γράφει την ενέργεια σε kJ και kcal. Ένας μέσος ενήλικας χρειάζεται περίπου 2000 kcal· εσύ μπορεί να χρειάζεσαι άλλα.') }[key] || '';
   const src = { sugars: 'https://www.who.int/news-room/fact-sheets/detail/healthy-diet', salt: 'https://www.who.int/news-room/fact-sheets/detail/sodium-reduction', saturatedFat: 'https://www.legislation.gov.uk/eur/2011/1169/annex/XIII', carbohydrates: 'https://www.legislation.gov.uk/eur/2011/1169/annex/XIII', kcal: 'https://www.legislation.gov.uk/eur/2011/1169/annex/XIII' }[key] || 'https://food.ec.europa.eu/food-safety/labelling-and-nutrition/nutrition-and-health-claims/nutrition-claims_en';
-  const need = me().needs, mine = (key === 'salt' && need.includes('salt')) || (['sugars', 'carbohydrates'].includes(key) && need.includes('sugar')) || (key === 'protein' && need.includes('muscle'));
+  const need = me().needs, mine = (key === 'salt' && need.includes('salt')) || (['sugars', 'carbohydrates'].includes(key) && need.includes('sugar')) || (key === 'protein' && need.includes('muscle')) || (key === 'saturatedFat' && need.includes('heart'));
   const top = t ? Math.max(t[1] * 1.6, v || 0) : 0, x = n => (100 * n / top).toFixed(1) + '%';
   sheet(NAME(key), html`<p class="n-learn__v"><b>${key === 'kcal' ? `${num(v ?? 0, 0)} kcal` : grams(v ?? null)}</b> ${per(p)}</p>
     ${t && b !== 'unknown' ? html`<div class="n-ruler" role="img" aria-label="${POINT(key, b)}"><i class="is-low" data-css="width:${x(t[0])}"></i><i class="is-mid" data-css="width:${x(t[1] - t[0])}"></i><i class="is-high"></i><span data-css="left:${x(v)}"></span></div>

@@ -13,6 +13,7 @@
  * Nothing here knows about allergens. For a person who avoids something `needsCheck` is true: read the full record first, and never call a food safe. */
 import { skeleton } from './search-rank-v119.mjs';
 import { LANDS, MARKETS } from './fs-lands-v119.mjs';
+import { CYRILLIC } from './fs-core-v119.mjs';
 import { kindOf, sameKind, sameProduct, trulyBetter, clearRecord, soldIn, HIGH, STEP, isDrink } from './better-rules-v119.mjs';
 const LET = 'ABCDE', fin = v => typeof v === 'number' && Number.isFinite(v) ? v : null, two = v => v === null ? null : Math.round(v * 100) / 100;
 export { MARKETS };
@@ -36,9 +37,11 @@ export const imgOf = img;
 /** 1 a barcode of this country, 0.5 a short barcode (says nothing), 0 another country's */
 export const homeOf = (code, market) => { const c = String(code || '').replace(/^0+(?=\d{12}$)/, ''); if (c.length <= 8) return 0.5; const d = c.padStart(13, '0'); return LANDS[market]?.home.test(d) ? 1 : 0; };
 export const known = (raw, market) => (raw.unique_scans_n || 0) * (1 + 4 * homeOf(raw.code, market));
+/** A name in letters that the shops of this country do not use. */
+export const foreign = (name, market) => /[\u0590-\u06FF\u0E00-\u0E7F\u3040-\u9FFF\uAC00-\uD7AF]/.test(name) || (/[\u0400-\u04FF]/.test(name) && !CYRILLIC.has(market));
 /** One row, or a word that says why the food is left out. */
 export function packRow(raw, cats, market) {
-  const f = foodOf(raw), k = kindOf(f); if (!/^\d{8,14}$/.test(f.barcode)) return 'code'; if ((f.name.match(/\p{L}/gu) || []).length < 3 || /[\u0400-\u04FF\u0590-\u06FF\u0E00-\u0E7F\u3040-\u9FFF\uAC00-\uD7AF]/.test(f.name) || (market !== 'greece' && /[\u0370-\u03FF]/.test(f.name))) return 'name'; if (!'ABCD'.includes(f.grade) || !f.grade) return f.grade === 'E' ? 'never offered' : 'letter'; if (!k.group || k.from !== 'categories') return 'kind'; if (market && (!f.countries.includes('en:' + market) || !soldIn(f, market).ok)) return 'country'; const c = clearRecord(f); if (!c.ok) return 'numbers';
+  const f = foodOf(raw), k = kindOf(f); if (!/^\d{8,14}$/.test(f.barcode)) return 'code'; if ((f.name.match(/\p{L}/gu) || []).length < 3 || foreign(f.name, market) || (!['greece', 'cyprus'].includes(market) && /[\u0370-\u03FF]/.test(f.name))) return 'name'; if (!'ABCD'.includes(f.grade) || !f.grade) return f.grade === 'E' ? 'never offered' : 'letter'; if (!k.group || k.from !== 'categories') return 'kind'; if (market && (!f.countries.includes('en:' + market) || !soldIn(f, market).ok)) return 'country'; const c = clearRecord(f); if (!c.ok) return 'numbers';
   const n = f.nutrition, own = f.categories.filter(x => x.length < 60).slice(-6).map(x => { let i = cats.indexOf(x); if (i < 0) i = cats.push(x) - 1; return i; });
   return [f.barcode, f.name.slice(0, 80), f.brand.split(',')[0].trim().slice(0, 40), f.grade, f.score, TABLE[k.group] || (isDrink(k.group) ? 'b' : 'g'), ...['kcal', 'fat', 'saturatedFat', 'carbohydrates', 'sugars', 'fiber', 'protein', 'salt'].map(x => two(n[x])), own, img(f.image), f.scans, f.nova];
 }

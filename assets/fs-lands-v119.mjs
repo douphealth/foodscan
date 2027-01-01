@@ -2,6 +2,7 @@
  * the search, the best of a kind and the rule for "easy to find", so a new country is one line here and one run of tools/build-choices.mjs.
  *   home    barcodes given out in the country (GS1 prefixes)
  *   floor   look-ups that count as "known here", a barcode of the country counted five times (fs-findable). Made by tools/build-choices.mjs from the country's own file: two countries cannot be compared
+ *   thin    fewer than 1500 foods to choose from (114): when such a file has nothing better, the live comparison is asked too
  * Greece has a catalogue, a search and a book of prices of its own; its floor is not used. Every other country of the world works too: with the live search and the live comparison. */
 export const LANDS = {
   greece: { home: /^52[01]/, floor: 0 },
@@ -31,6 +32,17 @@ export const LANDS = {
   romania: { home: /^594/, floor: 10 },
   hungary: { home: /^599/, floor: 10 },
   croatia: { home: /^385/, floor: 10 },
-  india: { home: /^890/, floor: 10 }
+  india: { home: /^890/, floor: 10 },
+  cyprus: { home: /^529/, floor: 10, thin: true },
+  slovakia: { home: /^858/, floor: 10, thin: true },
+  slovenia: { home: /^383/, floor: 10, thin: true },
+  bulgaria: { home: /^380/, floor: 10 },
+  serbia: { home: /^860/, floor: 10, thin: true },
+  lithuania: { home: /^477/, floor: 10, thin: true },
+  latvia: { home: /^475/, floor: 10, thin: true },
+  estonia: { home: /^474/, floor: 10, thin: true },
+  luxembourg: { home: /^54/, floor: 10 },
+  turkey: { home: /^86[89]/, floor: 10, thin: true },
+  ukraine: { home: /^482/, floor: 10, thin: true }
 };
 export const MARKETS = Object.keys(LANDS);

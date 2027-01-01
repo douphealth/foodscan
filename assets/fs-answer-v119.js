@@ -1,6 +1,6 @@
 /* The first line about one food, for the visitor and for everyone at home, in the same words on every screen: product page, scan, list, search, history, day, full report. Small on purpose: the first screen loads it. */
 import { o as check, foundIn } from './chunk-TTXUOT36-v119.js';
-import { html, s, u, icon, paint, known, know, listWords, orWords, twoWords, GRADE_WORD, assess } from './fs-ui-v119.js';
+import { html, s, u, icon, paint, known, know, listWords, orWords, twoWords, GRADE_WORD, assess, NAME } from './fs-ui-v119.js';
 import { ROWS, missingWords, record, doubtWords } from './fs-facts-v119.mjs';
 import { judge, isOpen, finite } from './fs-core-v119.mjs';
 import { clashes } from './fs-shelf-v119.mjs';
@@ -67,6 +67,8 @@ export function headline(v, p, person = me(), name = '') {
     case 'notKnown': { const o = v.label.open, k = o.avoids; return [k.length > 2 ? (name ? s('I do not know if it has something {n} avoids. Read the pack.', 'Δεν ξέρω αν έχει κάτι από όσα δεν κάνουν για: {n}. Διάβασε τη συσκευασία.', { n: name }) : s('I do not know if it has something you avoid. Read the pack.', 'Δεν ξέρω αν έχει κάτι που αποφεύγεις. Διάβασε τη συσκευασία.')) : k.length ? s('I do not know if it has {w}. Read the pack.', 'Δεν ξέρω αν έχει {w}. Διάβασε τη συσκευασία.', { w: orWords(k) }) : s('I do not know if it is {w}. Read the pack.', 'Δεν ξέρω αν είναι {w}. Διάβασε τη συσκευασία.', { w: DIET(o.diet) }), gapWhy(p, o)]; }
     case 'careSalt': return [s('Too much salt {who}', 'Πολύ αλάτι {who}', { who }), v.vars.good ? s('Its overall grade is good, but the salt is high.', 'Ο γενικός βαθμός του είναι καλός, αλλά το αλάτι του είναι πολύ.') : s('You asked us to watch the salt.', 'Μας ζήτησες να προσέχουμε το αλάτι.')];
     case 'careSugar': return [s('Too much sugar {who}', 'Πολλή ζάχαρη {who}', { who }), v.own ? s('Part of it is the food’s own sugar. It still counts for blood sugar.', 'Μέρος της είναι του ίδιου του τροφίμου. Μετράει όμως στο σάκχαρο.') : s('You asked us to watch the sugar.', 'Μας ζήτησες να προσέχουμε τη ζάχαρη.')];
+    case 'careFat': return [u('Too much saturated fat {who}', 'Πολλά κορεσμένα λιπαρά {who}', { who }), v.vars.good ? u('Its overall grade is good, but it has a lot of saturated fat, the one that raises cholesterol.', 'Ο γενικός βαθμός του είναι καλός, αλλά έχει πολλά κορεσμένα: αυτά ανεβάζουν τη χοληστερίνη.') : u('That is the fat that raises cholesterol. You asked us to watch it.', 'Είναι τα λιπαρά που ανεβάζουν τη χοληστερίνη. Μας ζήτησες να τα προσέχουμε.')];
+    case 'careMany': return [u('High in {w}', 'Έχει πολύ: {w}', { w: v.vars.high.map(k => NAME(k).toLowerCase()).join(', ') }), name || child ? u('That is what you asked us to watch {who}.', 'Αυτά μας ζήτησες να προσέχουμε {who}.', { who }) : u('That is what you asked us to watch.', 'Αυτά μας ζήτησες να προσέχουμε.')];
     case 'careBoth': return [s('Too much sugar and salt {who}', 'Πολλή ζάχαρη και πολύ αλάτι {who}', { who }), s('You asked us to watch both.', 'Μας ζήτησες να τα προσέχουμε.')];
     case 'held': return [s('We cannot answer for this one', 'Γι’ αυτό δεν μπορούμε να απαντήσουμε'), s('Its numbers contradict each other. Trust the package.', 'Οι αριθμοί του δεν συμφωνούν μεταξύ τους. Εμπιστέψου τη συσκευασία.')];
     case 'noGrade': return noLetter(p);

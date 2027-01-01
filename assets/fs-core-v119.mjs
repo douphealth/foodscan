@@ -15,7 +15,14 @@ export const BANDS = Object.freeze({
 });
 export const CUBE = 4, SPOON = 5, PAT = 10, PAT_SAT = 5.14;   // a sugar cube 4 g, a teaspoon of salt 5 g, a 10 g piece of butter
 export const NUTRIENTS = ['kcal', 'protein', 'carbohydrates', 'sugars', 'fat', 'saturatedFat', 'salt', 'fiber'];
-export const NEEDS = ['salt', 'sugar', 'weight', 'muscle', 'child'];
+export const NEEDS = ['salt', 'sugar', 'heart', 'weight', 'muscle', 'child'];   // heart (114): cholesterol, so saturated fat first
+/** 114: the daily limits a person may set for themselves, [lowest, highest, step]. What is not set follows the official values in limitsFor. */
+export const OWN = Object.freeze({ salt: [1.5, 6, 0.5], sugar: [10, 50, 5], sat: [5, 30, 1], fiber: [15, 60, 1], plants: [160, 960, 80], protein: [30, 250, 5], kcal: [1200, 4500, 100] });
+export const cleanOwn = v => { const o = {}; for (const [k, [a, b, step]] of Object.entries(OWN)) if (finite(v?.[k])) o[k] = Math.round(Math.min(b, Math.max(a, v[k])) / step) * step; return o; };
+/** What this person watches, as nutrients. */
+export const watchKeys = me => { const n = me?.needs || [], child = n.includes('child'); return [...(child || n.includes('salt') ? ['salt'] : []), ...(child || n.includes('sugar') ? ['sugars'] : []), ...(n.includes('heart') ? ['saturatedFat'] : [])]; };
+/** Words of their own that a food must not name (114): plain text, looked for in the ingredient list and the name. */
+export const cleanWords = v => { const out = []; for (const x of Array.isArray(v) ? v : []) { const w = String(x ?? '').replace(/[<>{}"\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 30); if ((w.match(/[\p{L}\p{N}]/gu) || []).length >= 3 && !out.some(y => y.toLowerCase() === w.toLowerCase())) out.push(w); } return out.slice(0, 12); };
 export const AGES = ['2-3', '4-6', '7-10', '11+'];
 export const RANK = { A: 0, B: 1, C: 2, D: 3, E: 4 };
 
@@ -23,7 +30,7 @@ export const RANK = { A: 0, B: 1, C: 2, D: 3, E: 4 };
 export function cleanMe(raw) {
   const r = raw && typeof raw === 'object' ? raw : {};
   return { v: 1, needs: NEEDS.filter(n => Array.isArray(r.needs) && r.needs.includes(n)), age: AGES.includes(r.age) ? r.age : '7-10',
-    kcal: r.kcal === true, big: r.big === true, seen: r.seen === true };
+    kcal: r.kcal === true, big: r.big === true, seen: r.seen === true, own: cleanOwn(r.own) };
 }
 /** The goals chosen in 108.8 and before (foodscan:lens:v98) become the new needs; unknown ones are ignored. */
 export function needsFromLens(ids) {
@@ -36,7 +43,8 @@ export function limitsFor(me) {
   const sugar = !child ? 50 : { '2-3': null, '4-6': 19, '7-10': 24, '11+': 50 }[me.age];
   const plants = !child ? 400 : { '2-3': 250, '4-6': 250, '7-10': 350, '11+': 400 }[me.age];
   const fiber = !child ? 25 : { '2-3': 15, '4-6': 15, '7-10': 21, '11+': 25 }[me.age];
-  return { salt, sugar, plants, fiber, child: !!child };
+  // a child's limits go by age; nobody sets others for them here
+  return { salt, sugar, plants, fiber, sat: RI.saturatedFat, protein: RI.protein, kcal: RI.kcal, ...(child ? {} : cleanOwn(me?.own)), child: !!child };
 }
 
 /* ---- the product ---- */
@@ -117,7 +125,7 @@ export function judge({ product: p, grade = null, held = false, check = null, me
   const need = new Set(me.needs), n = p?.nutrition || {}, points = [];
   const label = labelOf(check), { hits, traces } = label;
   const own = ownSugars(p), focus = new Set();
-  if (need.has('salt') || need.has('child')) focus.add('salt'); if (need.has('sugar') || need.has('child')) focus.add('sugars');
+  if (need.has('salt') || need.has('child')) focus.add('salt'); if (need.has('sugar') || need.has('child')) focus.add('sugars'); if (need.has('heart')) focus.add('saturatedFat');
   for (const key of ['sugars', 'salt', 'saturatedFat']) {
     const band = bandOf(p, key), f = focus.has(key);
     if (band === 'high') points.push({ key, band, tone: key === 'sugars' && own ? 'mild' : 'bad', value: n[key], focus: f });
@@ -129,7 +137,7 @@ export function judge({ product: p, grade = null, held = false, check = null, me
   const pc = proteinClaim(n), fc = fiberClaim(p);
   if (pc === 'high' || (pc && need.has('muscle'))) points.push({ key: 'protein', band: pc, tone: 'good', value: n.protein, focus: need.has('muscle') });
   else if (need.has('muscle')) points.push({ key: 'protein', band: finite(n.protein) ? 'low' : 'unknown', tone: finite(n.protein) ? 'mild' : 'unknown', value: finite(n.protein) ? n.protein : null, focus: true });
-  if (fc) points.push({ key: 'fiber', band: fc, tone: 'good', value: n.fiber, focus: need.has('weight') || need.has('sugar') });
+  if (fc) points.push({ key: 'fiber', band: fc, tone: 'good', value: n.fiber, focus: need.has('weight') || need.has('sugar') || need.has('heart') });
   if (need.has('sugar') && finite(n.carbohydrates)) points.push({ key: 'carbohydrates', band: 'info', tone: 'info', value: n.carbohydrates, focus: true });
   if (need.has('weight') && me.kcal && finite(n.kcal)) points.push({ key: 'kcal', band: 'info', tone: 'info', value: n.kcal, focus: true });
   const w = x => (x.tone === 'bad' ? 0 : x.tone === 'unknown' ? 2 : x.tone === 'mild' ? 3 : x.tone === 'info' ? 4 : x.weak ? 8 : 6) - (x.focus ? 1.5 : 0);
@@ -139,7 +147,7 @@ export function judge({ product: p, grade = null, held = false, check = null, me
   const bad = points.filter(x => x.focus && x.tone === 'bad'), good = grade === 'A' || grade === 'B';
   let tone, head, vars = {};
   if (label.state === 'hit') { tone = 'stop'; head = hits.some(h => h.kind === 'allergen') ? 'stopAllergen' : hits.some(h => h.kind === 'diet') ? 'stopDiet' : 'stopWish'; vars = { keys: hits.map(h => h.key) }; }
-  else if (bad.length) { tone = 'care'; head = bad.length > 1 ? 'careBoth' : bad[0].key === 'salt' ? 'careSalt' : 'careSugar'; vars = { good }; }
+  else if (bad.length) { tone = 'care'; head = bad.length > 1 ? (bad.some(x => x.key === 'saturatedFat') ? 'careMany' : 'careBoth') : { salt: 'careSalt', saturatedFat: 'careFat' }[bad[0].key] || 'careSugar'; vars = { good, high: bad.map(x => x.key) }; }
   else if (held || !grade) { tone = 'unknown'; head = held ? 'held' : 'noGrade'; }
   else { tone = good ? 'good' : grade === 'C' ? 'ok' : 'care'; head = 'grade' + grade; }
   if (label.state === 'traces' && tone !== 'stop') { tone = 'care'; head = 'traces'; vars = { keys: traces.map(h => h.key) }; }
@@ -151,21 +159,23 @@ export function judge({ product: p, grade = null, held = false, check = null, me
 
 /* ---- a better choice ---- */
 const CYR = /[\u0400-\u04FF]/, LETTERS = /\p{L}/gu;
-export function readableName(name, lang = 'en') { const s = String(name || '').trim(); if (s.length < 3 || CYR.test(s) || (s.match(LETTERS) || []).length < 3 || /^product \d+$/i.test(s)) return false; return true; }
+/** Cyrillic names are for the shops where the packs say so (114). */
+export const CYRILLIC = new Set(['bulgaria', 'serbia', 'ukraine', 'north-macedonia']);
+export function readableName(name, lang = 'en', market = '') { const s = String(name || '').trim(); if (s.length < 3 || (CYR.test(s) && !CYRILLIC.has(market)) || (s.match(LETTERS) || []).length < 3 || /^product \d+$/i.test(s)) return false; return true; }
 /** Score of one candidate against the food in the hand; null = must not be offered. Higher is better. */
 /** The same food without gluten: [category pattern, English, Greek]. The food database answers the English words; the shopper reads their own. */
 export const GLUTEN_FREE = [[/pasta|noodle/, 'pasta', 'μακαρόνια'], [/bread|toast|rusk/, 'bread', 'ψωμί'], [/biscuit|cookie/, 'biscuits', 'μπισκότα'], [/breakfast-cereal|muesli/, 'breakfast cereal', 'δημητριακά'], [/cracker|crispbread/, 'crackers', 'κράκερ'], [/flour/, 'flour', 'αλεύρι'], [/pizza/, 'pizza', 'πίτσα'], [/cake|croissant|pastr/, 'cake', 'κέικ'], [/beer/, 'beer', 'μπύρα']];
 export const searchWords = v => { const m = /^(.+?)\s+χωρίς\s+γλουτένη$/i.exec(String(v).trim()), w = m && GLUTEN_FREE.find(x => x[2] === m[1].toLowerCase()); return w ? 'gluten free ' + w[1] : v; };
-export function swapScore({ base, baseGrade, cand, grade, check, me = cleanMe(), sim = 0.5, price = null, lang = 'en', fits = false }) {
-  if (!cand || !(grade in RANK) || !readableName(cand.name, lang) || cand.basis !== base?.basis) return null;
+export function swapScore({ base, baseGrade, cand, grade, check, me = cleanMe(), sim = 0.5, price = null, lang = 'en', market = '', fits = false }) {
+  if (!cand || !(grade in RANK) || !readableName(cand.name, lang, market) || cand.basis !== base?.basis) return null;
   if (check && !['clear', 'none'].includes(check.status)) return null;   // with an allergy or a diet set, an unclear record is never offered
   const gain = baseGrade in RANK ? RANK[baseGrade] - RANK[grade] : 0;
-  const focus = [...(me.needs.includes('salt') || me.needs.includes('child') ? ['salt'] : []), ...(me.needs.includes('sugar') || me.needs.includes('child') ? ['sugars'] : [])];
+  const focus = watchKeys(me);
   let cut = 0;
   for (const k of focus) {
     const a = base.nutrition?.[k], b = cand.nutrition?.[k];
     if (!finite(b)) return null;
-    if (finite(a) && b > a + (k === 'salt' ? 0.1 : 1)) return null;            // never trade the thing this person watches for a letter
+    if (finite(a) && b > a + ({ salt: 0.1, saturatedFat: 0.5 }[k] ?? 1)) return null;            // never trade the thing this person watches for a letter
     if (bandOf(cand, k) === 'high') return null;
     if (finite(a) && a > 0) cut += (a - b) / a;
   }
@@ -200,7 +210,7 @@ export function trolley(list) {
 }
 /** Which foods to look for a better choice for first: what this person watches, then the lowest letters. */
 export function swapOrder(list, me = cleanMe()) {
-  const v = i => { let s = i.grade ? RANK[i.grade] : 0; const p = { basis: i.basis, nutrition: i.n }; if ((me.needs.includes('salt') || me.needs.includes('child')) && bandOf(p, 'salt') === 'high') s += 3; if ((me.needs.includes('sugar') || me.needs.includes('child')) && bandOf(p, 'sugars') === 'high') s += 3; return s; };
+  const v = i => { let s = i.grade ? RANK[i.grade] : 0; const p = { basis: i.basis, nutrition: i.n }; for (const k of watchKeys(me)) if (bandOf(p, k) === 'high') s += 3; return s; };
   return list.filter(i => i.kind === 'pack' && !i.done && v(i) >= 3).sort((a, b) => v(b) - v(a)).slice(0, 6);
 }
 /** Lists of 108.8 and before: the swap list and the price basket become items of the one list, once. */
@@ -236,10 +246,10 @@ export function fromOldDiaries(log, daily) {
   return out;
 }
 export function dayTotals(entries) {
-  const t = { n: entries.length, sugar: 0, own: 0, salt: 0, fiber: 0, protein: 0, kcal: 0, plants: 0, miss: { sugar: 0, salt: 0, fiber: 0, protein: 0, kcal: 0 } }; let pulses = 0;
+  const t = { n: entries.length, sugar: 0, own: 0, salt: 0, sat: 0, fiber: 0, protein: 0, kcal: 0, plants: 0, miss: { sugar: 0, salt: 0, sat: 0, fiber: 0, protein: 0, kcal: 0 } }; let pulses = 0;
   for (const e of entries) {
     const s = e.n.sugars; s === null ? t.miss.sugar++ : e.own ? t.own += s : t.sugar += s;
-    for (const [k, v] of [['salt', e.n.salt], ['fiber', e.n.fiber], ['protein', e.n.protein], ['kcal', e.n.kcal]]) v === null ? t.miss[k]++ : t[k] += v;
+    for (const [k, v] of [['salt', e.n.salt], ['sat', e.n.saturatedFat ?? null], ['fiber', e.n.fiber], ['protein', e.n.protein], ['kcal', e.n.kcal]]) v === null ? t.miss[k]++ : t[k] += v;
     if (e.group === 'pulse') pulses += e.amount; else t.plants += e.plants;
   }
   t.pulse = pulses > 0; t.fish = entries.some(e => e.group === 'fish'); t.plants += Math.min(80, pulses);   // beans and lentils count once a day, however much is eaten (NHS 5 A Day)

@@ -10,6 +10,7 @@ import { k as marketOf, o as check, codeOf } from './chunk-TTXUOT36-v119.js';
 import { swapScore, readableName, RANK, GLUTEN_FREE } from './fs-core-v119.mjs';
 import { me, profile, people } from './fs-store-v119.mjs'; import { clashes } from './fs-shelf-v119.mjs'; import { fitsAll, silent, avoided, anyMust } from './fs-must-v119.mjs';
 import { ask, prepare, COUNTRIES as FILED } from './fs-find-v119.mjs';
+import { LANDS } from './fs-lands-v119.mjs';
 import { b as lang } from './chunk-6K6QREZY-v119.js';
 export const inGreece = () => marketOf(profile()) === 'greece';
 export const warm = prepare;
@@ -49,19 +50,19 @@ export async function choice(base, { signal, max = 1 } = {}) {
   const give = r => { const kept = l => (l || []).filter(o => !not.has(pair(base, o.product))), l = kept(r.offers); return { ...r, state: r.offers.length && !l.length ? 'nothing' : r.state, offers: l.slice(0, max), instead: r.offers.length ? [] : kept(r.instead).slice(0, max) }; };
   if (memo.has(key)) return give(memo.get(key));
   const clash = check(base, rules).conflicts?.some(c => c.via !== 'traces') || false, must = clash || anyMust(), country = marketOf(rules), child = person.needs.includes('child');
-  const watch = [...(child || person.needs.includes('sugar') ? ['sugars'] : []), ...(child || person.needs.includes('salt') ? ['salt'] : [])];
+  const watch = [...(child || person.needs.includes('sugar') ? ['sugars'] : []), ...(child || person.needs.includes('salt') ? ['salt'] : []), ...(person.needs.includes('heart') ? ['saturatedFat'] : [])];
   if ((!(grade in RANK) || clashes(base).length) && !clash) return { state: 'no-comparison', offers: [], looked: 0, retry: false, must };
   let first, refused = 0, seen = 0, out = [];
   try { first = await ask('choices', { base: slim(base), country, baseGrade: grade, watch, avoids: must, clash }, { signal }); } catch (e) { if (signal?.aborted) throw e; first = { state: 'unavailable', offers: [], looked: 0 }; }
   const passes = async list => { const full = await Promise.all(list.map(async r => { try { return { ...r, product: r.product || (await lookup(r.code, { signal })).product }; } catch (e) { if (signal?.aborted) throw e; refused++; return null; } })), ok = full.filter(Boolean);
-    return ok.map(r => { const { product, sim } = r, own = assess(product), g = clashes(product).length ? null : product.partial ? (own.doubts?.length ? null : product.letter || null) : own.grade, c = check(product, rules), score = swapScore({ base, baseGrade: r.step === 'best' ? UNDER[g] : grade, cand: product, grade: g, check: c, me: person, sim, price: null, lang: lang(), fits: clash }); if ((clash || silent(base)) && !names(product, { avoids: avoided() })) return null; if (!fitsAll(product)) return null;
+    return ok.map(r => { const { product, sim } = r, own = assess(product), g = clashes(product).length ? null : product.partial ? (own.doubts?.length ? null : product.letter || null) : own.grade, c = check(product, rules), score = swapScore({ base, baseGrade: r.step === 'best' ? UNDER[g] : grade, cand: product, grade: g, check: c, me: person, sim, price: null, lang: lang(), market: country, fits: clash }); if ((clash || silent(base)) && !names(product, { avoids: avoided() })) return null; if (!fitsAll(product)) return null;
       return score === null ? null : r.instead ? { product, grade: g, check: c, score, similar: false, step: r.step, instead: true, pure: !!r.pure, tier: r.tier ?? null } : { product, grade: g, check: c, score, similar: !!r.similar, tier: r.tier ?? null, step: RANK[grade] - RANK[g] >= 2 || (r.step === 'clear' && r.better?.some(k => watch.includes(k))) ? 'clear' : 'small' }; }).filter(Boolean); };
   // Two or three records first; the rest are asked only when none of those is good enough. The food database is shared: we ask gently.
   const step = async list => { const n = must ? (max > 1 ? 3 : 2) : list.length, x = await passes(list.slice(0, n)); return x.length || list.length <= n ? x : passes(list.slice(n)); }, order = l => l.map((o, i) => [o, i]).sort((x, y) => (x[0].step === 'clear' ? 0 : 1) - (y[0].step === 'clear' ? 0 : 1) || x[1] - y[1]).map(x => x[0]);
-  const own = l => (l || []).filter(x => readableName(x.product.name, lang())).map(x => ({ ...(must ? { code: x.product.barcode } : { product: listed(x, base) }), sim: x.near, step: x.step, better: x.better, similar: x.similar, tier: x.tier, instead: x.instead, pure: x.pure })), mine = own(first.offers).slice(0, must ? 8 : 24);
+  const own = l => (l || []).filter(x => readableName(x.product.name, lang(), country)).map(x => ({ ...(must ? { code: x.product.barcode } : { product: listed(x, base) }), sim: x.near, step: x.step, better: x.better, similar: x.similar, tier: x.tier, instead: x.instead, pure: x.pure })), mine = own(first.offers).slice(0, must ? 8 : 24);
   if (mine.length) out = await step(mine); // the file's own order: the same sort, easy to find, letter
   // the file was read in full and says "nothing": the live search could only add foods nobody can find
-  if (!out.length && (clash || (first.state !== 'already-good' && first.state !== 'nothing' && !first.instead?.length))) {
+  if (!out.length && (clash || (first.state !== 'already-good' && (first.state !== 'nothing' || LANDS[country]?.thin) && !first.instead?.length))) {
     try { const { e: engine } = await import('./chunk-57E5ZLYU-v119.js'), r = await engine(base, rules, { signal, country, budgetMs: first.state === 'nothing' ? 6000 : 12000 }); if (r.error || r.partialSearch) refused++; seen = r.candidateCount || 0;
       let list = [...(r.better || []), ...(r.peers || [])].map(x => ({ product: x.product, sim: 0.6 })).filter(x => x.product).slice(0, 8);
       if (list.length) { const fine = await ask('judge', { base: slim(base), list: list.map(x => ({ product: slim(x.product), grade: assess(x.product).grade })), clash, country, baseGrade: grade }, { signal }); list = list.map((x, i) => ({ ...x, ...fine[i] })).filter(x => x.ok);
@@ -70,7 +71,7 @@ export async function choice(base, { signal, max = 1 } = {}) {
         if (list.length) out = clash ? await step(list) : order(await step(list)); }
     } catch (e) { if (signal?.aborted) throw e; refused++; }
   }
-  if (!out.length && clash && GF(base)) { try { const r = await find(GF(base), { signal, full: true }), list = r.products.filter(x => x.barcode !== base.barcode && readableName(x.name, lang())).map(product => ({ product, sim: 0.5 })).slice(0, 12); if (list.length) out = await passes(list); } catch (e) { if (signal?.aborted) throw e; refused++; } }
+  if (!out.length && clash && GF(base)) { try { const r = await find(GF(base), { signal, full: true }), list = r.products.filter(x => x.barcode !== base.barcode && readableName(x.name, lang(), country)).map(product => ({ product, sim: 0.5 })).slice(0, 12); if (list.length) out = await passes(list); } catch (e) { if (signal?.aborted) throw e; refused++; } }
   // the country's file was read in full and nothing in it passes: that is an answer, also when the live search was busy. With something to avoid, a record that could not be read is not one.
   const state = out.length ? (out[0].step === 'clear' ? 'better' : 'small-step') : first.state === 'already-good' && !clash ? 'already-good' : must && refused ? 'unavailable' : first.state === 'nothing' ? 'nothing' : refused || first.state === 'unavailable' ? 'unavailable' : first.offers?.length || (first.state === 'no-comparison' && seen && first.reason !== 'type or form') ? 'nothing' : 'no-comparison';
   const instead = !out.length && !clash && first.instead?.length ? await passes(own(first.instead).slice(0, 5)) : [];

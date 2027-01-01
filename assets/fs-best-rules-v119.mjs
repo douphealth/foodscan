@@ -25,7 +25,7 @@ export function openKind(file, { market, key }) {
   const left = { name: 0, abroad: 0, stray: 0, unfilled: 0 }, items = [];
   for (const x of openFile(file, { market, group: key })) {
     // in the United States a barcode from another country nearly always means that a traveller scanned it
-    const why = !readableName(x.name) ? 'name' : market === 'united-states' && homeOf(x.barcode, market) === 0 ? 'abroad' : strays(x, key) || squeezed(x, key) ? 'stray' : unfilled(x, key) ? 'unfilled' : ''; if (why) { left[why]++; continue; }
+    const why = !readableName(x.name, '', market) ? 'name' : market === 'united-states' && homeOf(x.barcode, market) === 0 ? 'abroad' : strays(x, key) || squeezed(x, key) ? 'stray' : unfilled(x, key) ? 'unfilled' : ''; if (why) { left[why]++; continue; }
     const form = formOf(key, x.nutrition.kcal), product = { barcode: x.barcode, name: x.name, brand: x.brand, basis: isDrink(key) && form !== 'dry' ? 'ml' : 'g', categories: x.categories, countries: x.countries, nutrition: x.nutrition, image: x.image, letter: x.grade, partial: true, allergens: [], traces: [], labels: [], analysis: [], ingredients: '', quantity: '' };
     items.push({ product, grade: x.grade, score: x.score, held: false, family: key, form, doubts: doubts(product, familyOf(product)), scans: x.scans || 0, home: homeOf(x.barcode, market) });
   }
