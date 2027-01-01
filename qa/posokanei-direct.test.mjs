@@ -58,10 +58,10 @@ test('fsSeedArchive preserves https://posokanei.gov.gr/ for direct fetches while
   );
 });
 
-test('refresh-prices.mjs tries posokanei_fetch.py first and falls back to the archive on failure', () => {
+test('refresh-prices.mjs tries posokanei_fetch.py first, then posokanei-raw branch, then the archive fallback', () => {
   const src = read('price-refresh/refresh/scripts/refresh-prices.mjs');
-  const direct = src.indexOf('posokanei_fetch.py'), fallback = src.indexOf('await newestSnapshotDay(');
-  assert.ok(direct > 0 && fallback > direct, 'direct fetch runs before archive fallback');
+  const direct = src.indexOf('posokanei_fetch.py'), raw = src.indexOf('posokanei-raw/posokanei-latest.json.gz'), fallback = src.indexOf('await newestSnapshotDay(');
+  assert.ok(direct > 0 && raw > direct && fallback > raw, 'order: direct fetch -> posokanei-raw -> archive');
   assert.match(src, /--evidence', 'https:\/\/posokanei\.gov\.gr\/'/);
   assert.match(src, /lastFetch: pkFetch/);
 });

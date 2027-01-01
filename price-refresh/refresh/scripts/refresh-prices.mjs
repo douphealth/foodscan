@@ -19,6 +19,7 @@
  *      previous estimates to keep does it still stop the run. e-katanalotis is a frozen historical file and is carried forward unchanged. */
 import fs from 'node:fs';
 import path from 'node:path';
+import zlib from 'node:zlib';
 import { spawnSync } from 'node:child_process';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
@@ -86,6 +87,29 @@ if (pkInput) {
     pkFetch = { date: today, status: blocked ? 'blocked' : 'failed', via: 'direct', reason: errLine.slice(0, 160) };
     log('posokanei direct fetch unavailable, falling back to archive:', errLine.slice(0, 160));
     fs.rmSync(pkFile, { force: true });
+  }
+}
+// 114.1: if direct fetch was blocked on a non-Greek cloud runner, check our own repo's `posokanei-raw` branch (fed from a Greek IP by posokanei-push-raw.mjs)
+if (!pkPick && !flag('skip-raw-pk')) {
+  const rawBase = arg('pk-raw-url') || `https://raw.githubusercontent.com/${process.env.GITHUB_REPOSITORY || 'douphealth/foodscan'}/posokanei-raw/posokanei-latest.json.gz`;
+  try {
+    const res = await fetch(rawBase, { headers: { 'User-Agent': UA }, redirect: 'follow', signal: AbortSignal.timeout(60000) });
+    if (res.ok) {
+      const buf = Buffer.from(await res.arrayBuffer());
+      const jsonText = (buf[0] === 0x1f && buf[1] === 0x8b ? zlib.gunzipSync(buf) : buf).toString('utf8');
+      const d = JSON.parse(jsonText), day = String(d?.date || '').slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(day) && Array.isArray(d?.products) && d.products.length >= 5000) {
+        fs.writeFileSync(pkFile, jsonText);
+        pkDirect = true;
+        pkPick = { day, ageDays: ageOfDay(day), stale: ageOfDay(day) > 3 };
+        pkFetch = { date: today, status: 'ok', via: 'posokanei-raw', products: d.products.length, snapshot: day, ...(pkFetch?.status === 'blocked' ? { directBlocked: true } : {}) };
+        log('posokanei from posokanei-raw branch:', day, d.products.length, 'products', pkPick.stale ? `(stale: ${pkPick.ageDays}d)` : '(fresh)');
+      }
+    } else {
+      log('posokanei-raw branch not available: HTTP', res.status);
+    }
+  } catch (e) {
+    log('posokanei-raw check skipped:', String(e).slice(0, 120));
   }
 }
 // 98.1: fallback to the third-party archive (can pause; take its newest snapshot of the last 45 days with its TRUE date)
