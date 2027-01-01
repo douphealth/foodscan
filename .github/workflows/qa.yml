@@ -1,15 +1,22 @@
 name: QA
 
-# Runs the FoodScan checks on every push and pull request: the real _worker.js against a fake Open Prices (worldwide prices, ranking, currency,
+# Runs the FoodScan checks on every pull request and on every push to main: the real _worker.js against a fake Open Prices (worldwide prices, ranking, currency,
 # outlier guard, dates), the client price core, the hand-computed Nutri-Score cases and the package consistency checks. No network, no secrets.
 on:
+  # Not on every push to a working branch: a release is uploaded in several parts, and each half-uploaded part failed here
+  # (29 red runs, 23 to 25 Dec 2026, none of them a fault of the finished release). Pull requests and main are checked as before.
   push:
-    branches: ['**']
+    branches: [main]
     paths-ignore: ['**.md']
   pull_request: {}
 
 permissions:
   contents: read
+
+# a newer commit of the same pull request replaces the run of the older one; runs on main are never cancelled
+concurrency:
+  group: qa-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
 
 jobs:
   qa:
