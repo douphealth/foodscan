@@ -65,3 +65,9 @@ test('refresh-prices.mjs tries posokanei_fetch.py first, then posokanei-raw bran
   assert.match(src, /--evidence', 'https:\/\/posokanei\.gov\.gr\/'/);
   assert.match(src, /lastFetch: pkFetch/);
 });
+
+test('fsRemoteJSON addresses remote price files by their signed SHA-256 (?v=) so stale edge caches never break a fresh publish', () => {
+  const src = read('src/worker/prices.js');
+  assert.match(src, /hash \? '\?v=' \+ hash\.slice\(0, 12\) : ''/);
+  assert.match(src, /get\(m\.base, want\)/);
+});

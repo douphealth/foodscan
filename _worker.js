@@ -4014,18 +4014,20 @@ function fsRemoteManifest(env) {
  *  takes one request out of every cold chain. Nothing about trust changes: the bytes are used only once the manifest has verified and
  *  lists exactly this file's SHA-256; a file the manifest does not list is dropped unread. */
 async function fsRemoteJSON(env, name, maxBytes = 4 * 1024 * 1024, ttl = 1800) {
-  const get = base => fetch(base + '/' + name, {signal:AbortSignal.timeout(1500), headers:{'Accept':'application/json'}, cf:{cacheEverything:true, cacheTtlByStatus:{'200-299':ttl, '404':60, '500-599':0}}});
+  const get = (base, hash = '') => fetch(base + '/' + name + (hash ? '?v=' + hash.slice(0, 12) : ''), {signal:AbortSignal.timeout(1500), headers:{'Accept':'application/json'}, cf:{cacheEverything:true, cacheTtlByStatus:{'200-299':ttl, '404':60, '500-599':0}}});
   const drop = task => { task?.then(r => r?.body?.cancel()).catch(() => {}); return null; };
   const base = fsV80Base(env), mTask = fsRemoteManifest(env);
   const early = base && String(env?.FOODSCAN_PRICE_DATA_PUBKEY || '').trim() && !fsRemoteManifestEntry?.ready && /^[a-z0-9][a-z0-9\-_/.]*\.json$/i.test(name) && !name.includes('..')
     ? get(base).catch(() => null) : null;
   const m = await mTask; if (!m) return drop(early);
   const want = m.files[name]; if (!want) return drop(early);
-  const res = (early && m.base === base ? await early : null) || await get(m.base);
-  if (!res.ok) { await res.body?.cancel(); return null; }
-  const buf = await fsLimitedBytes(res, maxBytes); if (!buf) return null; // 108.6: stops reading past maxBytes
-  if (fsHex(await crypto.subtle.digest('SHA-256', buf)) !== want) { fsRemoteState.mismatches++; return null; }
-  return JSON.parse(new TextDecoder().decode(buf));
+  const check = async r => { if (!r?.ok) { await r?.body?.cancel(); return {ok:false, mismatch:false}; } const b = await fsLimitedBytes(r, maxBytes); if (!b) return {ok:false, mismatch:false};
+    if (fsHex(await crypto.subtle.digest('SHA-256', b)) !== want) return {ok:false, mismatch:true}; return {ok:true, data:JSON.parse(new TextDecoder().decode(b))}; };
+  if (early && m.base === base) { const a = await check(await early); if (a.ok) return a.data; }
+  const b = await check(await get(m.base, want).catch(() => null));
+  if (b.ok) return b.data;
+  if (b.mismatch) fsRemoteState.mismatches++;
+  return null;
 }
 const FS_V80_TTL = 30 * 60 * 1000;
 const FS_EST_SHARDS = 64;
