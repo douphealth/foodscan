@@ -10,7 +10,7 @@ export default {
   products2: "Los nombres, marcas, ingredientes, alérgenos y valores nutricionales los escriben voluntarios que tienen el envase en la mano; Open Food Facts calcula con ellos la mayoría de las letras de Nutri-Score. FoodScan lee la ficha en directo cuando abres un producto. Extractos más pequeños de la exportación pública de diciembre de 2026 viajan con la aplicación, para la búsqueda, para las mejores opciones y para lugares sin conexión; el extracto de Grecia tiene su propia <0>nota de origen</0>.",
   products3: "Una ficha puede ser antigua, incompleta o errónea. Cuando sus números no cuadran entre sí, FoodScan lo dice. Fíate siempre del envase que tienes en la mano.",
   "photos-h": "Fotos de los envases",
-  photos: "De los colaboradores de Open Food Facts, con la <0>licencia Creative Commons Atribución-CompartirIgual (CC BY-SA)</0>. Los envases de la primera página se recortaron, se redujeron y se les quitó el fondo. Los nombres y logotipos de los envases son de sus propietarios.",
+  photos: "De los colaboradores de Open Food Facts, con la <0>licencia Creative Commons Atribución-CompartirIgual (CC BY-SA)</0>. Los envases de la primera página se recortaron, se redujeron, algunos se aclararon y se les quitó el fondo. Los nombres y logotipos de los envases son de sus propietarios.",
   "fresh-h": "Alimentos sin código de barras",
   fresh: "Los números de frutas, verduras, carnes, huevos y otros alimentos frescos son de <0>FoodData Central</0>, del Departamento de Agricultura de Estados Unidos (SR Legacy). La página de cada alimento enlaza con su ficha.",
   "prices-h": "Precios",

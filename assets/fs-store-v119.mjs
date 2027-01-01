@@ -14,7 +14,7 @@ export function me() { const v = read(KEYS.me); if (v) return cleanMe(v); return
 export function setMe(patch) { const v = cleanMe({ ...me(), ...patch }); write(KEYS.me, v); applyBig(); tell('me'); return v; }
 export function applyBig() { const on = me().big; on ? document.documentElement.dataset.big = '1' : delete document.documentElement.dataset.big; }
 /** Light, dark or the device's own. */
-export function applyTheme() { const t = settings().theme, r = document.documentElement; t === 'light' || t === 'dark' ? r.dataset.theme = t : delete r.dataset.theme; const dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches); document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0B140F' : '#F7F6EF'); }
+export function applyTheme() { const t = settings().theme, r = document.documentElement; t === 'light' || t === 'dark' ? r.dataset.theme = t : delete r.dataset.theme; const dark = t === 'dark' || (t !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches); document.querySelector('meta[name="theme-color"]')?.setAttribute('content', dark ? '#0B140F' : '#F7F9F7'); }
 /** Has this visitor told us anything yet? */
 export const knows = () => { const m = me(), p = profile(); return m.needs.length > 0 || p.avoids.length > 0 || p.diet !== 'none' || !!p.words?.length || Object.keys(m.own).length > 0; };
 

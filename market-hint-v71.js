@@ -1,3 +1,26 @@
+/* The home search box works while core.js is still downloading. Keep typed digits on the device.
+ * The application will validate this input with the same handler as a normal search. */
+(function () {
+  var form = document.querySelector('[data-boot-search]');
+  if (!form) return;
+  // Keep the opening screen in the appearance chosen in Me until the app takes over.
+  try {
+    var theme = JSON.parse(localStorage.getItem('fs13:settings') || '{}').theme;
+    if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+    if (JSON.parse(localStorage.getItem('foodscan:me:v1') || '{}').big) document.documentElement.dataset.big = '1';
+  } catch {}
+  form.addEventListener('submit', function (event) {
+    event.preventDefault();
+    form.dataset.pending = '1';
+    form.setAttribute('aria-busy', 'true');
+  });
+  form.addEventListener('input', function () {
+    delete form.dataset.pending;
+    form.removeAttribute('aria-busy');
+  });
+  form.querySelector('button').disabled = false;
+})();
+
 /* FoodScan 71 market hint (ported from 59.3; widened in 102). The edge adds <meta name="fs-country"> from the visitor's network country.
  * When it is absent (local preview, privacy relay, cached shell offline), the device time zone is the next, private signal:
  * an en-US phone set to Europe/Athens shops in Greece. Only fills the gap; never overrides the edge or a saved choice.

@@ -1,6 +1,12 @@
-# FoodScan 114.0.0: notes for the next change
+# FoodScan 115.0.0 maintenance notes
 
-What people get and the way back: `RELEASE-114.0.0.md`.
+See [115.0.0](RELEASE-115.0.0.md) for the UI changes, image sources, verification and rollback.
+
+- Keep the initial form in `index.html`, its translations in `src/worker/routes.js` and the interactive form in `assets/fs-home-v119.js` in sync. Search and camera entry must precede the examples at all text sizes.
+- `fs-grocery-v119.js` supplies generic food photos. Use `packImage` and `photo` for barcoded products. `packPhoto` accepts exact codes from the existing examples only.
+- Update versioned asset paths when replacing any image or font, and keep the offline entries in `sw.js` in sync. Regenerate the bundle and worker after source changes.
+
+## From 114.0.0
 
 - **Words of a label in other languages**: one file, `assets/fs-tongues-v119.mjs`. The server runs a copy: `node tools/sync-domain.mjs` first, then `node build.mjs --update-manifest`. Try a change on real lists with `tools/tongues-check.mjs`. A word that is harmless in one language counts as harmless in every language that was recognised on the label ("kyselina mléčná" is not milk).
 - **Pork, alcohol, own words** are wishes, not allergies: only a find is said. Never let them say "not in there".

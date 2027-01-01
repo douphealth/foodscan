@@ -360,11 +360,112 @@ function fsPageLanguage(accept) {
   for (const part of String(accept || "").slice(0, 200).split(",")) { const l = part.trim().slice(0, 2).toLowerCase(); if (["en", "el", "fr", "de", "es", "it"].includes(l)) return l; }
   return "en";
 }
-/* 111: the three short sentences that the page shows before its code runs, in the visitor's language: the same words as the first screen itself (fs-first), so nothing changes when it takes over. */
-var FS_BOOT = { el: ["Ποιο να πάρω;", "Εξαρτάται για ποιον είναι.", "Σκάναρε το δικό σου"], fr: ["Lequel prendre ?", "Tout dépend pour qui.", "Scanne le tien"], de: ["Welches soll ich nehmen?", "Es kommt darauf an, für wen.", "Deins scannen"], es: ["¿Cuál me llevo?", "Depende de para quién es.", "Escanea el tuyo"], it: ["Quale prendo?", "Dipende per chi è.", "Scansiona il tuo"] };
-function fsBootWords(html, lang) {
-  const w = FS_BOOT[lang]; if (!w || !html.includes('n-home--boot')) return html;
-  return html.replace("<h1>Which one should I take?</h1>", () => `<h1 lang="${lang}">${w[0]}</h1>`).replace('<p class="f-for">It depends who it is for.</p>', () => `<p class="f-for" lang="${lang}">${w[1]}</p>`).replace('href="#/scan">Scan yours</a>', () => `href="#/scan" lang="${lang}">${w[2]}</a>`);
+/* The page itself already holds the first screen: the sentence, the shelf with three packs, scan and search. The same words as fs-home and fs-first (qa/experience115.test.mjs compares them). */
+var FS_BOOT = {
+  "en": [
+    "Scan the barcode.",
+    "See which one to buy.",
+    "A grade from A to E, the sugar, the allergens and, where we have them, the prices.",
+    "Scan barcode",
+    "Or type a food",
+    "Free, no account.",
+    "Data: Open Food Facts",
+    "Best pick",
+    "Good",
+    "So-so",
+    "Rarely"
+  ],
+  "el": [
+    "Σκάναρε το barcode.",
+    "Δες ποιο να πάρεις.",
+    "Βαθμός από A έως E, ζάχαρη, αλλεργιογόνα και, όπου υπάρχουν, τιμές.",
+    "Σάρωση barcode",
+    "Ή γράψε ένα τρόφιμο",
+    "Δωρεάν, χωρίς εγγραφή.",
+    "Στοιχεία: Open Food Facts",
+    "Πάρε αυτό",
+    "Καλό",
+    "Μέτριο",
+    "Σπάνια"
+  ],
+  "fr": [
+    "Scanne le code-barres.",
+    "Vois lequel prendre.",
+    "Une note de A à E, le sucre, les allergènes et, quand on les a, les prix.",
+    "Scanner un produit",
+    "Ou écris un aliment",
+    "Gratuit, sans compte.",
+    "Données : Open Food Facts",
+    "Prends ça",
+    "Bon",
+    "Moyen",
+    "Rarement"
+  ],
+  "de": [
+    "Barcode scannen.",
+    "Sehen, was besser ist.",
+    "Note von A bis E, Zucker, Allergene und, soweit vorhanden, Preise.",
+    "Barcode scannen",
+    "Oder Produkt eintippen",
+    "Kostenlos, ohne Konto.",
+    "Daten: Open Food Facts",
+    "Nimm das",
+    "Gut",
+    "Mittel",
+    "Selten"
+  ],
+  "es": [
+    "Escanea el código.",
+    "Mira cuál llevarte.",
+    "Una nota de A a E, el azúcar, los alérgenos y, si los tenemos, los precios.",
+    "Escanear código",
+    "O escribe un alimento",
+    "Gratis, sin cuenta.",
+    "Datos: Open Food Facts",
+    "Llévate este",
+    "Bueno",
+    "Regular",
+    "Rara vez"
+  ],
+  "it": [
+    "Scansiona il codice.",
+    "Scopri quale prendere.",
+    "Un voto da A a E, lo zucchero, gli allergeni e, dove ci sono, i prezzi.",
+    "Scansiona codice",
+    "O scrivi un alimento",
+    "Gratis, senza account.",
+    "Dati: Open Food Facts",
+    "Prendi questo",
+    "Buono",
+    "Così così",
+    "Di rado"
+  ]
+};
+/* code, name, brand, letter, width, height: the three packs of assets/fs-local-v119.mjs, the best one first */
+var FS_SHELF = {
+  US: [["0038000214141","Frosted Mini-Wheats","Kellogg’s","B",245,333],["0016000170032","Cheerios","General Mills","C",206,334],["0041192102110","Raisin Bran","Kellogg’s","D",239,340]],
+  GB: [["7613287152183","Shreddies","Nestlé","B",213,340],["5010029226133","Alpen Original","Weetabix","C",251,340],["5059319030517","Corn Flakes","Kellogg’s","D",260,333]],
+  DE: [["20159917","Corn Flakes","Crownfield","A",252,340],["4056489296805","Bio Crunchy Müsli","Crownfield","C",192,340],["5053827101424","Smacks","Kellogg’s","D",186,333]],
+  FR: [["7613287514325","Fitness","Nestlé","A",211,332],["3168930010265","Cruesli noix","Quaker","B",252,317],["3159470000120","Corn Flakes","Kellogg’s","D",224,340]],
+  ES: [["20621469","Special Flakes","Crownfield","A",260,339],["3168930010265","Cruesli","Quaker","B",252,317],["8410188012092","Corn Flakes","Kellogg’s","D",195,340]],
+  IT: [["5900020043481","Fitness Protein","Nestlé","A",238,340],["4056489296805","Bio Crunchy Müsli","Crownfield","C",192,340],["8010265640202","Corn Flakes","Kellogg’s","D",260,332]],
+  GR: [["5201024865353","Τραγανές Μπουκιές","Quaker","A",186,340],["5900020043481","Fitness Protein","Nestlé","A",238,340],["5201049840168","Cocoa Bites","Χαΐτογλου","E",242,340]]
+};
+var FS_LARGE = ['5201024865353', '5900020043481', '5201049840168'];
+var FS_NEAR = { CA: 'US', MX: 'US', PR: 'US', IE: 'GB', AU: 'GB', NZ: 'GB', MT: 'GB', CY: 'GR', AT: 'DE', CH: 'DE', LI: 'DE', LU: 'FR', BE: 'FR', MC: 'FR', PT: 'ES', AD: 'ES', SM: 'IT', ...Object.fromEntries('NL PL DK SE FI CZ SK HU SI HR RO BG RS EE LV LT'.split(' ').map(c => [c, 'DE'])) }, FS_TONGUE = { el: 'GR', de: 'DE', fr: 'FR', es: 'ES', it: 'IT' };
+function fsShelf(country, lang) {
+  const c = String(country || "").toUpperCase(), words = FS_BOOT[lang] || FS_BOOT.en;
+  const place = Object.hasOwn(FS_SHELF, c) ? c : FS_NEAR[c] || FS_TONGUE[lang] || (c ? "GB" : "US");
+  return FS_SHELF[place].map(([code, name, brand, grade, w, h], i) => `<a class="f-pack${i ? "" : " is-best"}" href="#/p/${code}"><span class="f-pic"><picture>${FS_LARGE.includes(code) ? `<source media="(min-width:720px)" srcset="/assets/packs/${code}-l.webp">` : ""}<img src="/assets/packs/${code}.webp?v=1150" alt="" width="${w}" height="${h}" decoding="async" fetchpriority="high"></picture></span><span class="f-tag"><span class="n-g n-g-${grade}">${grade}</span><b>${escapeHTML(words[i ? { A: 8, B: 8, C: 9 }[grade] || 10 : 7])}</b></span><span class="sr">${escapeHTML(name)}, ${escapeHTML(brand)}, Nutri-Score ${grade}</span></a>`).join("");
+}
+function fsBootWords(html, lang, country) {
+  if (!html.includes('n-home--boot')) return html;
+  const words = FS_BOOT[lang] || FS_BOOT.en;
+  if (lang === "el") html = html.replace('<!--fs-font-->', '<link rel="preload" href="/assets/commissioner-v1/commissioner-greek.woff2" as="font" type="font/woff2" crossorigin>');
+  return html.replace('class="n-home n-home--boot"', () => `class="n-home n-home--boot" lang="${lang}"`)
+    .replace(/<!--shelf-->[\s\S]*?<!--\/shelf-->/, () => fsShelf(country, lang))
+    .replace(/(id="boot-q" type="search" placeholder=")[^"]*"/, (_, x) => `${x}${escapeHTML(words[4])}"`)
+    .replace(/<span data-boot="(\d+)">[^<]*<\/span>/g, (_, i) => `<span>${escapeHTML(words[i])}</span>`);
 }
 async function secureHtml(html, url, env, status = 200, extra = {}, country = "", accept = "") {
   const scripts = [...html.matchAll(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/g)];
@@ -377,7 +478,7 @@ async function secureHtml(html, url, env, status = 200, extra = {}, country = ""
   // 111: the page asks for the visitor's sentences together with its code, not after it. The page names the files in a note (tools/bundle.mjs); the
   // browser's first language that FoodScan has decides, as in the app itself. English needs no file.
   html = html.replace(/<!--fs-lang (\/assets\/b-[0-9a-f]+\/l-)\*\.js-->/, (_, at) => { const l = fsPageLanguage(accept); return l === "en" ? "" : `<link rel="modulepreload" href="${at}${l}.js">`; });
-  html = fsBootWords(html, fsPageLanguage(accept));
+  html = fsBootWords(html, fsPageLanguage(accept), country);
   const where = String(country || "").toUpperCase();
   if (/^[A-Z]{2}$/.test(where)) html = html.replace("</head>", `<meta name="fs-country" content="${where}">
 </head>`);

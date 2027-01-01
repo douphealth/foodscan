@@ -6,7 +6,7 @@ Live: https://food-scan.gearuptofit.com/
 **Data:** Product data from [Open Food Facts](https://world.openfoodfacts.org), made available under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/). Product photos by its contributors, [CC BY-SA](https://creativecommons.org/licenses/by-sa/3.0/).
 Fresh foods: [FoodData Central](https://fdc.nal.usda.gov/) of the U.S. Department of Agriculture. Prices: [Open Prices](https://prices.openfoodfacts.org/) (ODbL) and, for Greece, the public sources listed under "Prices". Everything with links: [`credits/index.html`](credits/index.html), on the site at `/credits/`.
 
-**This branch is FoodScan 114.0.0 (see [`NOTES-DAILY.md`](NOTES-DAILY.md), [`RELEASE-114.0.0.md`](RELEASE-114.0.0.md), [`RELEASE-113.1.0.md`](RELEASE-113.1.0.md) and [`RELEASE-113.0.0.md`](RELEASE-113.0.0.md); the notes of every earlier release are the other `RELEASE-*.md` files in this folder; the paragraphs below describe the Greek price sources of 80), ready for Cloudflare Pages: the repository root IS the site** (`index.html`, `_worker.js`, `_routes.json`, `_headers` at the root; no build step). It is the exact content of `FoodScan-80.0.0-Claude-Complete-Prices-Cloudflare-Pages.zip`, plus the price-refresh job below.
+**FoodScan 115.0.0** runs on Cloudflare Pages directly from the repository root. See the [maintenance notes](NOTES-DAILY.md) and the [115.0.0](RELEASE-115.0.0.md), [114.0.0](RELEASE-114.0.0.md) and [113.1.0](RELEASE-113.1.0.md) release notes. The price sources below include the original version 80 setup and the refresh job.
 
 ## Setup
 [`SETUP.md`](SETUP.md): the optional D1 databases and the web price search (two secrets) in a few clicks.

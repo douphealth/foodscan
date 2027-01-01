@@ -12,11 +12,22 @@ const ROWS = {
 };
 /* width and height of each picture, so that nothing moves when it arrives */
 const SIZE = {'20159917':[252,340],'20621469':[260,339],'0016000170032':[206,334],'0038000214141':[245,333],'0041192102110':[239,340],'3159470000120':[224,340],'3168930010265':[252,317],'4056489296805':[192,340],'5010029226133':[251,340],'5053827101424':[186,333],'5059319030517':[260,333],'5201024865353':[186,340],'5201049840168':[242,340],'5900020043481':[238,340],'7613287152183':[213,340],'7613287514325':[211,332],'8010265640202':[260,332],'8410188012092':[195,340]};
+/* a second file, twice as large, for a computer's screen */
+const LARGE = new Set(['5201024865353', '5900020043481', '5201049840168']);
+/* Four real foods to try, two that surprise. Letters as Open Food Facts reports them (read 23 Dec 2026); the food's own screen always reads the live record. */
+export const TRY = [
+  { barcode: '3017620422003', pic: '/assets/packs/try-3017620422003.webp?v=1150', name: 'Nutella', brand: 'Ferrero', grade: 'E',},
+  { barcode: '5449000000439', pic: '/assets/packs/try-5449000000439.webp?v=1150', name: 'Coca-Cola', brand: 'Coca-Cola', grade: 'E',},
+  { barcode: '8076800195057', pic: '/assets/packs/try-8076800195057.webp', name: 'Spaghetti', brand: 'Barilla', grade: 'A',},
+  { barcode: '5000157024671', pic: '/assets/packs/try-5000157024671.webp?v=1150', name: 'Baked Beans', brand: 'Heinz', grade: 'A',}
+];
+const photos = new Map(TRY.map(p => [p.barcode, p.pic]));
+export const packPhoto = code => typeof code === 'string' && Object.hasOwn(SIZE, code) ? `/assets/packs/${code}.webp?v=1150` : photos.get(code) || '';
 /* Places without their own three see the nearest ones (113: on the continent the three of Germany, which Lidl and Kellogg’s sell there too); when the country is not known, the language decides. */
 const NEAR = { CA: 'US', MX: 'US', PR: 'US', IE: 'GB', AU: 'GB', NZ: 'GB', MT: 'GB', CY: 'GR', AT: 'DE', CH: 'DE', LI: 'DE', LU: 'FR', BE: 'FR', MC: 'FR', PT: 'ES', AD: 'ES', SM: 'IT', ...Object.fromEntries('NL PL DK SE FI CZ SK HU SI HR RO BG RS EE LV LT'.split(' ').map(c => [c, 'DE'])) }, BY_LANG = { el: 'GR', de: 'DE', fr: 'FR', es: 'ES', it: 'IT' };
 export function placeOf(country = '', lang = 'en') { const c = String(country || '').toUpperCase(); return ROWS[c] ? c : NEAR[c] || BY_LANG[lang] || (c ? 'GB' : 'US'); }
 export function localShelf(country, lang) {
   return ROWS[placeOf(country, lang)].map(([barcode, name, brand, grade, score, [sugars, salt, saturatedFat, protein, fiber, kcal]]) => ({ grade, score, held: false, family: 'cereal', doubts: [],
-    product: { barcode, name, brand, basis: 'g', categories: [], nutrition: { sugars, salt, saturatedFat, protein, fiber, kcal } }, image: `/assets/packs/${barcode}.webp?v=1121`, size: SIZE[barcode] }));
+    product: { barcode, name, brand, basis: 'g', categories: [], nutrition: { sugars, salt, saturatedFat, protein, fiber, kcal } }, image: packPhoto(barcode), large: LARGE.has(barcode) ? `/assets/packs/${barcode}-l.webp` : '', size: SIZE[barcode] }));
 }
 export const PLACES = Object.keys(ROWS);

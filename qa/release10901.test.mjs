@@ -116,5 +116,5 @@ test('109.0.1: the product page dates a saved copy; adding a food is described a
   const p = read(`assets/fs-product-${gen}.js`), day = read(`assets/fs-day-${gen}.js`), words = read(`assets/fs-words-${gen}.mjs`);
   assert.match(p, /Saved copy \(\{date\}\): the food database did not answer\./); assert.match(p, /data-asof/); assert.match(p, /catalogueSnapshot\?\.exportedAt \|\| p\.fetchedAt/);
   for (const t of [day, words]) assert.doesNotMatch(t, /One tap is enough|Ένα πάτημα φτάνει|Un geste suffit|Einmal tippen reicht|Basta un to/);
-  assert.match(day, /tap it, then pick the amount\.', 'Βάλε το πρώτο που έφαγες: πάτα το και μετά διάλεξε ποσότητα\.'/);
+  assert.match(day, /Pick a food, then choose the amount\.', 'Διάλεξε τρόφιμο και ποσότητα\.'/);
 });

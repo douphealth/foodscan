@@ -1,12 +1,12 @@
 <!doctype html>
-<html lang="en" data-foodscan-version="114.0.0">
+<html lang="en" data-foodscan-version="115.0.0">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>FoodScan · Food grades you can actually trust</title>
 <meta name="description" content="Scan supported food barcodes, read source-reported nutrition grades, check ingredients and compare possible alternatives. Saved foods work offline. No account required.">
 <meta name="robots" content="index, follow, max-image-preview:large">
-<meta name="theme-color" content="#F7F6EF">
+<meta name="theme-color" content="#F7F9F7">
 <meta name="color-scheme" content="light dark">
 <meta name="application-name" content="FoodScan">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -15,6 +15,7 @@
 <link rel="canonical" href="https://food-scan.gearuptofit.com/">
 <link rel="preconnect" href="https://images.openfoodfacts.org" crossorigin>
 <link rel="dns-prefetch" href="https://world.openfoodfacts.org">
+<link rel="preload" href="/assets/commissioner-v1/commissioner-latin.woff2" as="font" type="font/woff2" crossorigin><!--fs-font-->
 <link rel="icon" href="/icon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/icon-192.png">
 <link rel="manifest" href="/manifest.webmanifest">
@@ -31,12 +32,20 @@
 <meta name="twitter:description" content="Scan supported food barcodes, read source-reported nutrition grades, check ingredients and compare possible alternatives. Saved foods work offline. No account required.">
 <meta name="twitter:image" content="https://food-scan.gearuptofit.com/og.png">
 <script type="application/ld+json">{"@context":"https://schema.org","@type":"WebApplication","name":"FoodScan","url":"https://food-scan.gearuptofit.com/","applicationCategory":"HealthApplication","operatingSystem":"Any","description":"Scan supported food barcodes, read source-reported nutrition grades, check ingredients and compare possible alternatives. Saved foods work offline. No account required.","offers":{"@type":"Offer","price":"0","priceCurrency":"USD"},"isAccessibleForFree":true}</script>
-<link rel="stylesheet" href="/assets/b-1dbe05be33/fs-v119.css">
-<link rel="modulepreload" href="/assets/b-1dbe05be33/core.js"><!--fs-lang /assets/b-1dbe05be33/l-*.js-->
+<link rel="stylesheet" href="/assets/b-298dd2a76d/fs-v119.css">
+<link rel="modulepreload" href="/assets/b-298dd2a76d/core.js"><!--fs-lang /assets/b-298dd2a76d/l-*.js-->
 </head>
 <body>
-<div id="app"><!--boot--><div class="n-home n-home--boot"><div class="f-wrap"><section class="f-first"><div class="f-ask"><h1>Which one should I take?</h1><p class="f-for">It depends who it is for.</p><div class="f-chips"></div></div><div class="f-shelf"><i class="f-edge" aria-hidden="true"></i></div><div class="f-ans"></div><a class="n-btn n-btn--main f-go" href="#/scan">Scan yours</a></section></div><p>Food grades you can actually trust. Look up supported food barcodes, examine source-reported nutrition and ingredients, and compare possible alternatives. Incomplete or inconsistent data is identified; ingredient checks are not allergy clearance. Saved records can be used offline.</p><ul><li>Source-reported grades, with eligible calculated estimates labelled separately</li><li>What a food holds, in sugar cubes, salt and saturated fat, next to a better choice</li><li>One shopping list for packages and fresh food</li><li>Allergen cross-check and data-error guard</li><li>No account; your list, your day and your rules are stored on your device</li></ul><p><a href="/demo/">Explore the example tour</a> · <a href="/how/">Read the method and limitations</a> · <a href="/credits/">Where the data comes from</a></p><p><a href="https://gearuptofit.com/nutrition/free-food-scanner-app/">Free Food Scanner App Guide</a> · <a href="https://gearuptofit.com/nutrition/is-nutella-healthy/">Is Nutella Healthy?</a> · <a href="https://gearuptofit.com/fitness-and-health-calculators/health-and-fitness-calculators/">Health &amp; Macro Calculators</a> · <a href="https://gearuptofit.com/fitness-plan/">Free 8-Week Fitness Plan</a> · <a href="https://gearuptofit.com/">GearUpToFit.com</a></p></div><!--/boot--></div>
+<div id="app"><!--boot--><div class="n-home n-home--boot">
+<header class="n-top"><a class="n-brand" href="#/"><img src="/assets/market-v1/mark.svg" width="38" height="38" alt=""><b>Food<span>Scan</span></b></a></header>
+<section class="welcome">
+<div class="welcome-text"><h1><span data-boot="0">Scan the barcode.</span> <span data-boot="1">See which one to buy.</span></h1><p><span data-boot="2">A grade from A to E, the sugar, the allergens and, where we have them, the prices.</span></p></div>
+<div class="f-shelf"><!--shelf--><a class="f-pack is-best" href="#/p/0038000214141"><span class="f-pic"><picture><img src="/assets/packs/0038000214141.webp?v=1150" alt="" width="245" height="333" decoding="async" fetchpriority="high"></picture></span><span class="f-tag"><span class="n-g n-g-B">B</span><b>Best pick</b></span><span class="sr">Frosted Mini-Wheats, Kellogg’s, Nutri-Score B</span></a><a class="f-pack" href="#/p/0016000170032"><span class="f-pic"><picture><img src="/assets/packs/0016000170032.webp?v=1150" alt="" width="206" height="334" decoding="async" fetchpriority="high"></picture></span><span class="f-tag"><span class="n-g n-g-C">C</span><b>So-so</b></span><span class="sr">Cheerios, General Mills, Nutri-Score C</span></a><a class="f-pack" href="#/p/0041192102110"><span class="f-pic"><picture><img src="/assets/packs/0041192102110.webp?v=1150" alt="" width="239" height="340" decoding="async" fetchpriority="high"></picture></span><span class="f-tag"><span class="n-g n-g-D">D</span><b>Rarely</b></span><span class="sr">Raisin Bran, Kellogg’s, Nutri-Score D</span></a><!--/shelf--></div>
+<div class="welcome-actions"><a class="n-btn n-btn--main" href="#/scan"><svg class="i i-scan " viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M4 12h16"/></svg><span data-boot="3">Scan barcode</span></a><form class="n-find" role="search" data-boot-search><label class="sr" id="boot-label" for="boot-q"><span data-boot="4">Or type a food</span></label><svg class="i i-search " viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input id="boot-q" type="search" placeholder="Or type a food" autocomplete="off" enterkeyhint="search"><button class="n-find__b" aria-labelledby="boot-label" disabled><svg class="i i-arrow" viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></button></form></div>
+<p class="welcome-trust"><svg class="i i-shield " viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><span data-boot="5">Free, no account.</span> <a href="/credits/"><span data-boot="6">Data: Open Food Facts</span></a></p>
+</section>
+<noscript><div class="boot-about" lang="en"><p>Food grades you can actually trust. Look up supported food barcodes, examine source-reported nutrition and ingredients, and compare possible alternatives. Incomplete or inconsistent data is identified; ingredient checks are not allergy clearance. Saved records can be used offline.</p><ul><li>Source-reported grades, with eligible calculated estimates labelled separately</li><li>What a food holds, in sugar cubes, salt and saturated fat, next to a better choice</li><li>One shopping list for packages and fresh food</li><li>Allergen cross-check and data-error guard</li><li>No account; your list, your day and your rules are stored on your device</li></ul><p><a href="/demo/">Explore the example tour</a> · <a href="/how/">Read the method and limitations</a> · <a href="/credits/">Where the data comes from</a></p><p><a href="https://gearuptofit.com/nutrition/free-food-scanner-app/">Free Food Scanner App Guide</a> · <a href="https://gearuptofit.com/nutrition/is-nutella-healthy/">Is Nutella Healthy?</a> · <a href="https://gearuptofit.com/fitness-and-health-calculators/health-and-fitness-calculators/">Health &amp; Macro Calculators</a> · <a href="https://gearuptofit.com/fitness-plan/">Free 8-Week Fitness Plan</a> · <a href="https://gearuptofit.com/">GearUpToFit.com</a></p></div></noscript></div><!--/boot--></div>
 <noscript><p class="noscript">FoodScan needs JavaScript to scan barcodes and show your results. Please enable it and reload.</p></noscript>
-<script src="/market-hint-v71.js"></script><script type="module" src="/assets/b-1dbe05be33/core.js"></script>
+<script src="/market-hint-v71.js"></script><script type="module" src="/assets/b-298dd2a76d/core.js"></script>
 </body>
 </html>

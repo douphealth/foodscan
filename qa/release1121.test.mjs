@@ -63,7 +63,7 @@ test('the first shelf is the one of the country chosen under Me; automatic and a
 /** width and height out of a webp file */
 const size = b => { const k = b.toString('latin1', 12, 16); if (k === 'VP8X') return [1 + b.readUIntLE(24, 3), 1 + b.readUIntLE(27, 3)]; if (k === 'VP8 ') return [b.readUInt16LE(26) & 0x3fff, b.readUInt16LE(28) & 0x3fff]; const v = b.readUInt32LE(21); return [1 + (v & 0x3fff), 1 + ((v >> 14) & 0x3fff)]; };
 test('packs: the size kept for each picture is its real size, and changed pictures have a new address', async () => {
-  const L = await load('assets/fs-local-v119.mjs'); for (const c of L.PLACES) for (const x of L.localShelf(c, 'en')) { const f = x.image.split('?')[0]; assert.match(x.image, /\?v=1121$/); assert.deepEqual(size(fs.readFileSync(path.join(ROOT, f))), x.size, f); }
+  const L = await load('assets/fs-local-v119.mjs'); for (const c of L.PLACES) for (const x of L.localShelf(c, 'en')) { const f = x.image.split('?')[0]; assert.match(x.image, /\?v=1150$/); assert.deepEqual(size(fs.readFileSync(path.join(ROOT, f))), x.size, f); if (x.large) { const [w, t] = size(fs.readFileSync(path.join(ROOT, x.large))); assert.ok(t >= 600 && Math.abs(w / t - x.size[0] / x.size[1]) < .01, x.large + ': the same picture, larger'); } }
 });
 test('names that end in a clipped line have room for the tails of p, g and y', () => {
   // every rule that clips text over a few lines, or on one line, has its room below, taken back by the margin
@@ -78,10 +78,10 @@ test('credits: a page of its own without app script, linked from the first page 
   assert.match(h, /Product data from <a href="https:\/\/world\.openfoodfacts\.org">Open Food Facts<\/a>, made available under the <a href="https:\/\/opendatacommons\.org\/licenses\/odbl\/1-0\/">Open Database License \(ODbL\)<\/a>\./);
   for (const u of ['fdc.nal.usda.gov', 'prices.openfoodfacts.org', 'posokanei.gov.gr', 'e-katanalotis.gov.gr', 'bazaar-online.gr', 'lidl.gr', 'efsa.europa.eu', 'creativecommons.org/licenses/by-sa']) assert.ok(h.includes(u), u);
   for (const m of h.matchAll(/href="\/([^"#?]*)"/g)) assert.ok(m[1] === '' || fs.existsSync(path.join(ROOT, m[1])), m[1]);
-  const boot = i.slice(i.indexOf('<!--boot-->'), i.indexOf('<!--/boot-->')); assert.match(boot, /<a href="\/credits\/">Where the data comes from<\/a>/); assert.ok(!/<noscript>[\s\S]*credits/.test(i), 'not only in noscript');
+  const boot = i.slice(i.indexOf('<!--boot-->'), i.indexOf('<!--/boot-->')); assert.match(boot, /<a href="\/credits\/">Where the data comes from<\/a>/); assert.match(boot.split('<noscript>')[0], /<a href="\/credits\/"><span data-boot="6">Data: Open Food Facts<\/span><\/a>/, 'visible before the application starts');
   assert.match(read('sitemap-pages.xml'), /food-scan\.gearuptofit\.com\/credits\//);
 });
 test('README: the data source near the top, three releases named', () => {
   const r = read('README.md'), top = r.slice(0, 1400); assert.match(top, /Product data from \[Open Food Facts\]\(https:\/\/world\.openfoodfacts\.org\), made available under the \[Open Database License \(ODbL\)\]\(https:\/\/opendatacommons\.org\/licenses\/odbl\/1-0\/\)/);
-  assert.deepEqual([...new Set([...r.slice(0, 2600).matchAll(/\]\((RELEASE-[\d.]+\.md)\)/g)].map(m => m[1]))], ['RELEASE-114.0.0.md', 'RELEASE-113.1.0.md', 'RELEASE-113.0.0.md']); for (const f of ['RELEASE-112.0.1.md', 'credits/index.html']) assert.ok(fs.existsSync(path.join(ROOT, f)), f);
+  assert.deepEqual([...new Set([...r.slice(0, 2600).matchAll(/\]\((RELEASE-[\d.]+\.md)\)/g)].map(m => m[1]))], ['RELEASE-115.0.0.md', 'RELEASE-114.0.0.md', 'RELEASE-113.1.0.md']); for (const f of ['RELEASE-112.0.1.md', 'credits/index.html']) assert.ok(fs.existsSync(path.join(ROOT, f)), f);
 });

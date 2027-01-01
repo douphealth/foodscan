@@ -7,10 +7,10 @@ import { detectMarket, setMarket, marketName, marketFlag, marketsSorted } from '
 const I18N = {
   el: {
     skip:'Μετάβαση στις συγκρίσεις',navHome:'Αρχική',navDay:'Η μέρα μου',navSearch:'Αναζήτηση',navChoices:'Λίστα',navPrices:'Τιμές',navMe:'Εγώ',logoSuffix:'/ Τιμές',brandFoot:'FoodScan Τιμές',nutrition:'Διατροφή',scan:'Σάρωση',saved:'Αποθηκευμένα',scanFood:'Σάρωση',eyebrow:'ΠΡΑΓΜΑΤΙΚΑ ΔΕΔΟΜΕΝΑ · ΗΜΕΡΟΜΗΝΙΕΣ · ΕΛΛΑΔΑ',
-    hero:'Τρώτε καλύτερα.<br><em>Ξοδεύετε λιγότερα.</em>',intro:'Σαρώστε ένα προϊόν και συγκρίνετε καταγεγραμμένες τιμές σε ελληνικά καταστήματα, με πηγή και ημερομηνία. Χωρίς επινοημένες τιμές.',
+    hero:'Τιμές ανά<br><em>κατάστημα.</em>',intro:'Γράψε το barcode για να δεις τιμές στην Ελλάδα, με πηγή και ημερομηνία.',
     barcode:'Ταύτιση barcode',verified:'Πηγές και ημερομηνίες',basket:'Έξυπνο καλάθι',clarity:'Κάθε τιμή έχει ιστορία.',claritySub:'Πού · Πότε · Με ποιους όρους',
     compare:'Σύγκριση τιμών',myBasket:'Το καλάθι μου',private:'Το καλάθι και οι σημειώσεις μένουν στη συσκευή σας',
-    findCode:'Πληκτρολογήστε το barcode του προϊόντος',search:'Εύρεση τιμών',searchHelp:'Χρησιμοποιήστε το barcode της συσκευασίας ή',openScanner:'σαρώστε το στο FoodScan',
+    findCode:'Barcode προϊόντος',search:'Εύρεση τιμών',searchHelp:'Γράψε τους αριθμούς της συσκευασίας ή',openScanner:'σκάναρε το προϊόν',
     scope:'Περιοχή αναζήτησης',scopeHelp:'Αρχικά όλη η Ελλάδα· κοντινά καταστήματα μόνο με άδειά σας.',nearby:'Κοντά μου',allGreece:'Όλη η Ελλάδα',
     ready:'Η επόμενη σάρωση μπορεί να σας εξοικονομήσει χρήματα.',readySub:'Εισαγάγετε έγκυρο barcode για διαθέσιμες καταγραφές τιμών και σύγκριση καταστημάτων.',
     notes:'Οι δικές μου τιμές',notesCaveat:'Ιδιωτικές καταγραφές που εισάγατε εσείς, όχι επαληθευμένες τιμές καταστημάτων.',noteEntry:'Αποθήκευση τιμής που είδα σε κατάστημα',notePrivacy:'Αποθηκεύεται μόνο στη συσκευή σας και δεν παρουσιάζεται ως επαληθευμένη τιμή.',
@@ -98,6 +98,12 @@ const safeCode=s=>/^(?:\d{8}|\d{12}|\d{13}|\d{14})$/.test(String(s))&&!/^0+$/.te
 function validGTIN(s){let n=0;for(let i=s.length-2,w=3;i>=0;i--,w=4-w)n+=Number(s[i])*w;return (10-n%10)%10===Number(s.at(-1));}
 function loadStorage(key){try{const v=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(v)?v:[];}catch{return [];}}
 function saveStorage(key,obj){try{localStorage.setItem(key,JSON.stringify(obj));return true;}catch{return false;}}
+// Carry the appearance selected in Me across the separate price document.
+try {
+  const theme = JSON.parse(localStorage.getItem('fs13:settings') || '{}').theme;
+  if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
+  if (JSON.parse(localStorage.getItem('foodscan:me:v1') || '{}').big) document.documentElement.dataset.big = '1';
+} catch {}
 const state={lang:(()=>{try{const v=JSON.parse(localStorage.getItem('fs13:settings')||'{}').language;if(['en','el','fr','de','es','it'].includes(v))return v;}catch{}const c=String(navigator.language||'').slice(0,2).toLowerCase();return ['el','fr','de','es','it'].includes(c)?c:'en';})(),code:'',name:'',data:null,near:null,basket:loadStorage(BASKET_STORAGE).filter(x=>safeCode(x.barcode)&&Number.isInteger(x.quantity)&&x.quantity>=1&&x.quantity<=99).slice(0,20),notes:loadStorage(NOTES_STORAGE).filter(x=>safeCode(x.barcode)&&Object.hasOwn(STORES,x.store)&&typeof x.price==='number'&&x.price>0).slice(-300),pricing:new Map(),loading:false,basketLoading:false};
 Object.assign(EN,{webWait:'Checking shops online… this can take up to a minute; the prices appear here by themselves.',suspectTag:'Unusual price',suspectHelp:m=>m?`Far from what other stores recorded (typical ${m}). Shown, never ranked or counted.`:'Far from what other stores recorded. Shown, never ranked or counted.',otherCurrencyTag:'Other currency',addPriceExt:'Add or see prices on Open Prices',
   marketLabel:'Country for prices',marketAuto:'Automatic (where you are)',typicalTitle:'Typical price',typicalSub:(n,m)=>`Median of ${n} stores' recorded prices${m>1?` at ${m} chains`:''} · last 90 days`});
@@ -105,9 +111,9 @@ Object.assign(I18N.el,{webWait:'Έλεγχος καταστημάτων online�
   marketLabel:'Χώρα για τις τιμές',marketAuto:'Αυτόματα (όπου βρίσκεστε)',typicalTitle:'Τυπική τιμή',typicalSub:(n,m)=>`Διάμεσος των τιμών ${n} καταστημάτων${m>1?` σε ${m} αλυσίδες`:''} · τελευταίες 90 ημέρες`});
 /* 83: outside Greece the page speaks about the shopper's own country. Greece keeps its original wording unchanged. */
 const marketText={
-  en:c=>({eyebrow:`REAL DATA · REAL DATES · ${c.toUpperCase()}`,intro:`Scan a product and compare dated price observations at supermarkets in ${c}. No imaginary discounts, no made-up supermarket prices.`,all:`All of ${c}`,scopeHelp:'Country-wide evidence by default; nearby only with your permission.',
+  en:c=>({eyebrow:`REAL DATA · REAL DATES · ${c.toUpperCase()}`,intro:`Enter a barcode to check recorded prices in ${c}, with sources and dates.`,all:`All of ${c}`,scopeHelp:'Country-wide evidence by default; nearby only with your permission.',
     footer:'Recorded prices: Open Prices (community receipts and shelf photos from Open Food Facts contributors, ODbL). Every price keeps the currency and country it was recorded in; none is estimated or converted. A price far from what other stores recorded is flagged. Confirm shelf prices, discounts and availability before purchasing.',chainsHead:'Chains with a recorded price',elsewhereTitle:`Prices outside ${c}`,elsewhereSub:`The same barcode observed in other countries, in their own currency. Reference only, not prices in ${c}.`,priceEyebrow:`PRICE IN ${c.toUpperCase()}`,nearScope:'Nearby (25 km)'}),
-  el:c=>({eyebrow:`ΠΡΑΓΜΑΤΙΚΑ ΔΕΔΟΜΕΝΑ · ΗΜΕΡΟΜΗΝΙΕΣ · ${c.toUpperCase()}`,intro:`Σαρώστε ένα προϊόν και συγκρίνετε καταγεγραμμένες τιμές σε σούπερ μάρκετ (${c}), με πηγή και ημερομηνία. Χωρίς επινοημένες τιμές.`,all:`Όλη η χώρα (${c})`,scopeHelp:'Αρχικά όλη η χώρα· κοντινά καταστήματα μόνο με άδειά σας.',
+  el:c=>({eyebrow:`ΠΡΑΓΜΑΤΙΚΑ ΔΕΔΟΜΕΝΑ · ΗΜΕΡΟΜΗΝΙΕΣ · ${c.toUpperCase()}`,intro:`Γράψε το barcode για να δεις τιμές σε σούπερ μάρκετ (${c}), με πηγή και ημερομηνία.`,all:`Όλη η χώρα (${c})`,scopeHelp:'Αρχικά όλη η χώρα· κοντινά καταστήματα μόνο με άδειά σας.',
     footer:'Καταγεγραμμένες τιμές: Open Prices (αποδείξεις και φωτογραφίες ραφιού από συνεισφέροντες του Open Food Facts, ODbL). Κάθε τιμή διατηρεί το νόμισμα και τη χώρα όπου καταγράφηκε· καμία δεν εκτιμάται ή μετατρέπεται. Επιβεβαιώστε τιμές ραφιού, εκπτώσεις και διαθεσιμότητα πριν αγοράσετε.',chainsHead:'Αλυσίδες με καταγεγραμμένη τιμή',elsewhereTitle:`Τιμές εκτός χώρας (${c})`,elsewhereSub:'Καταγραφές του ίδιου barcode σε άλλες χώρες, στο νόμισμά τους. Μόνο για αναφορά.',priceEyebrow:`ΤΙΜΗ: ${c.toUpperCase()}`,nearScope:'Κοντά μου (25 χλμ.)'})};
 const marketOverride=key=>{const home=homeOf(state.data);if(home==='GR')return null;const o=marketText[state.lang==='el'?'el':'en'](marketName(home,state.lang))[key];return o??null;};
 // 101 (fix 14): French, German, Spanish, Italian, written and checked by hand (the first machine translation had errors). Sentences built by functions are added below.
@@ -135,8 +141,64 @@ const stamp=s=>{try{return new Intl.DateTimeFormat(state.lang==='el'?'el-GR':'en
 const day=s=>{try{return new Intl.DateTimeFormat(state.lang==='el'?'el-GR':'en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(s+'T00:00:00Z'));}catch{return s;}};
 const todayISO=()=>{const d=new Date();return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;};   // 102: the shopper's own calendar day (it was Athens's: shoppers east of Greece could not log today's price for up to 10 hours a day)
 function toast(s){const el=$('fpToast');el.textContent=s;el.hidden=false;clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.hidden=true,4000);}
-function setLang(lang){state.lang=lang;document.documentElement.lang=lang;document.querySelectorAll('[data-i18n]').forEach(el=>{const key=el.dataset.i18n,text=I18N.el[key];if(el.dataset.defaultText===undefined)el.dataset.defaultText=el.innerHTML;if(lang==='el'&&text){if(key==='hero')el.innerHTML=text;else el.textContent=text;}else el.innerHTML=el.dataset.defaultText;});
-  $('fpLang').textContent=lang==='el'?'EN':'ΕΛ';$('fpLocationLabel').textContent=state.near?T('nearScope'):T('all');document.title=lang==='el'?'FoodScan Τιμές · Σύγκριση σούπερ μάρκετ':'FoodScan Prices · Greek supermarket comparison';document.body.classList.toggle('fp-has-code',Boolean(state.code));
+// The translated results and the static controls should use the same language.
+const priceLabels = {
+  skip: ['Aller aux comparaisons', 'Zum Preisvergleich', 'Ir a las comparaciones', 'Vai ai confronti'],
+  navHome: ['Accueil', 'Start', 'Inicio', 'Inizio'],
+  navChoices: ['Liste', 'Liste', 'Lista', 'Lista'],
+  navDay: ['Ma journée', 'Mein Tag', 'Mi día', 'La mia giornata'],
+  navMe: ['Moi', 'Ich', 'Yo', 'Io'],
+  navPrices: ['Prix', 'Preise', 'Precios', 'Prezzi'],
+  scan: ['Scanner', 'Scannen', 'Escanear', 'Scansiona'],
+  language: ['Langue', 'Sprache', 'Idioma', 'Lingua'],
+  hero: ['Les prix par<br><em>magasin.</em>', 'Preise im<br><em>Vergleich.</em>', 'Precios por<br><em>tienda.</em>', 'Prezzi per<br><em>negozio.</em>'],
+  intro: ['Saisis le code-barres pour voir les prix relevés, les sources et les dates.', 'Gib den Barcode ein, um erfasste Preise mit Quelle und Datum zu sehen.', 'Escribe el código de barras para ver precios registrados, con fecha y fuente.', 'Inserisci il codice a barre per vedere i prezzi rilevati, con fonte e data.'],
+  myBasket: ['Mon panier', 'Warenkorb', 'Mi cesta', 'Carrello'],
+  private: ['Panier et notes sur cet appareil', 'Korb und Notizen bleiben auf diesem Gerät', 'Tu cesta y tus notas se guardan en este dispositivo', 'Carrello e note restano su questo dispositivo'],
+  findCode: ['Code-barres du produit', 'Produktbarcode', 'Código de barras del producto', 'Codice a barre del prodotto'],
+  search: ['Voir les prix', 'Preise finden', 'Buscar precios', 'Cerca prezzi'],
+  searchHelp: ['Saisis les chiffres du code-barres ou', 'Gib die Ziffern auf der Packung ein oder', 'Escribe los números del envase o', 'Digita le cifre sulla confezione o'],
+  openScanner: ['scanne le produit', 'scanne das Produkt', 'escanea el producto', 'scansiona il prodotto'],
+  scope: ['Zone de recherche', 'Suchbereich', 'Zona de búsqueda', 'Area di ricerca'],
+  scopeHelp: ['Recherche nationale. Les magasins à proximité nécessitent ton accord.', 'Landesweit. Für die Suche in der Nähe brauchen wir deine Erlaubnis.', 'Todo el país. Solo buscamos cerca de ti con tu permiso.', 'Tutto il paese. Per cercare nelle vicinanze serve il tuo consenso.'],
+  nearby: ['À proximité', 'In der Nähe', 'Cerca de mí', 'Vicino a me'],
+  ready: ['Compare les magasins', 'Märkte vergleichen', 'Compara tiendas', 'Confronta i negozi'],
+  readySub: ['Les prix disponibles pour ce code-barres apparaîtront ici.', 'Hier erscheinen verfügbare Preise für diesen Barcode.', 'Aquí verás los precios disponibles para ese código.', 'Qui vedrai i prezzi disponibili per quel codice.'],
+  notes: ['Mes prix', 'Meine Preisnotizen', 'Mis precios', 'I miei prezzi'],
+  notesCaveat: ['Relevés personnels non vérifiés', 'Eigene, ungeprüfte Preisangaben', 'Precios personales sin verificar', 'Prezzi personali non verificati'],
+  noteEntry: ['Enregistrer un prix vu en magasin', 'Preis aus dem Laden eintragen', 'Guardar un precio visto en tienda', 'Salva un prezzo visto in negozio'],
+  notePrivacy: ['Note privée sur cet appareil uniquement.', 'Private Notiz nur auf diesem Gerät.', 'Nota privada solo en este dispositivo.', 'Nota privata solo su questo dispositivo.'],
+  store: ['Supermarché', 'Supermarkt', 'Supermercado', 'Supermercato'],
+  pickStore: ['Choisir un magasin', 'Markt auswählen', 'Elige una tienda', 'Scegli un negozio'],
+  amount: ['Prix par article (€)', 'Stückpreis (€)', 'Precio por unidad (€)', 'Prezzo per articolo (€)'],
+  date: ['Date du relevé', 'Datum', 'Fecha del precio', 'Data del prezzo'],
+  saveNote: ['Enregistrer la note', 'Notiz speichern', 'Guardar nota', 'Salva nota'],
+  basketEyebrow: ['Courses', 'Einkauf', 'Compra', 'Spesa'],
+  basketTitle: ['Ton panier', 'Dein Warenkorb', 'Tu cesta', 'Il tuo carrello'],
+  basketSub: ['Ajoute des produits scannés pour comparer le même panier dans chaque magasin.', 'Füge gescannte Produkte hinzu und vergleiche denselben Warenkorb je Markt.', 'Añade productos escaneados para comparar la misma cesta en cada tienda.', 'Aggiungi i prodotti scansionati per confrontare lo stesso carrello in ogni negozio.'],
+  export: ['Exporter la liste', 'Liste exportieren', 'Exportar lista', 'Esporta lista'],
+  backFood: ['Nutrition FoodScan', 'FoodScan Nährwerte', 'Nutrición FoodScan', 'Nutrizione FoodScan'],
+  otherFooter: ['Prix relevés par les contributeurs Open Prices (Open Food Facts, ODbL) dans la devise locale. Vérifie le prix en magasin.', 'Preise von Open Prices (Open Food Facts, ODbL) in Landeswährung. Prüfe den Preis im Markt.', 'Precios de Open Prices (Open Food Facts, ODbL) en moneda local. Comprueba el precio en la tienda.', 'Prezzi da Open Prices (Open Food Facts, ODbL) in valuta locale. Verifica il prezzo in negozio.']
+};
+for (const [i, lang] of ['fr','de','es','it'].entries()) {
+  const d = I18N[lang];
+  for (const [key, words] of Object.entries(priceLabels)) d[key] = words[i];
+  d.logoSuffix = '/ ' + d.navPrices;
+  d.brandFoot = 'FoodScan ' + d.navPrices;
+  d.scanFood = d.scan;
+}
+function setLang(lang){
+  state.lang=lang;
+  document.documentElement.lang=lang;
+  document.querySelectorAll('[data-i18n]').forEach(el=>{
+    const key=el.dataset.i18n, value=I18N[lang]?.[key];
+    const text=typeof value==='string'?value:el.dataset.defaultText;
+    if(key==='hero') el.innerHTML=text;
+    else el.textContent=text;
+  });
+  $('fpLang').value=lang;
+  $('fpLang').setAttribute('aria-label',I18N[lang]?.language || (lang==='el'?'Γλώσσα':'Language'));
+  $('fpLocationLabel').textContent=state.near?T('nearScope'):T('all');document.title=lang==='el'?'FoodScan Τιμές · Σύγκριση σούπερ μάρκετ':'FoodScan Prices · Greek supermarket comparison';document.body.classList.toggle('fp-has-code',Boolean(state.code));
   if(state.data)renderResult();renderNotes();renderBasket();if(state.pricing.size)renderBasketResults();applyMarket();}
 /** 83: the static parts of the page follow the market: headline words, scope pill, title, a country picker, and no Greek-only forms elsewhere. */
 function applyMarket(){
@@ -145,13 +207,22 @@ function applyMarket(){
   const pill=$('fpLocationLabel');
   if(!known){ // 83.2: until the first answer says which country this is, the page stays generic instead of flashing Greece (or a guess)
     set('eyebrow',en?'REAL DATA · REAL DATES':'ΠΡΑΓΜΑΤΙΚΑ ΔΕΔΟΜΕΝΑ · ΗΜΕΡΟΜΗΝΙΕΣ');
-    set('intro',en?'Scan a product and compare dated price observations at supermarkets in your country. No imaginary discounts, no made-up supermarket prices.':'Σαρώστε ένα προϊόν και συγκρίνετε καταγεγραμμένες τιμές σε σούπερ μάρκετ της χώρας σας, με πηγή και ημερομηνία. Χωρίς επινοημένες τιμές.');
+    set('intro',en?'Enter a barcode to check recorded prices in your country, with sources and dates.':'Γράψε το barcode για να δεις τιμές στη χώρα σου, με πηγή και ημερομηνία.');
     if(pill)pill.textContent=state.near?T('nearScope'):(en?'Your country':'Η χώρα σας');
   }else{
     if(!greek){const m=marketText[en?'en':'el'](name);set('eyebrow',m.eyebrow);set('intro',m.intro);set('scopeHelp',m.scopeHelp);set('footer',m.footer);
       document.title=en?`FoodScan Prices · ${name} supermarkets`:`FoodScan Τιμές · ${name}`;}
     if(pill)pill.textContent=state.near?T('nearScope'):(greek?T('all'):marketText[en?'en':'el'](name).all);
   }
+  if (state.lang !== 'el' && state.lang !== 'en') {
+    const d = I18N[state.lang];
+    set('intro', d.intro);
+    set('scopeHelp', d.scopeHelp);
+    set('footer', known && greek ? d.footer : d.otherFooter);
+    if (pill && !state.near) pill.textContent = known ? name : d.marketAuto;
+    document.title = d.brandFoot + (known ? ' · ' + name : '');
+  }
+  if (pill) $('fpAll').textContent = known ? (greek ? T('all') : name) : T('marketAuto');
   const sel=$('fpMarket');
   if(sel){const want=detectMarket();sel.setAttribute('aria-label',T('marketLabel'));
     if(sel.dataset.lang!==state.lang){sel.dataset.lang=state.lang;sel.innerHTML=`<option value="">${h(T('marketAuto'))}</option>`+marketsSorted(state.lang).map(m=>`<option value="${m.code}">${h(marketFlag(m.code)+' '+m.name)}</option>`).join('');}
@@ -363,7 +434,15 @@ let mustSoon=0;const mustPaint=()=>{cancelAnimationFrame(mustSoon);mustSoon=requ
 function init(){new MutationObserver(l=>{if(l.some(m=>[...m.addedNodes].some(n=>n.nodeType===1&&(n.matches('[data-fp-must]')||n.querySelector?.('[data-fp-must]')))))mustPaint();}).observe($('fpMain'),{childList:true,subtree:true});window.addEventListener('storage',e=>{if(e.key==='fs13:profile'||e.key==='foodscan:family:v1')mustPaint();});const query=new URLSearchParams(location.search);$('fpNoteForm').elements.date.value=todayISO();
   // Preserve the original English strings before translating any element.
   document.querySelectorAll('[data-i18n]').forEach(el=>el.dataset.defaultText=el.dataset.i18n==='hero'?el.innerHTML:el.textContent);
-  $('fpLang').addEventListener('click',()=>setLang(state.lang==='el'?'en':'el'));
+  const chooseLang = language => {
+    if (!['el', 'en', 'fr', 'de', 'es', 'it'].includes(language)) return;
+    try {
+      const current = JSON.parse(localStorage.getItem('fs13:settings') || '{}');
+      localStorage.setItem('fs13:settings', JSON.stringify({ ...current, language }));
+    } catch {}
+    setLang(language);
+  };
+  $('fpLang').addEventListener('change', e => chooseLang(e.target.value));
   $('fpTabCompare').addEventListener('click',()=>setTab('compare'));$('fpTabBasket').addEventListener('click',()=>setTab('basket'));
   $('fpLookup').addEventListener('submit',event=>{event.preventDefault();const c=$('fpCode').value.trim();void lookup(c,{refresh:c===state.code});}); // 78: looking up the same barcode again is a rescan: ask every source again
   $('fpResult').addEventListener('click',event=>{const cf=event.target.closest('[data-fs-confirm]');if(cf){setConfirmed(cf.dataset.fsConfirm,{id:cf.dataset.id,name:cf.dataset.name});void lookup(state.code,{refresh:true});return;}const uc=event.target.closest('[data-fs-unconfirm]');if(uc){setConfirmed(uc.dataset.fsUnconfirm,null);void lookup(state.code,{refresh:true});return;}if(event.target.closest('#fpRetry'))void lookup(state.code,{refresh:true});const add=event.target.closest('[data-add]');if(add)addToBasket(add.dataset.add);if(event.target.closest('[data-addprice]'))void openAdd();});
@@ -389,7 +468,10 @@ function init(){new MutationObserver(l=>{if(l.some(m=>[...m.addedNodes].some(n=>
     }
   });
   $('fpExport').addEventListener('click',exportBasket);window.addEventListener('storage',event=>{if(event.key===BASKET_STORAGE){state.basket=loadStorage(BASKET_STORAGE).filter(x=>safeCode(x.barcode));renderBasket();renderBasketResults();}});
-  setLang(state.lang);renderBasket();const code=query.get('barcode')||'';
+  // The page starts with English selected. Anything else here was chosen while this file was still loading.
+  const early = $('fpLang').value;
+  if (early && early !== 'en') chooseLang(early); else setLang(state.lang);
+  renderBasket();const code=query.get('barcode')||'';
   const name=query.get('name');if(name&&typeof name==='string')state.name=name.trim().slice(0,120);
   if(safeCode(code)){void lookup(code);}
   if(query.get('tab')==='basket')setTab('basket');

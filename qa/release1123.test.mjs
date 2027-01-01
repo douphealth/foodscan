@@ -39,9 +39,15 @@ test('pictures: no white place before the picture is there, a smaller file befor
 });
 
 /* ---- 3. larger text ---- */
-test('larger text: the search form itself moves above the shelf, only with larger letters and only when it would end under the bar', () => {
-  const h = read('assets/fs-home-v119.js'); assert.match(h, /up = large && end > \(bar\?\.offsetHeight \? bar\.getBoundingClientRect\(\)\.top : innerHeight\)/); assert.match(h, /up \? w\.before\(f\) : w\.after\(f\)/, 'moved in the page, so Tab and a screen reader meet it in the order the eye does');
-  assert.match(css, /@media \(max-width:15em\)\{\.n-shelf\{grid-template-columns:minmax\(0,1fr\)\}/); assert.match(css, /\.n-dock a,html\[data-big\] \.n-dock a\{font-size:min\(1rem,max\(16px,4\.3vw\)\)\}/);
+test('larger text keeps the search above the shelf in reading and visual order', () => {
+  const h = read('assets/fs-home-v119.js');
+  const [before, after] = h.slice(h.indexOf('export const welcome')).split('id="hq"');
+  assert.match(before, /\$\{large\(\) \? '' : shelf\(items\)\}/); assert.match(after, /\$\{large\(\) \? shelf\(items\) : ''\}/);
+  assert.match(css, /@media \(max-width:719px\)\{html\[data-big\] \.welcome\{grid-template-areas:"text" "acts" "shelf"/);
+  assert.doesNotMatch(h, /getBoundingClientRect|\.before\(f\)|\.after\(f\)/);
+  assert.match(css, /html\[data-big\] \.welcome-actions \.n-find\{flex-basis:100%\}/);
+  assert.match(css, /@media \(max-width:15em\)\{\.n-shelf\{grid-template-columns:minmax\(0,1fr\)\}/);
+  assert.match(css, /\.n-dock a,html\[data-big\] \.n-dock a\{font-size:min\([\d.]+rem,[\d.]+vw\)/);
   for (const f of ['assets/app-V52SOTA1-v119.css', 'challenge/challenge.css']) assert.match(read(f), /\.skip\{[^}]*transform:translateY\(-1\d\d%\)/, f + ': a hidden link stays hidden at any size');
 });
 

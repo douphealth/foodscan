@@ -33,7 +33,10 @@ test('a long amount and its word fit one tile', () => {
   const t = (salt, basis = 'g') => String(K.tiles({ basis, nutrition: { sugars: 1, saturatedFat: 1, salt, kcal: 1 } }).__raw).split('<button').find(x => x.includes('data-arg="salt"')); assert.match(t(0.48), /is-tight/); assert.doesNotMatch(t(1), /is-tight/); assert.match(css, /\.gc-tile\.is-tight em\{font-size:\.875rem\}/);
 });
 test('phone: the search field stands above the bar, the round button leaves the numbers of a food free', () => {
-  for (const h of [900, 830, 800, 730, 670]) assert.ok(css.includes(`@media (max-width:899px) and (max-height:${h}px){html:not([data-big])`), 'rule for ' + h); assert.match(css, /\(max-height:730px\)\{html:not\(\[data-big\]\) \.f-go\{display:none\}\}/);
+  const h = read('assets/fs-home-v119.js');
+  assert.match(h, /class="welcome-actions"[\s\S]+?href="#\/scan"[\s\S]+?id="hq"/);
+  assert.match(css, /@media \(max-height:480px\) and \(orientation:landscape\)\{\.f-shelf\{height:calc\(100vh - \d+px\)/);
+  assert.doesNotMatch(css, /\.welcome-actions[^{]*\{[^}]*display:none/);
   assert.match(css, /body:is\(\[data-route=product\],\[data-route=fresh\],\[data-route=compare\],\[data-route=demo\]\) \.n-dock \.n-dock__scan>span\{[^}]*box-shadow:none\}/); assert.match(css, /@media \(max-width:899px\)\{\.no-cam \.d-panel\{flex:1 1 auto;max-height:none\}\}/);
 });
 test('scan without a camera says what can be done; the sources are one tap away', () => {

@@ -10,7 +10,7 @@ export default {
   products2: "Namen, Marken, Zutaten, Allergene und Nährwerte tippen Freiwillige ein, die die Packung in der Hand halten; die meisten Nutri-Score-Buchstaben berechnet Open Food Facts daraus. FoodScan liest den aktuellen Eintrag, wenn du ein Produkt öffnest. Kleinere Auszüge aus dem öffentlichen Export vom Dezember 2026 sind in der App enthalten: für die Suche, für bessere Alternativen und für Orte ohne Verbindung. Der Auszug für Griechenland hat eine eigene <0>Notiz zur Herkunft</0>.",
   products3: "Ein Eintrag kann alt, unvollständig oder falsch sein. Passen seine Zahlen nicht zusammen, sagt FoodScan das. Es gilt immer die Packung in deiner Hand.",
   "photos-h": "Fotos der Packungen",
-  photos: "Von den Mitwirkenden bei Open Food Facts, unter der <0>Lizenz Creative Commons Namensnennung – Weitergabe unter gleichen Bedingungen (CC BY-SA)</0>. Die Packungen auf der ersten Seite wurden zugeschnitten, verkleinert und freigestellt. Namen und Logos auf den Packungen gehören ihren Inhabern.",
+  photos: "Von den Mitwirkenden bei Open Food Facts, unter der <0>Lizenz Creative Commons Namensnennung – Weitergabe unter gleichen Bedingungen (CC BY-SA)</0>. Die Packungen auf der ersten Seite wurden zugeschnitten, verkleinert, teils aufgehellt und freigestellt. Namen und Logos auf den Packungen gehören ihren Inhabern.",
   "fresh-h": "Lebensmittel ohne Barcode",
   fresh: "Die Zahlen für Obst, Gemüse, Fleisch, Eier und andere frische Lebensmittel stammen aus <0>FoodData Central</0> des US-Landwirtschaftsministeriums (SR Legacy). Die Seite jedes dieser Lebensmittel verlinkt dorthin.",
   "prices-h": "Preise",

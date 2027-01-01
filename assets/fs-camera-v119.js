@@ -11,7 +11,7 @@ const tidy = (r, w, h) => r.map(c => { const code = c.format === 'upc_e' ? fromU
 export function why(e) {
   const n = e?.name; if (n === 'NotAllowedError' || n === 'PermissionDeniedError') return t('Camera permission was denied. Allow camera access in your browser settings, or enter the barcode instead.');
   if (n === 'NotFoundError' || n === 'DevicesNotFoundError') return t('No camera was found on this device. You can upload a barcode photo or type its number.'); if (n === 'NotReadableError') return t('Another app may be using the camera. Close it and try again, or enter the barcode manually.');
-  return e?.message || t('The camera could not start. Try a barcode photo or manual entry.');
+  return t('The camera could not start. Try a barcode photo or manual entry.');
 }
 let mill = null, wait = new Map(), seq = 0;
 function worker() { if (mill) return mill; mill = new Worker('/assets/fs-codes-worker-v119.js', { type: 'module' }); mill.onmessage = e => { const f = wait.get(e.data.id); wait.delete(e.data.id); f?.(e.data); }; mill.onerror = () => { for (const f of wait.values()) f({ codes: [], light: 128, broken: true }); wait.clear(); mill = null; }; return mill; }
@@ -24,7 +24,7 @@ export async function startCamera(video, { onCodes, onReady, onError, onLight, s
   let stream = null, off = false, timer = 0, quiet = 0, turn = 0; const agree = new Agree(), canvas = document.createElement('canvas'), ctx = canvas.getContext('2d', { willReadFrequently: true });
   const stop = () => { off = true; clearTimeout(timer); stream?.getTracks().forEach(x => x.stop()); try { video.pause(); video.srcObject = null; } catch {} signal?.removeEventListener('abort', stop); }; signal?.addEventListener('abort', stop, { once: true });
   try {
-    if (signal?.aborted) return { stop }; if (!globalThis.isSecureContext || !navigator.mediaDevices?.getUserMedia) throw new Error(t('Camera access needs HTTPS and a compatible browser. Open your deployed site over HTTPS, or enter the barcode.'));
+    if (signal?.aborted) return { stop }; if (!globalThis.isSecureContext || !navigator.mediaDevices?.getUserMedia) { stop(); onError?.(t('Camera access needs HTTPS and a compatible browser. Open your deployed site over HTTPS, or enter the barcode.')); return { stop }; }
     const own = native(); warmReader();
     stream = await navigator.mediaDevices.getUserMedia({ audio: false, video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 }, frameRate: { ideal: 30 } } });
     if (off || signal?.aborted) { stop(); return { stop }; } video.muted = true; video.playsInline = true; video.srcObject = stream; const [, det] = await Promise.all([video.play(), own]); if (off) return { stop };

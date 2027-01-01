@@ -1,3 +1,5 @@
+import { packPhoto } from './fs-local-v119.mjs';
+import { grocery } from './fs-grocery-v119.js';
 /* Shared pieces of the 109 screens: words, numbers, the grade letter, food rows, "how much?", "put on the list". */
 import { c as html, b as raw, a as esc, g as on, i as toast, j as sheet, k as closeSheet, l as icon, d as draw } from './chunk-4O7IN74N-v119.js';
 import { b as lang } from './chunk-6K6QREZY-v119.js';
@@ -52,13 +54,40 @@ const big = u => String(u || '').replace(/\.200\.jpg$/, '.400.jpg');
 /* 112.0.3: the pictures come from outside and can take seconds. Until one is there (is-in, set below) its place shows the quiet box with the bars, never a white one. A picture the browser still
  * has is there at once (paint). On the product's page the small one from the list stands there until the large one has come. */
 const came = new Set(), srcOf = (p, large) => (large && !came.has(big(p.image)) && came.has(p.image) ? [p.image, big(p.image)] : [large ? big(p.image) : p.image, '']);
-export const photo = (p, cls = '', { large = false, eager = false } = {}) => html`<span class="n-ph ${cls} ${p?.image ? '' : 'is-none'}">${p?.image ? html`<img src="${srcOf(p, large)[0]}" ${srcOf(p, large)[1] ? html`data-big="${srcOf(p, large)[1]}"` : ''} alt="" ${eager ? raw('fetchpriority="high"') : raw('loading="lazy"')} decoding="async" referrerpolicy="no-referrer" crossorigin="anonymous">` : ''}${icon('barcode', 26)}</span>`;
+/* Only a known barcode can supply a replacement pack photo. The remote front stays first. */
+export function packImage(p, { large = false, eager = false } = {}) {
+  const local = packPhoto(p?.barcode || p?.ref);
+  if (!p?.image && !local) return '';
+  const [src, next] = p?.image ? srcOf(p, large) : [local, ''];
+  return html`<img src="${src}" ${next ? html`data-big="${next}"` : ''} ${local && local !== src ? html`data-pack="${local}"` : ''} alt="" ${eager ? raw('fetchpriority="high"') : raw('loading="lazy"')} decoding="async" referrerpolicy="no-referrer" crossorigin="anonymous">`;
+}
+export function photo(p, cls = '', options) {
+  const img = packImage(p, options);
+  return html`<span class="n-ph ${cls} ${img ? '' : 'is-none'}">${img}${icon('barcode', 26)}</span>`;
+}
 const arrived = i => { i.closest('.d-item__p, .n-ph')?.classList.add('is-in'); if (i.closest('.n-ph')) { came.add(i.getAttribute('src')); if (i.dataset.big) { const n = new Image(); n.crossOrigin = 'anonymous'; n.referrerPolicy = 'no-referrer'; n.alt = ''; n.onload = () => i.replaceWith(n); n.src = i.dataset.big; i.removeAttribute('data-big'); } } };
 if (typeof document !== 'undefined') document.addEventListener('load', e => { if (e.target?.tagName === 'IMG') arrived(e.target); }, true);
 export const paint = (el, h) => { draw(el, h); for (const i of el.querySelectorAll?.('.n-ph > img') || []) if (i.complete && i.naturalWidth) arrived(i); return el; };
 /** The next smaller file of the same photo: 400, 200, 100; a photo nobody chose as the front has no 200. */
 export const smaller = u => { const m = /^(https:\/\/images\.openfoodfacts\.org\/.+?)(\/\d+)?\.(400|200)\.jpg$/.exec(String(u || '')); return m ? `${m[1]}${m[2] || ''}.${m[3] === '400' && !m[2] ? 200 : 100}.jpg` : ''; };
-if (typeof document !== 'undefined') document.addEventListener('error', e => { const i = e.target; if (i?.tagName === 'IMG' && i.closest('.d-item__p')) { i.closest('.d-item__p').classList.add('is-bare'); i.remove(); } else if (i?.tagName === 'IMG' && i.closest('.n-ph')) { const u = navigator.onLine && smaller(i.getAttribute('src')); if (u) { i.src = u; return; } i.closest('.n-ph').classList.remove('is-in'); i.closest('.n-ph').classList.add('is-none'); i.remove(); } }, true);
+if (typeof document !== 'undefined') document.addEventListener('error', e => {
+  const i = e.target;
+  if (i?.tagName !== 'IMG') return;
+  const box = i.closest('.n-ph,.d-item__p');
+  if (!box) return;
+  const u = navigator.onLine && smaller(i.getAttribute('src'));
+  if (u) { i.src = u; return; }
+  if (i.dataset.pack) {
+    const local = i.dataset.pack;
+    delete i.dataset.pack;
+    delete i.dataset.big;
+    i.src = local;
+    return;
+  }
+  box.classList.remove('is-in');
+  box.classList.add(box.matches('.n-ph') ? 'is-none' : 'is-bare');
+  i.remove();
+}, true);
 export const title = p => p?.nameMissing || !p?.name ? s('Food {code}', 'Τρόφιμο {code}', { code: p?.barcode || p?.ref || '' }) : p.name;
 export const packOf = p => { const t = String(p?.quantity || '').replace(/\s*(?:℮|\be)\s*$/i, ''); return globalThis.__fsAmount?.(t) ?? t; };
 export const brandOf = p => String(p?.brand || '').split(',')[0].trim().replace(/^[a-z]{2}:(?=\S)/, '');
@@ -78,7 +107,7 @@ const TWO = { potato: ['Πατάτα', 'Potato'], lentils: ['Φακές', 'Lenti
 export const freshShort = f => (TWO[f.id] ? s(TWO[f.id][1], TWO[f.id][0]) : freshName(f));
 /* 112.0.3: in all six languages. The English name is the key of the other four in fs-words; an old note on the list, without a food behind it, keeps its own words. */
 export const freshName = f => s(f.en, f.el), freshAmount = f => s(f.len, f.lel);
-export const freshRow = (f, { end = '' } = {}) => html`<li class="n-row"><a class="n-row__go" href="#/f/${f.id}"><span class="n-ph n-ph--art">${raw(food(f.id, 44))}</span><span class="n-row__t"><b>${freshName(f)}</b><small>${freshAmount(f)} · ${num(f.amount)} ${f.unit}</small></span></a>${end}</li>`;
+export const freshRow = (f, { end = '' } = {}) => html`<li class="n-row"><a class="n-row__go" href="#/f/${f.id}"><span class="n-ph n-ph--art">${grocery(f.id, 44)}</span><span class="n-row__t"><b>${freshName(f)}</b><small>${freshAmount(f)} · ${num(f.amount)} ${f.unit}</small></span></a>${end}</li>`;
 export const addBtn = (kind, ref, name) => { const i = inShop(kind, ref), has = i && !i.done; return html`<button type="button" class="n-add ${has ? 'is-on' : ''}" data-act="n:list" data-kind="${kind}" data-ref="${ref}" aria-pressed="${String(!!has)}" aria-label="${has ? s('On your list: {name}', 'Στη λίστα: {name}', { name }) : s('Put on the list: {name}', 'Βάλε στη λίστα: {name}', { name })}">${icon(has ? 'check' : 'plus', 22)}</button>`; };
 
 /* what a tapped button refers to: the last products drawn */
@@ -126,3 +155,14 @@ export const empty = (ic, h, t, actions = '') => html`<section class="n-empty">$
 export const skeleton = n => html`<ul class="n-rows" aria-hidden="true">${Array.from({ length: n }, () => html`<li class="n-row n-row--wait"><i></i><span><i></i><i></i></span></li>`)}</ul>`;
 export const holds = (n, amount) => contents(n, amount);
 export { finite };
+
+/* The selected view owns the tab key. The arrow keys follow the visible tab order. */
+export const tabs = (id, label, options) => html`<div class="n-seg" role="tablist" aria-label="${label}">${options.map(([key, text]) => html`<button type="button" id="${id}-${key}" role="tab" data-act="${id}:tab" data-arg="${key}" aria-controls="${id}-panel">${text}</button>`)}</div>`;
+export function markTab(el, id, key) {
+  for (const btn of el.querySelectorAll('[role="tab"]')) {
+    const active = btn.dataset.arg === key;
+    btn.setAttribute('aria-selected', String(active));
+    btn.tabIndex = active ? 0 : -1;
+  }
+  el.querySelector('[role="tabpanel"]')?.setAttribute('aria-labelledby', id + '-' + key);
+}
