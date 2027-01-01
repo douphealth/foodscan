@@ -1,0 +1,294 @@
+{
+ "snapshot": "2027-01-01",
+ "rule": "price < 0.6 x median of >= 2 other chains",
+ "rows": [
+  {
+   "ean": "5201049212804",
+   "name": "ΜΑΚΕΔΟΝΙΚΟ ΤΑΧΙΝΙ με Ρόδι & Cranberries Vegan Χωρίς Γλουτένη 330g",
+   "chain": "chalkiadakis",
+   "price": 3.44,
+   "median_other_chains": 5.87,
+   "discount": false,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5201262115050",
+   "name": "ΜΠΑΡΜΠΑ ΣΤΑΘΗΣ Ταμπουλέ Με Λαχανικά 400g",
+   "chain": "sklavenitis",
+   "price": 2.1,
+   "median_other_chains": 3.96,
+   "discount": true,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5201262221799",
+   "name": "ΜΠΑΡΜΠΑ ΣΤΑΘΗΣ Φασολάκια Στρογγυλά 420g",
+   "chain": "sklavenitis",
+   "price": 1.52,
+   "median_other_chains": 3.05,
+   "discount": true,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5201231002770",
+   "name": "Σπιτική Χορτόπιτα ΧΡΥΣΗ ΖΥΜΗ με Σπανάκι Μυζήθρα Αντίδια & Πράσο 850g",
+   "chain": "sklavenitis",
+   "price": 3.6,
+   "median_other_chains": 7.2,
+   "discount": true,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5202535077068",
+   "name": "ALFA Μπουγάτσα Θεσσαλονίκης με Μυζήθρα & Φέτα ΠΟΠ 450g",
+   "chain": "chalkiadakis",
+   "price": 1.57,
+   "median_other_chains": 2.78,
+   "discount": false,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5063270101865",
+   "name": "LIPTON Ice Tea Σκόνη Ροδάκινο 125g",
+   "chain": "marketin",
+   "price": 0.99,
+   "median_other_chains": 1.8,
+   "discount": false,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5201231003500",
+   "name": "ΧΡΥΣΗ ΖΥΜΗ Μπουγάτσα Θεσσαλονίκης Mε Μυζήθρα & Φέτα ΠΟΠ 450g",
+   "chain": "sklavenitis",
+   "price": 1.57,
+   "median_other_chains": 3.15,
+   "discount": true,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5201063054220",
+   "name": "KANAKI  Ζύμη Κουρού  Με Μαγιά 650g",
+   "chain": "chalkiadakis",
+   "price": 2.44,
+   "median_other_chains": 4.08,
+   "discount": false,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "8710438027457",
+   "name": "Πατάτες MCCAIN Tradition Vegan 1kg",
+   "chain": "bazaar",
+   "price": 1.8,
+   "median_other_chains": 4.37,
+   "discount": true,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5201231001018",
+   "name": "ΧΡΥΣΗ ΖΥΜΗ  Ζύμη Κουρού Κατεψυγμένη 650g",
+   "chain": "sklavenitis",
+   "price": 2.07,
+   "median_other_chains": 4.13,
+   "discount": true,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5201049211197",
+   "name": "ΜΑΚΕΔΟΝΙΚΟ ΤΑΧΙΝΙ με Πορτοκάλι Vegan Χωρίς γλουτένη 350g",
+   "chain": "chalkiadakis",
+   "price": 2.9,
+   "median_other_chains": 5.14,
+   "discount": false,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "7622210249401",
+   "name": "CADBURY'S  Ρόφημα Σοκολάτας 500g",
+   "chain": "galaxias",
+   "price": 5.28,
+   "median_other_chains": 9.18,
+   "discount": false,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5201262221775",
+   "name": "ΜΠΑΡΜΠΑ ΣΤΑΘΗΣ Αρακάς 420g",
+   "chain": "sklavenitis",
+   "price": 1.64,
+   "median_other_chains": 3.28,
+   "discount": true,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5201530028037",
+   "name": "JACOBS Flavours Καφές Φίλτρου με γεύση Βανίλια 250g",
+   "chain": "sklavenitis",
+   "price": 4.78,
+   "median_other_chains": 8.35,
+   "discount": true,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "8000990117872",
+   "name": "LIPTON Ice Tea Σκόνη Λεμόνι 125g",
+   "chain": "marketin",
+   "price": 0.99,
+   "median_other_chains": 1.8,
+   "discount": false,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5201530028105",
+   "name": "JACOBS Flavours Καφές Φίλτρου με γεύση Καραμέλα 250g",
+   "chain": "sklavenitis",
+   "price": 4.78,
+   "median_other_chains": 8.05,
+   "discount": true,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5201231002787",
+   "name": "Σπιτική Κασερόπιτα ΧΡΥΣΗ ΖΥΜΗ με Γραβιέρα Κρήτης & Κασέρι 850g",
+   "chain": "sklavenitis",
+   "price": 3.58,
+   "median_other_chains": 7.18,
+   "discount": true,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5202175015185",
+   "name": "EL SABOR nacho chips σνακ καλαμποκιού αλατισμένα 180g",
+   "chain": "chalkiadakis",
+   "price": 0.9,
+   "median_other_chains": 1.82,
+   "discount": false,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "8710438112573",
+   "name": "McCAIN  Πατάτες Chef Gourmet Κατεψυγμένες 500g",
+   "chain": "chalkiadakis",
+   "price": 1.89,
+   "median_other_chains": 3.27,
+   "discount": false,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "7322540334432",
+   "name": "LIBRESSE Σερβιετάκια Extra Long 22 Τεμάχια",
+   "chain": "mymarket",
+   "price": 1.42,
+   "median_other_chains": 2.76,
+   "discount": false,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "7322540334432",
+   "name": "LIBRESSE Σερβιετάκια Extra Long 22 Τεμάχια",
+   "chain": "bazaar",
+   "price": 1.65,
+   "median_other_chains": 2.76,
+   "discount": true,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5201946910650",
+   "name": "ΒΙΚΟΣ Πορτοκαλάδα χωρίς Ανθρακικό 6x330ml",
+   "chain": "galaxias",
+   "price": 1.13,
+   "median_other_chains": 3.54,
+   "discount": false,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5201530028143",
+   "name": "JACOBS Flavours Καφές Φίλτρου με γεύση Φουντούκι 250g",
+   "chain": "sklavenitis",
+   "price": 4.78,
+   "median_other_chains": 8.05,
+   "discount": true,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5201231003982",
+   "name": "Σουσαμίνια ΧΡΥΣΗ ΖΥΜΗ με Κασέρι ΠΟΠ & Γραβιέρα 700g",
+   "chain": "masoutis",
+   "price": 3.33,
+   "median_other_chains": 5.57,
+   "discount": true,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5201231003081",
+   "name": "Φύλλο Κρούστας ΧΡΥΣΗ ΖΥΜΗ 450g",
+   "chain": "sklavenitis",
+   "price": 1.75,
+   "median_other_chains": 3.35,
+   "discount": true,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5202535062057",
+   "name": "ALFA Λουκανοπιτάκια Κεφάτα Κουρού 800g",
+   "chain": "sklavenitis",
+   "price": 3.78,
+   "median_other_chains": 6.42,
+   "discount": true,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5201049211210",
+   "name": "ΜΑΚΕΔΟΝΙΚΟ ΤΑΧΙΝΙ με Κακάο Vegan Χωρίς γλουτένη  350g",
+   "chain": "chalkiadakis",
+   "price": 3,
+   "median_other_chains": 5.16,
+   "discount": false,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5201262221782",
+   "name": "ΜΠΑΡΜΠΑ ΣΤΑΘΗΣ Φασολάκια Πλατιά 420g",
+   "chain": "sklavenitis",
+   "price": 1.68,
+   "median_other_chains": 3.38,
+   "discount": true,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5204564201117",
+   "name": "ΤΣΑΤΣΑΚΗΣ  Κρυθαροκουλουρίτσα 600g",
+   "chain": "chalkiadakis",
+   "price": 2.27,
+   "median_other_chains": 3.79,
+   "discount": false,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5201219487063",
+   "name": "NESCAFE Classic Καφές Στιγμιαίος σε Στικς 120x2g",
+   "chain": "synka",
+   "price": 0.21,
+   "median_other_chains": 19.82,
+   "discount": false,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5201231002763",
+   "name": "Σπιτική Τυρόπιτα ΧΡΥΣΗ ΖΥΜΗ με Φέτα ΠΟΠ & Κατίκι Δομοκού 850g",
+   "chain": "sklavenitis",
+   "price": 3.74,
+   "median_other_chains": 7.49,
+   "discount": true,
+   "date": "2027-01-01"
+  },
+  {
+   "ean": "5201231003784",
+   "name": "Κοτόπιτα ΧΡΥΣΗ ΖΥΜΗ Χορευτή με Γραβιέρα Κρήτης ΠΟΠ & Πιπεριές 850g",
+   "chain": "sklavenitis",
+   "price": 4.34,
+   "median_other_chains": 8.68,
+   "discount": true,
+   "date": "2027-01-01"
+  }
+ ]
+}

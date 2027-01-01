@@ -1,0 +1,27 @@
+{
+ "schema": 1,
+ "built": "2027-01-01T21:31:03.015Z",
+ "source": "webclaw + FoodScan price rules (src/worker/webprices.js)",
+ "catalogue": 12601,
+ "pricedElsewhere": 2010,
+ "tracked": 220,
+ "withPrice": 97,
+ "due": 7675,
+ "opened": 19,
+ "ran": 0,
+ "found": 0,
+ "pages": 0,
+ "searches": 0,
+ "failed": 0,
+ "busy": 0,
+ "credits": 0,
+ "spend": {
+  "month": "2027-01",
+  "credits": 127,
+  "day": "2027-01-01",
+  "today": 127,
+  "limit": 4000
+ },
+ "stoppedBy": "budget",
+ "creditsRemaining": 157181
+}

@@ -1,0 +1,19 @@
+{
+ "built": "2027-01-01",
+ "snapshot": "2027-01-01",
+ "added": 0,
+ "stats": {
+  "bazaar": {
+   "shop": 6291,
+   "considered": 0,
+   "candidates": 0
+  },
+  "lidl": {
+   "shop": 2818,
+   "considered": 1,
+   "candidates": 0
+  }
+ },
+ "links": [],
+ "refused": []
+}
