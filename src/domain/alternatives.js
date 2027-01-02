@@ -13,6 +13,7 @@ function differences(current, cand) {
   for (const d of DELTAS) {
     const a = current.nutrition?.[d.key], b = cand.nutrition?.[d.key];
     if (!known(a) || !known(b)) continue;
+    if (!trustedNutrient(current, d.key) || !trustedNutrient(cand, d.key)) continue;
     const diff = b - a, size = Math.abs(diff);
     if (size < d.min || size < Math.max(a, b) * d.rel) continue;
     const good = d.want === "lower" ? diff < 0 : diff > 0;

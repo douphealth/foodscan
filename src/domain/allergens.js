@@ -298,22 +298,35 @@ function reconcileAllergens(p) {
   const declared = keysFromTags(p?.allergens).filter(allergen), traces = keysFromTags(p?.traces).filter(allergen);
   const mentioned = allergensInText(p?.ingredients).filter(allergen);
   const gaps = mentioned.filter((k) => !declared.includes(k));
+  const rawIng = String(p?.ingredients || "").trim();
+  const unknown = !rawIng;
+  const unreadable = !unknown && typeof secondLook !== "undefined" && !secondLook.readable(rawIng);
+  const contains = [.../* @__PURE__ */ new Set([...declared, ...mentioned])];
+  const cleanTraces = traces.filter((k) => !contains.includes(k));
   return {
     declared,
-    traces: traces.filter((k) => !declared.includes(k)),
+    traces: cleanTraces,
     mentioned,
+    contains,
     gaps,
     label: (k) => t(LABEL2[k] || k),
-    // No readable ingredient list: this is "unknown", and must never be read as "allergen-free". A declared allergen list
-    // alone does not settle it either, because it is the list the community most often leaves incomplete.
-    unknown: !String(p?.ingredients || "").trim(),
+    // No readable ingredient list: this is "unknown" or "unreadable", and must never be read as "allergen-free".
+    unknown,
+    unreadable,
+    stateOf: (k) => contains.includes(k) ? "contains" : cleanTraces.includes(k) ? "traces" : unknown || unreadable ? "unreadable" : "none",
     confirmed: declared.length > 0
   };
 }
 function allergenChange(a, b) {
   const ra = reconcileAllergens(a), rb = reconcileAllergens(b);
-  const inA = /* @__PURE__ */ new Set([...ra.declared, ...ra.mentioned, ...ra.traces]);
-  const added = [.../* @__PURE__ */ new Set([...rb.declared, ...rb.mentioned])].filter((k) => !inA.has(k));
-  return { added, unknown: rb.unknown, label: rb.label, baselineUnknown: ra.unknown };
+  const aContains = /* @__PURE__ */ new Set([...ra.declared, ...ra.mentioned]);
+  const aTraces = /* @__PURE__ */ new Set(ra.traces);
+  const aAny = /* @__PURE__ */ new Set([...aContains, ...aTraces]);
+  const bContains = [.../* @__PURE__ */ new Set([...rb.declared, ...rb.mentioned])];
+  const bTraces = rb.traces.filter((k) => !bContains.includes(k));
+  const added = bContains.filter((k) => !aAny.has(k));
+  const escalated = bContains.filter((k) => aTraces.has(k) && !aContains.has(k));
+  const addedTraces = bTraces.filter((k) => !aAny.has(k));
+  return { added, escalated, addedTraces, unknown: rb.unknown, unreadable: rb.unreadable, label: rb.label, baselineUnknown: ra.unknown, baselineUnreadable: ra.unreadable };
 }
 

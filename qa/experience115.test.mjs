@@ -74,7 +74,7 @@ test('the shelf in the page is the shelf of the app, for every country and langu
   await setLang('en');
 });
 
-test('the category destinations match the foods in the photos and the offline release includes every image and font', () => {
+test('the category destinations match the foods in the photos and every image and font is valid and within budget (fonts & mark precached; photos cached on demand)', () => {
   const tiles = bestTeaser().__raw;
   const links = [...tiles.matchAll(/href="#\/best\/(\w+)"[^>]*><span[^>]*><img[^>]+src="\/assets\/market-v1\/(\w+)\.webp"/g)];
   assert.equal(links.length, 6);
@@ -82,14 +82,14 @@ test('the category destinations match the foods in the photos and the offline re
   for (const [name, limit] of [['commissioner-v1', 45000], ['market-v1', 25000]]) {
     const dir = path.join(ROOT, 'assets', name);
     for (const file of fs.readdirSync(dir).filter(f => /\.(woff2|webp|svg)$/.test(f))) {
-      assert.ok(cache.has(`/assets/${name}/${file}`), file);
+      if (file.endsWith('.woff2') || file === 'mark.svg') assert.ok(cache.has(`/assets/${name}/${file}`), file);
       const data = fs.readFileSync(path.join(dir, file));
       if (file.endsWith('.webp')) assert.equal(data.toString('ascii', 8, 12), 'WEBP');
       if (file.endsWith('.woff2')) assert.equal(data.toString('ascii', 0, 4), 'wOF2');
       assert.ok(data.length < limit, file);
     }
   }
-  for (const x of PLACES.flatMap(c => localShelf(c, 'en')).filter(x => x.large)) assert.ok(cache.has(x.large) && fs.statSync(path.join(ROOT, x.large)).size < 65000, x.large);
+  for (const x of PLACES.flatMap(c => localShelf(c, 'en')).filter(x => x.large)) assert.ok(fs.existsSync(path.join(ROOT, x.large)) && fs.statSync(path.join(ROOT, x.large)).size < 65000, x.large);
   for (const f of ['assets/fs-v119.css', 'prices/prices-v109.css', 'index.html']) for (const [, file] of read(f).matchAll(/["'(](\/assets\/[\w-]+\/[\w.-]+\.woff2)/g)) assert.ok(fs.existsSync(path.join(ROOT, file)), f + ': ' + file);
 });
 
@@ -99,7 +99,7 @@ test('only exact barcodes may substitute a local pack if a front photo is unavai
   for (const barcode of codes) {
     const file = packPhoto(barcode);
     assert.ok(file.includes(barcode + '.webp'));
-    assert.ok(cache.has(file) && fs.existsSync(path.join(ROOT, file.split('?')[0])), file);
+    assert.ok(fs.existsSync(path.join(ROOT, file.split('?')[0])), file);
     assert.ok(packImage({ barcode }).__raw.includes(`src="${file}"`));
     const remote = packImage({ image: 'https://images.openfoodfacts.org/example.200.jpg', barcode }).__raw;
     assert.ok(remote.includes('src="https://images.openfoodfacts.org/example.200.jpg"'));

@@ -103,9 +103,9 @@ export function checkOffer(o, pack, now = Date.now()) {
     storeName:store, retailer:text(o.retailer, 100) || store, source, city:text(o.city, 60),
     match:['reviewed', 'auto-exact', 'auto-name', 'barcode', 'user-confirmed', 'community-confirmed'].includes(o.match) ? o.match : null,
     sourceURL:httpsURL(o.sourceURL), proofURL:httpsURL(o.proofURL) || null, evidenceURL:httpsURL(o.evidenceURL) || null,
-    // 78: personal notes never rank; community (Open Prices) prices rank only with a proof; a suspect observatory link never ranks.
-    rankingEligible:o.rankingEligible !== false && kind !== 'personal' && !id.startsWith('note:') && countryCode === HOME && currency === CURRENCY && !o.suspect && !o.otherCurrency && freshness === 'current' && basis === 'item' && !conditional
-      && (kind !== 'community' || Boolean(o.proofType)) && !o.packMismatch,
+    // 78: personal notes never rank; community (Open Prices) prices rank only with a proof; suspect, conflicting or mismatched-pack prices never rank.
+    rankingEligible:o.rankingEligible !== false && kind !== 'personal' && !id.startsWith('note:') && countryCode === HOME && currency === CURRENCY && !o.suspect && !o.otherCurrency && !o.conflictingEvidence && !o.packMismatch && !o.packUnconfirmed && o.available !== false && freshness === 'current' && basis === 'item' && !conditional
+      && (kind !== 'community' || Boolean(o.proofType)),
   };
   // 82: a price for another pack size gets its unit price from the pack actually observed, never from this barcode's label
   const seen = o.packMismatch && o.observedPack && ['kg', 'l'].includes(o.observedPack.unit) && num(o.observedPack.amount) > 0 ? {unit:o.observedPack.unit, amount:num(o.observedPack.amount)} : null;
@@ -163,12 +163,12 @@ export function summarize(r) {
   let best = current.slice().sort((a, b) => a.price - b.price || b.date.localeCompare(a.date))[0] || null;
   // No unconditional current price: show the cheapest current loyalty-card / multi-buy price, clearly marked as conditional.
   if (!best) {
-    const cond = r.offers.filter(o => o.countryCode === (r.home || HOME) && !o.suspect && !o.otherCurrency && o.freshness === 'current' && o.basis === 'item' && o.sourceKind !== 'personal' && RESTRICTED.has(String(o.discountType || '').toUpperCase()))
+    const cond = r.offers.filter(o => o.countryCode === (r.home || HOME) && !o.suspect && !o.otherCurrency && !o.conflictingEvidence && !o.packMismatch && !o.packUnconfirmed && o.available !== false && o.freshness === 'current' && o.basis === 'item' && o.sourceKind !== 'personal' && RESTRICTED.has(String(o.discountType || '').toUpperCase()))
       .sort((a, b) => a.price - b.price || b.date.localeCompare(a.date))[0];
     if (cond) best = {...cond, conditional:String(cond.discountType).toUpperCase()};
   }
-  // The most recent recorded Greek price of THIS barcode, any age. A price the worker tied to another pack size (or could not tie to this pack) is not "the price of this product".
-  const sameProduct = o => !o.suspect && !o.otherCurrency && !o.packMismatch && !o.packUnconfirmed && o.tier !== 'otherSize' && o.tier !== 'packUnconfirmed' && o.sourceKind !== 'personal' && o.basis === 'item' && o.freshness !== 'expired';
+  // The most recent recorded Greek price of THIS barcode, any age. A price the worker tied to another pack size (or could not tie to this pack) or with conflicting same-day evidence is not "the price of this product".
+  const sameProduct = o => !o.suspect && !o.otherCurrency && !o.conflictingEvidence && !o.packMismatch && !o.packUnconfirmed && o.tier !== 'otherSize' && o.tier !== 'packUnconfirmed' && o.tier !== 'conflicting' && o.sourceKind !== 'personal' && o.basis === 'item' && o.freshness !== 'expired';
   const latest = r.offers.filter(sameProduct).sort((a, b) => b.date.localeCompare(a.date) || a.price - b.price)[0] || null;
   const latestAny = r.offers.slice().sort((a, b) => b.date.localeCompare(a.date))[0] || null;
   const retailers = new Set(current.map(o => o.retailer.toLowerCase()));
@@ -228,7 +228,18 @@ export function fromOpenPrices(items, barcode, now = Date.now(), quantityHint = 
     });
   }
   const pack = packFromQuantity(quantityHint || sample?.quantity, sample?.product_quantity, sample?.product_quantity_unit);
-  const dedupe = list => { const m = new Map(); for (const o of list) { const k = o.storeId + '|' + o.basis, old = m.get(k); if (!old || o.date > old.date) m.set(k, o); } return [...m.values()]; };
+  const dedupe = list => {
+    const m = new Map();
+    for (const o of list) {
+      const k = o.storeId + '|' + o.basis, old = m.get(k);
+      if (!old || o.date > old.date) m.set(k, {...o});
+      else if (o.date === old.date && (o.price !== old.price || old.conflictingEvidence)) {
+        const prices = [...new Set([...(old.conflictingPrices || [old.price]), o.price])].sort((a, b) => a - b);
+        if (prices.length > 1) m.set(k, {...(o.price < old.price ? o : old), rankingEligible:false, conflictingEvidence:true, conflictingPrices:prices});
+      }
+    }
+    return [...m.values()];
+  };
   const checked = rows.map(o => checkOffer(o, pack, now)).filter(Boolean);
   const offers = dedupe(checked.filter(o => o.countryCode === home)).sort(order);
   const elsewhere = dedupe(checked.filter(o => o.countryCode !== home && o.freshness !== 'historical')).map(o => ({...o, rankingEligible:false})).sort((a, b) => b.date.localeCompare(a.date)).slice(0, 12);

@@ -73,8 +73,11 @@ test('pages: the language chosen in the app, else the browser; English asks for 
   assert.deepEqual(language('{"language":"de"}', ['el-GR']), ['credits-de.mjs', 'hidden']); assert.deepEqual(language(null, ['el-GR', 'en']), ['credits-el.mjs', 'hidden']); assert.deepEqual(language('{"language":""}', ['pt-PT', 'it']), ['credits-it.mjs', 'hidden']); assert.deepEqual(language('{"language":"en"}', ['el']), ['', 'shown']); assert.deepEqual(language('broken', ['ja']), ['', 'shown']);
   assert.match(read('assets/pages-v1/lang.js'), /setTimeout\(show, 1500\)/, 'the page never stays hidden');
 });
-test('pages: the challenge works offline in the chosen language, and its number field accepts hyphens', () => {
-  const sw = read('sw.js'), h = read('challenge/index.html'); for (const u of [...h.matchAll(/(?:href|src)="(\/challenge\/[^"]+\?v=\d+)"/g)].map(m => m[1])) assert.ok(sw.includes(`'${u}'`), u); assert.match(sw, /'\/assets\/pages-v1\/lang\.js'/); assert.match(sw, /\/assets\/pages-v1\/challenge-\$\{l\}\.mjs/);
+test('pages: the challenge assets exist (cached on demand when opened), and its number field accepts hyphens', () => {
+  const sw = read('sw.js'), h = read('challenge/index.html');
+  for (const u of [...h.matchAll(/(?:href|src)="(\/challenge\/[^"]+\?v=\d+)"/g)].map(m => m[1])) assert.ok(fs.existsSync(path.join(ROOT, u.split('?')[0])), u);
+  assert.ok(fs.existsSync(path.join(ROOT, 'assets/pages-v1/lang.js')));
+  assert.match(sw, /caches\.open\(CACHE_KEY\)\.then\(c => c\.put\(request, copy\)\)/, 'challenge assets cache on first visit');
   const re = new RegExp('^(?:' + h.match(/pattern="([^"]+)"/)[1] + ')$', 'v'); assert.ok(re.test('3017-6204 22003')); assert.ok(!re.test('abc'));
 });
 

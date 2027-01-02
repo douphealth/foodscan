@@ -9,6 +9,12 @@ on:
     branches: [main]
     paths-ignore: ['**.md']
   pull_request: {}
+  workflow_dispatch:
+    inputs:
+      live_url:
+        description: 'Optional live origin to verify with verify-deploy.mjs (uses web=0)'
+        required: false
+        default: 'https://food-scan.gearuptofit.com'
 
 permissions:
   contents: read
@@ -27,7 +33,46 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Build integrity checks
+        run: |
+          node build.mjs --check
+          node tools/bundle.mjs --check
+          node tools/namelink-worker.mjs --check
       - name: Tests
         run: node --test qa/*.test.mjs
       - name: Price linker and quarantine tests
         run: node --test price-refresh/refresh/test/pricelink.test.mjs price-refresh/refresh/test/namelink.test.mjs
+
+  browser-e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install Playwright Chromium outside repo
+        run: |
+          mkdir -p /tmp/pw
+          npm --prefix /tmp/pw install --no-save playwright
+          /tmp/pw/node_modules/.bin/playwright install --with-deps chromium
+      - name: Real Service Worker offline, update, barcode UX & compare E2E
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+        run: node qa/offline-sw.browser.mjs
+      - name: Full UI click-through E2E
+        env:
+          NODE_PATH: /tmp/pw/node_modules
+        run: node qa/experience115.browser.mjs
+
+  verify-live:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Verify live deployment (GET/HEAD, signed manifest, positive & negative samples, web=0)
+        run: node price-refresh/tools/verify-deploy.mjs "${{ inputs.live_url }}"

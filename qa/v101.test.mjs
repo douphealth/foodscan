@@ -125,9 +125,9 @@ test('keygen writes a private key that is never printed, refuses to overwrite it
   const pubLine = a.stdout.split('\n').find(l => l.startsWith('FOODSCAN_PRICE_DATA_PUBKEY=')); assert.equal(Buffer.from(pubLine.split('=')[1], 'base64').length, 32);
   assert.notEqual(run().status, 0, 'a second run does not overwrite the key');
 });
-test('the daily refresh workflow signs the data when the secret exists, and says loudly when it does not', () => {
+test('the daily refresh workflow signs the data when the secret exists, and refuses unsigned publication when it does not', () => {
   const y = read('.github/workflows/refresh-prices.yml');
-  assert.match(y, /PRICE_DATA_SIGNING_KEY: \$\{\{ secrets\.PRICE_DATA_SIGNING_KEY \}\}/); assert.match(y, /sign-price-data\.mjs sign out --key/); assert.match(y, /::warning::PRICE_DATA_SIGNING_KEY is not set/);
+  assert.match(y, /PRICE_DATA_SIGNING_KEY: \$\{\{ secrets\.PRICE_DATA_SIGNING_KEY \}\}/); assert.match(y, /sign-price-data\.mjs sign out --key/); assert.match(y, /::error::PRICE_DATA_SIGNING_KEY is not set/); assert.match(y, /sign-price-data\.mjs verify out/);
   assert.ok(y.indexOf('Sign the data') < y.indexOf('Publish to prices-data'), 'signed before it is published');
 });
 

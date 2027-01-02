@@ -4,7 +4,7 @@
  * Logic (and what was checked) lives in daily-v98-core.mjs; this file only draws it.
  * Uses the same engine module as the app (domain-v119.mjs), so grades match and the app's own translated messages are reused. */
 import { assessGrade, dataQuality, validBarcode, ns23Kinds } from './assets/domain-v119.mjs';
-import { confirmedBasis, sugarScale, SUGAR_SOURCE, MAX_COMPARE, LENSES, num, r1, auditProduct, lensVerdict, computeStreak, parseBackup, BACKUP_KEY, gtin14, presetsFor, logEntry, dayIntake, LIMITS, progress, parseAmount, rememberPortion, AMOUNT_MIN, AMOUNT_MAX, labelCode, mergeLabel, provenance, weekPulse, listAdd, listRemove, gradeGain, listSummary, gtinCheckOk, weekReady, newestDailyRecord, compareMetricBest, equalAmountDifference, createRevisionTracker, createSnapshotIndex, priorityUpgrade, canWarmReport } from './daily-v98-core.mjs';
+import { confirmedBasis, sugarScale, SUGAR_SOURCE, MAX_COMPARE, LENSES, num, r1, auditProduct, lensVerdict, computeStreak, parseBackup, serializeBackup, restoreBackup, BACKUP_KEY, gtin14, presetsFor, logEntry, dayIntake, LIMITS, progress, parseAmount, rememberPortion, AMOUNT_MIN, AMOUNT_MAX, labelCode, mergeLabel, provenance, weekPulse, listAdd, listRemove, gradeGain, listSummary, gtinCheckOk, weekReady, newestDailyRecord, compareMetricBest, equalAmountDifference, createRevisionTracker, createSnapshotIndex, priorityUpgrade, canWarmReport } from './daily-v98-core.mjs';
 import { detectMarket, setMarket, marketName, marketFlag, marketsSorted, dismissSuggestion } from './prices/market-v83.mjs';
 import { mountStudioHome, mountStudioSearch, enhanceStudioScanner } from './foodscan-studio-v1.mjs';
 import { TRACK_KEY, validSwaps, untrackSwap, markSwapped, occurrence, occurrenceDelta, planDay, impactWindow, swapStreak, yearPace, changeTone } from './swap-tracker-core-v1.mjs';
@@ -47,6 +47,8 @@ const TX = {
     lensLabel: 'My Lens: show what matters to you on every product (EU nutrition-claim thresholds):',
     backupExport: 'Export backup', backupImport: 'Restore backup',
     backupDone: 'Backup file downloaded. It holds only this device’s data.',
+    backupTooBig: 'Your saved data is too large to export as a single backup file.',
+    saveFailed: 'Could not save to this device’s storage. Nothing was changed.',
     restoreDone: n => `Restored ${n} items. Reloading…`,
     restoreBad: 'That file is not a valid FoodScan backup.',
     trustEye: 'Data check',
@@ -136,6 +138,8 @@ const TX = {
     lensLabel: 'Ο Φακός μου: δες ό,τι σε νοιάζει σε κάθε προϊόν (όρια της ΕΕ για τους ισχυρισμούς διατροφής):',
     backupExport: 'Εξαγωγή αντιγράφου', backupImport: 'Επαναφορά αντιγράφου',
     backupDone: 'Το αντίγραφο κατέβηκε. Περιέχει μόνο τα δεδομένα αυτής της συσκευής.',
+    backupTooBig: 'Τα αποθηκευμένα δεδομένα είναι πολύ μεγάλα για εξαγωγή σε ένα αρχείο.',
+    saveFailed: 'Δεν έγινε η αποθήκευση στη συσκευή. Δεν άλλαξε τίποτα.',
     restoreDone: n => `Επαναφέρθηκαν ${n} στοιχεία. Επαναφόρτωση…`,
     restoreBad: 'Το αρχείο δεν είναι έγκυρο αντίγραφο FoodScan.',
     trustEye: 'Έλεγχος δεδομένων',
@@ -533,7 +537,7 @@ function wireLoc(h, view, t) {
 function wireMore(h, view, t) {
   const say = text => { const s = h.querySelector('#fs98-hub-status'); if (s) s.textContent = text; };
   h.querySelectorAll('[data-fs98-lens]').forEach(b => b.addEventListener('click', () => { toggleLens(b.dataset.fs98Lens); renderHub(view); }));
-  h.querySelector('[data-fs98-export]')?.addEventListener('click', () => { exportBackup(); say(t.backupDone); });
+  h.querySelector('[data-fs98-export]')?.addEventListener('click', () => { try { exportBackup(); say(t.backupDone); } catch (e) { say(e?.message === 'too_large' ? t.backupTooBig : t.restoreBad); } });
   const fileIn = h.querySelector('#fs98-import-input');
   h.querySelector('[data-fs98-import]')?.addEventListener('click', () => fileIn?.click());
   fileIn?.addEventListener('change', async () => {
@@ -806,7 +810,10 @@ function renderHub(view) {
     }));
     wirePicker(h.querySelector('.fs99-pick'), pickRec?.product, after);
     h.querySelectorAll('[data-fs99-rm]').forEach(b => b.addEventListener('click', () => { if (removeDailyLog(Number(b.dataset.fs99Rm), b.dataset.fs99Key)) after(t.removedMsg(b.dataset.fs99Name)); }));
-    h.querySelectorAll('[data-fs100-rm]').forEach(b => b.addEventListener('click', () => { writeJSON(LIST_KEY, listRemove(getList(), b.dataset.fs100Rm)); after(t.listRemovedMsg(b.dataset.fs100Name)); }));
+    h.querySelectorAll('[data-fs100-rm]').forEach(b => b.addEventListener('click', () => {
+      if (writeJSON(LIST_KEY, listRemove(getList(), b.dataset.fs100Rm))) after(t.listRemovedMsg(b.dataset.fs100Name));
+      else after(t.saveFailed);
+    }));
     wireSwaps(h, view, after);
   });
 }
@@ -996,16 +1003,14 @@ function openCompareModal() {
 }
 
 function exportBackup() {
-  const data = {};
-  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && BACKUP_KEY.test(k)) data[k] = localStorage.getItem(k); }
-  const blob = new Blob([JSON.stringify({ app: 'FoodScan', version: '108.8.0', exportedAt: new Date().toISOString(), data }, null, 2)], { type: 'application/json' });
+  const text = serializeBackup(localStorage, { version: '116.0.0' });
+  const blob = new Blob([text], { type: 'application/json' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `foodscan-backup-${todayKey()}.json`; a.click();
   setTimeout(() => URL.revokeObjectURL(a.href), 1500);
+  return true;
 }
 function importBackup(text) {
-  const pairs = parseBackup(text);
-  for (const [k, v] of pairs) localStorage.setItem(k, v);
-  return pairs.length;
+  return restoreBackup(text, localStorage);
 }
 
 /* Which page, which cards. The home hub needs the language, the saved/history/log data and the lens set: when none of them changed, nothing is redone. */

@@ -24,6 +24,27 @@ export async function newestSnapshotDay(tryDay, { now = Date.now(), maxBack = MA
   return null;
 }
 
+/** 116.1: validate an observatory snapshot BEFORE selecting it, so an HTTP 200 error page or truncated/empty file
+ *  never wins over an older valid day or crashes independent shop refreshes. */
+export function validatePosokaneiSnapshot(doc, { minProducts = 5000, minPriced = 1000 } = {}) {
+  if (!doc || typeof doc !== 'object') return { ok: false, reason: 'not_an_object' };
+  const day = String(doc.date || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return { ok: false, reason: 'invalid_date' };
+  const t = Date.parse(day + 'T00:00:00Z');
+  if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== day) return { ok: false, reason: 'invalid_calendar_date' };
+  if (!Array.isArray(doc.products) || doc.products.length < minProducts) return { ok: false, reason: `too_few_products:${doc.products?.length || 0}` };
+  let priced = 0;
+  for (const p of doc.products) {
+    if (!p || typeof p !== 'object') continue;
+    const rp = Array.isArray(p.retailer_prices) ? p.retailer_prices : [];
+    const gr = p.gr && typeof p.gr === 'object' ? Object.values(p.gr) : [];
+    const arr = Array.isArray(p.prices) ? p.prices : [];
+    if (rp.some(x => Number(x?.price) > 0) || gr.some(x => Number(x?.price ?? x?.p ?? x) > 0) || arr.some(x => Number(x?.price ?? x?.p ?? x) > 0)) priced++;
+  }
+  if (priced < minPriced) return { ok: false, reason: `too_few_priced:${priced}` };
+  return { ok: true, day, products: doc.products.length, priced };
+}
+
 /** 113: how many products of a seed really carry a price. A seed of 1,456 products with empty price lists passed the old gate, which counted products. */
 export const pricedProducts = seed => Object.values(seed?.products || {}).filter(p => Array.isArray(p?.p) && p.p.length > 0).length;
 /** The seed with the most priced products; the first of equals. */

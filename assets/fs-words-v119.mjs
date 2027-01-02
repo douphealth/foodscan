@@ -271,6 +271,8 @@ export const WORDS = {
   "Better choice": ["Meilleur choix","Bessere Wahl","Mejor opción","Scelta migliore"],
   "Your own label, {d}": ["Ta propre étiquette, {d}","Dein eigenes Etikett, {d}","Tu propia etiqueta, {d}","La tua etichetta, {d}"],
   "Complete record": ["Fiche complète","Vollständige Angaben","Ficha completa","Scheda completa"],
+  "Contradictory record — check the pack": ["Fiche contradictoire — vérifie l’emballage","Widersprüchliche Angaben — prüfe die Packung","Ficha contradictoria — revisa el envase","Scheda contraddittoria — controlla la confezione"],
+  "Could not check right now — try again later": ["Impossible de vérifier maintenant — réessaie plus tard","Gerade nicht prüfbar — versuche es später erneut","No se pudo comprobar ahora — inténtalo más tarde","Impossibile controllare ora — riprova più tardi"],
   "{a} of {b} numbers": ["{a} chiffres sur {b}","{a} von {b} Werten","{a} de {b} datos","{a} valori su {b}"],
   ", no ingredients": [", sans ingrédients",", ohne Zutaten",", sin ingredientes",", senza ingredienti"],
   "No ingredient list": ["Pas de liste d’ingrédients","Keine Zutatenliste","Sin lista de ingredientes","Nessun elenco ingredienti"],
@@ -793,5 +795,7 @@ export const WORDS = {
   "8 olives": ["8 olives","8 Oliven","8 aceitunas","8 olive"],
   "Showing results for “{q}”.": ["Résultats pour « {q} ».","Ergebnisse für „{q}“.","Resultados para «{q}».","Risultati per «{q}»."],
   "Search for “{q}” exactly": ["Chercher exactement « {q} »","Genau nach „{q}“ suchen","Buscar exactamente «{q}»","Cerca esattamente «{q}»"],
-  "Did you mean “{q}”?": ["Tu voulais dire « {q} » ?","Meintest du „{q}“?","¿Querías decir «{q}»?","Intendevi «{q}»?"]
+  "Did you mean “{q}”?": ["Tu voulais dire « {q} » ?","Meintest du „{q}“?","¿Querías decir «{q}»?","Intendevi «{q}»?"],
+  "Could not save on this device. Storage may be full.": ["Impossible d’enregistrer sur cet appareil. Le stockage est peut-être plein.","Konnte auf diesem Gerät nicht gespeichert werden. Der Speicher ist möglicherweise voll.","No se pudo guardar en este dispositivo. Puede que el almacenamiento esté lleno.","Impossibile salvare su questo dispositivo. Lo spazio potrebbe essere pieno."],
+  "This device’s storage is full. Nothing was changed.": ["Le stockage de cet appareil est plein. Rien n’a été modifié.","Der Speicher dieses Geräts ist voll. Nichts wurde geändert.","El almacenamiento de este dispositivo está lleno. No se ha cambiado nada.","Lo spazio di questo dispositivo è pieno. Non è stato modificato nulla."]
 };

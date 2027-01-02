@@ -33,10 +33,10 @@ async function installFetches() {
 
 test('108.4: the service worker precache reuses immutable /assets/ files the page already loaded instead of downloading them again', async () => {
   const fetches = await installFetches();
-  assert.ok(fetches.length > 50, `precache fetched ${fetches.length} files`);
+  assert.ok(fetches.length >= 15 && fetches.length <= 45, `lean precache fetched ${fetches.length} files`);
   assert.deepEqual(fetches.filter(f => f.cache === 'reload').map(f => f.path), [], "no file skips the HTTP cache with cache:'reload'");
   const assets = fetches.filter(f => f.path.startsWith('/assets/'));
-  assert.ok(assets.length > 30, 'the app modules are precached');
+  assert.ok(assets.length >= 12, 'the core app modules are precached');
   for (const f of assets) assert.equal(f.cache, 'default', `${f.path} comes from the HTTP cache when the page loaded it`);
   for (const f of fetches.filter(f => !f.path.startsWith('/assets/'))) {
     const doc = ['/', '/demo/', '/how/', '/challenge/', '/prices/'].includes(new URL(f.url, 'https://food-scan.example').pathname);

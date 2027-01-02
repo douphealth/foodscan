@@ -162,13 +162,14 @@ export function renderScan(el, q, { signal } = {}) {
   on('d:more', () => sheet(u('Add another way', 'Βάλε με άλλον τρόπο'), html`<div class="d-tools is-in">${ways(true)}</div>`)); on('d:find', () => { closeSheet(); location.hash = '#/s/'; });
   on('d:type', () => { sheet(u('Type the numbers', 'Γράψε τους αριθμούς'), manualForm()); setTimeout(() => document.querySelector('#digits')?.focus(), 60); });
   const submit = e => { if (!e.target.matches?.('[data-type]')) return; e.preventDefault(); const c = digitsOf(e.target.querySelector('input').value), bad = wrongDigits(c); e.target.querySelector('[data-bad]').textContent = bad; if (!bad) { closeSheet(); add(c, 'typed'); } }; document.addEventListener('submit', submit);
+  const typeInput = e => { const f = e.target?.closest?.('[data-type]'); if (!f) return; const b = f.querySelector('[data-bad]'); if (b && b.textContent) b.textContent = ''; }; document.addEventListener('input', typeInput);
   const picked = async e => { if (!e.target.matches?.('[data-photo]') || !e.target.files?.[0]) return; const file = e.target.files[0]; closeSheet(); hint(u('Reading the photo…', 'Διαβάζω τη φωτογραφία…')); try { for (const c of await readPhoto(file)) add(c, 'photo'); } catch (x) { toast(x.message, { tone: 'bad', ms: 7000 }); draw(); } e.target.value = ''; }; document.addEventListener('change', picked);
 
   startCamera($('#cam'), { signal: stop.signal, onCodes: l => { if (alive() && !document.body.classList.contains('has-sheet')) seen(l); }, onLight: l => { if (torch && l < 45 && !hint.dark) { hint.dark = true; hint(u('Dark here? Tap the light', 'Σκοτεινά; Άναψε τον φακό')); $('[data-act="d:torch"]').classList.add('is-wanted'); } },
     onReady: r => { root.classList.add('is-live'); hint.last = u('Point at the barcode', 'Δείξε τις γραμμές του κωδικού'); if (r.torch) { torch = r.torch; $('[data-act="d:torch"]').hidden = false; } draw(); }, onError: m => { root.classList.add('no-cam'); hint.last = m; draw(); } }).then(c => { cam = c; if (!alive()) c.stop(); });
   if (S.items.length) for (const x of S.items) if (x.product) settle(x); draw(); const x0 = cur(); if (x0) alt(x0);
   const heard = e => { if (['me', 'profile', 'family'].includes(e.detail)) { for (const x of S.items) if (x.product) { settle(x); x.alt = undefined; } draw(); } }; addEventListener('fs:next', heard);
-  el.__add = add; return () => { endNew?.(); stop.abort(); cam?.stop(); clearInterval(sweep); document.removeEventListener('submit', submit); removeEventListener('fs:next', heard); document.removeEventListener('change', picked); try { speechSynthesis.cancel(); } catch {} };
+  el.__add = add; return () => { endNew?.(); stop.abort(); cam?.stop(); clearInterval(sweep); document.removeEventListener('submit', submit); document.removeEventListener('input', typeInput); removeEventListener('fs:next', heard); document.removeEventListener('change', picked); try { speechSynthesis.cancel(); } catch {} };
 }
 /** "I'm taking it": remembered as bought today, and ticked on the list if it was there. */
 export function take(p, a, yes) {

@@ -7,6 +7,7 @@
  *  - UK front-of-pack bands, low / high per 100 g and per 100 ml (gov.scot Supporting Healthy Choices, tables 1a and 1b).
  *  - EU 1924/2006 claims: fibre source 3 g, high 6 g per 100 g; protein source 12%, high 20% of energy.
  *  - EU 1169/2011 annex XIII reference intakes. USDA FoodData Central 173410: butter has 51.4 g saturated fat per 100 g. */
+import { trustedNutrient } from './domain-v119.mjs';
 export const finite = v => typeof v === 'number' && Number.isFinite(v) && v >= 0;
 export const RI = Object.freeze({ kcal: 2000, saturatedFat: 20, sugars: 90, protein: 50, salt: 6, carbohydrates: 260, fat: 70 });
 export const BANDS = Object.freeze({
@@ -188,7 +189,8 @@ export function swapScore({ base, baseGrade, cand, grade, check, me = cleanMe(),
 /** The differences a person can picture, for the same amount. Better and worse both appear: a swap is never sold on half the story. */
 export function differences(a, b, amount) {
   const x = contents(a?.nutrition, amount), y = contents(b?.nutrition, amount), out = [];
-  const push = (key, from, to, min, less = true) => { if (from === null || to === null) return; const d = to - from; if (Math.abs(d) < min) return; out.push({ key, from, to, d, better: less ? d < 0 : d > 0 }); };
+  const MAP = { sugar: 'sugars', salt: 'salt', sat: 'saturatedFat', fiber: 'fiber', protein: 'protein' };
+  const push = (key, from, to, min, less = true) => { if (from === null || to === null) return; const nk = MAP[key]; if (nk && (!trustedNutrient(a, nk) || !trustedNutrient(b, nk))) return; const d = to - from; if (Math.abs(d) < min) return; out.push({ key, from, to, d, better: less ? d < 0 : d > 0 }); };
   push('sugar', x.sugar, y.sugar, 1); push('salt', x.salt, y.salt, 0.1); push('sat', x.sat, y.sat, 0.5); push('fiber', x.fiber, y.fiber, 1, false); push('protein', x.protein, y.protein, 2, false);
   const size = o => Math.abs(o.d) / ({ sugar: 50, salt: 5, sat: 20, fiber: 25, protein: 50 })[o.key];
   return out.sort((p, q) => size(q) - size(p));

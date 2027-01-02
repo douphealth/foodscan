@@ -60,6 +60,24 @@ function contradictions(p) {
   if (known(n.kcal) && lower > 0 && n.kcal + Math.max(20, lower * 0.18) < lower && !(known(n.kj) && n.kj / 4.184 + Math.max(20, lower * 0.18) >= lower)) out.push(t("Calories contradict the reported macronutrients"));
   return out;
 }
+function untrustedNutrients(p) {
+  const keys = /* @__PURE__ */ new Set(), n = p?.nutrition || {}, q = dataQuality(p), blocked = q.state === "blocked";
+  let all = blocked;
+  if (known(n.sugars) && known(n.carbohydrates) && n.sugars > n.carbohydrates + 0.5) { keys.add("sugars"); keys.add("carbohydrates"); }
+  if (known(n.saturatedFat) && known(n.fat) && n.saturatedFat > n.fat + 0.5) { keys.add("saturatedFat"); keys.add("fat"); }
+  if (zeroSugarIngredientConflict(p)) keys.add("sugars");
+  for (const x of implausible(p)) {
+    if (x.key === "fat" && (known(n.fat) ? n.fat : 0) + (known(n.carbohydrates) ? n.carbohydrates : 0) + (known(n.protein) ? n.protein : 0) > 105) all = true;
+    keys.add(x.key);
+  }
+  for (const d of disagreements(p)) keys.add(d.k);
+  return { all, keys, blocked, reasons: q.reasons || [] };
+}
+function trustedNutrient(p, key) {
+  if (!p || !known(p?.nutrition?.[key])) return false;
+  const u = untrustedNutrients(p);
+  return !u.all && !u.keys.has(key);
+}
 var fieldCount = (p) => NUTRIENT_KEYS.filter((k) => known(p?.nutrition?.[k])).length;
 var isUnnamed = (p) => p?.nameMissing === true || !p?.name || p.name === `Product ${p.barcode}`;
 function dataQuality(p) {

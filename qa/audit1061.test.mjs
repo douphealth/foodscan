@@ -21,9 +21,8 @@ test('"Later" takes the bar’s text colour, in a stylesheet that is not cached 
   const css = read('prices/native-v83.css');
   assert.match(rule(css, '.updatebar .btn--ghost'), /^color:var\(--surface,#fff\);border-color:color-mix\(in srgb,var\(--surface,#fff\) 45%,transparent\)$/);
   assert.match(rule(css, '.updatebar .btn--ghost:focus-visible'), /outline:2px solid var\(--surface,#fff\)/);
-  // every page that can show the bar loads this stylesheet, and the service worker keeps it
-  // 109: the new shell loads it together with the older report and draws its own update bar everywhere else
+  // every page that can show the bar loads this stylesheet; sw.js caches same-origin stylesheets on demand (Finding #9: lean startup precache)
   assert.match(read('assets/fs-app-v119.js'), /'\/prices\/native-v83\.css'/); assert.match(read('assets/fs-app-v119.js'), /A new version is ready/);
-  assert.match(read('sw.js'), /'\/prices\/native-v83\.css'/);
+  assert.match(read('sw.js'), /caches\.open\(CACHE_KEY\)\.then\(c => c\.put\(request, copy\)\)/);
   assert.match(read('assets/app-V52SOTA1-v119.js'), /className="updatebar"/, 'the bar is built by the app bundle, which needed no change');
 });

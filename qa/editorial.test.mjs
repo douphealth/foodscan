@@ -14,7 +14,7 @@ test('the responsive cover uses two local WebP files and neither exceeds its web
     assert.equal(b.toString('ascii',0,4),'RIFF');
     assert.equal(b.toString('ascii',8,12),'WEBP');
     assert.ok(ui.includes('/'+path),path);
-    assert.ok(sw.includes('/'+path),path);
+    assert.ok(sw.includes("url.pathname.startsWith('/assets/')"), 'runtime-cached on demand when viewed');
   }
   assert.match(ui,/art\.srcset = /);
   assert.match(ui,/art\.sizes = /);

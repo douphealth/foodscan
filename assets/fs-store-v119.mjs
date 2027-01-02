@@ -6,7 +6,19 @@ export const KEYS = { me: 'foodscan:me:v1', shop: 'foodscan:shop:v1', day: 'food
 const OLD = { lens: 'foodscan:lens:v98', daily: 'foodscan:daily:v98', swaps: 'foodscan:list:v100', basket: 'foodscan:price-basket:v65', log: 'fs13:diary' };
 const mem = new Map(); let blocked = false;
 const read = k => { if (blocked && mem.has(k)) return mem.get(k); try { const v = localStorage.getItem(k); return v === null ? null : JSON.parse(v); } catch { return mem.get(k) ?? null; } };
-const write = (k, v) => { mem.set(k, v); try { localStorage.setItem(k, JSON.stringify(v)); } catch { blocked = true; dispatchEvent(new CustomEvent('fs:full')); } };
+const write = (k, v) => {
+  const raw = JSON.stringify(v);
+  try {
+    localStorage.setItem(k, raw);
+    if (localStorage.getItem(k) !== raw) throw new Error('verify');
+    mem.set(k, v);
+    return true;
+  } catch {
+    blocked = true;
+    dispatchEvent(new CustomEvent('fs:full'));
+    return false;
+  }
+};
 const tell = what => dispatchEvent(new CustomEvent('fs:next', { detail: what }));
 export const today = (d = new Date()) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
@@ -25,7 +37,7 @@ export function shop() {
   if (items.length) write(KEYS.shop, { v: 1, items });
   return items;
 }
-export function setShop(items) { write(KEYS.shop, { v: 1, items }); tell('shop'); return items; }
+export function setShop(items) { const ok = write(KEYS.shop, { v: 1, items }); if (ok) tell('shop'); return ok ? items : null; }
 export const putShop = item => setShop(addItem(shop(), { ...item, at: Date.now() }));
 export const inShop = (kind, ref) => shop().find(i => i.id === `${kind}:${ref}`) || null;
 
@@ -50,25 +62,63 @@ export const buyNow = item => setBought(buy(bought(), item, today()));
 export const undoBuy = code => setBought(unbuy(bought(), String(code), today()));
 
 const MINE = /^(?:fs13:|foodscan[:.])/;
-/** One file with everything. It keeps the older format's fields too, so 108.8 can read it as well. */
-export function exportAll() { const doc = JSON.parse(exportOld()), data = {}; for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (MINE.test(k) && !/outbox|pool/.test(k)) data[k] = localStorage.getItem(k); } return JSON.stringify({ ...doc, version: '111.0.0', data }, null, 1); }
-/** Reads a backup of this release or of an older one. Adds to what is here; never empties it. */
+export const BACKUP_LIMIT = 5e6;
+/** One file with everything. Guarantees the exported text fits BACKUP_LIMIT and can be re-imported by importAll(). */
+export function exportAll() {
+  const doc = JSON.parse(exportOld()), data = {};
+  for (let i = 0; i < localStorage.length; i++) { const k = localStorage.key(i); if (k && MINE.test(k) && !/outbox|pool/.test(k)) data[k] = localStorage.getItem(k); }
+  const out = { ...doc, version: '116.0.0', data };
+  let json = JSON.stringify(out, null, 1);
+  if (json.length > BACKUP_LIMIT) json = JSON.stringify(out);
+  if (json.length > BACKUP_LIMIT) throw new Error('big');
+  return json;
+}
+/** Atomic backup restore: validates everything first, snapshots every key to be written, and rolls back completely if storage fills up mid-write. */
 export function importAll(text) {
-  if (typeof text !== 'string' || text.length > 5e6) throw new Error('big');
+  if (typeof text !== 'string' || text.length > BACKUP_LIMIT) throw new Error('big');
   let doc; try { doc = JSON.parse(text); } catch { throw new Error('bad'); }
   if (!doc || doc.app !== 'FoodScan') throw new Error('bad');
-  let n = 0; const old = ['history', 'saved', 'diary', 'profile'].some(k => doc[k]);
-  if (old) { const r = importOld(text); n += r.saved + r.history + r.diary; }
+  const old = ['history', 'saved', 'diary', 'profile'].some(k => doc[k]);
+  const planned = new Map(); let n = 0;
   if (doc.data && typeof doc.data === 'object' && !Array.isArray(doc.data)) for (const [k, v] of Object.entries(doc.data)) {
-    if (!MINE.test(k) || typeof v !== 'string') continue; let val; try { val = JSON.parse(v); } catch { val = undefined; }
-    if (k === KEYS.shop) { const now = shop(), add = (val?.items || []).map(cleanItem).filter(i => i && !now.some(x => x.id === i.id)); if (add.length) { setShop([...now, ...add].slice(0, 100)); n += add.length; } }
-    else if (k === KEYS.day) { const now = own(), add = (val?.items || []).map(cleanEntry).filter(i => i && !now.some(x => x.id === i.id)); if (add.length) { write(KEYS.day, { v: 1, items: [...now, ...add].sort((a, b) => a.at - b.at).slice(-1500) }); n += add.length; } }
-    else if (k === KEYS.family) { const now = people(), add = cleanPeople(val).filter(p => !now.some(x => x.id === p.id || x.name === p.name)); if (add.length) { setPeople([...now, ...add]); n += add.length; } }
-    else if (k === KEYS.bought) { const now = bought(), out = new Map(now.map(b => [b.code, b])); let m = 0; for (const b of cleanBought(val)) { const o = out.get(b.code), on = [...new Set([...(o?.on || []), ...b.on])].sort().slice(-24); if (!o || on.length > o.on.length) { m++; out.set(b.code, { ...(o && o.on.at(-1) >= b.on.at(-1) ? o : b), on }); } } if (m) { setBought([...out.values()].slice(0, 200)); n += m; } }
-    else if (k === KEYS.fix) { const now = read(KEYS.fix)?.items || {}, add = Object.entries(val?.items || {}).filter(([c, f]) => /^\d{8,14}$/.test(c) && f && typeof f === 'object' && !(now[c]?.at >= f.at)); if (add.length) { write(KEYS.fix, { v: 1, items: { ...now, ...Object.fromEntries(add) } }); n += add.length; } }
+    if (!MINE.test(k) || typeof v !== 'string') continue;
+    let val; try { val = JSON.parse(v); } catch { val = undefined; }
+    if (k === KEYS.shop) { const now = shop(), add = (val?.items || []).map(cleanItem).filter(i => i && !now.some(x => x.id === i.id)); if (add.length) { planned.set(KEYS.shop, JSON.stringify({ v: 1, items: [...now, ...add].slice(0, 100) })); n += add.length; } }
+    else if (k === KEYS.day) { const now = own(), add = (val?.items || []).map(cleanEntry).filter(i => i && !now.some(x => x.id === i.id)); if (add.length) { planned.set(KEYS.day, JSON.stringify({ v: 1, items: [...now, ...add].sort((a, b) => a.at - b.at).slice(-1500) })); n += add.length; } }
+    else if (k === KEYS.family) { const now = people(), add = cleanPeople(val).filter(p => !now.some(x => x.id === p.id || x.name === p.name)); if (add.length) { planned.set(KEYS.family, JSON.stringify({ v: 1, people: cleanPeople({ people: [...now, ...add] }) })); n += add.length; } }
+    else if (k === KEYS.bought) { const now = bought(), out = new Map(now.map(b => [b.code, b])); let m = 0; for (const b of cleanBought(val)) { const o = out.get(b.code), on = [...new Set([...(o?.on || []), ...b.on])].sort().slice(-24); if (!o || on.length > o.on.length) { m++; out.set(b.code, { ...(o && o.on.at(-1) >= b.on.at(-1) ? o : b), on }); } } if (m) { planned.set(KEYS.bought, JSON.stringify({ v: 1, items: [...out.values()].slice(0, 200) })); n += m; } }
+    else if (k === KEYS.fix) { const now = read(KEYS.fix)?.items || {}, add = Object.entries(val?.items || {}).filter(([c, f]) => /^\d{8,14}$/.test(c) && f && typeof f === 'object' && !(now[c]?.at >= f.at)); if (add.length) { planned.set(KEYS.fix, JSON.stringify({ v: 1, items: { ...now, ...Object.fromEntries(add) } })); n += add.length; } }
     else if (k.startsWith('fs13:') && old) continue;
-    else if (k === KEYS.me ? !read(KEYS.me) || !me().needs.length : localStorage.getItem(k) === null || !old) { try { localStorage.setItem(k, v); n++; } catch {} }
+    else if (k === KEYS.me ? !read(KEYS.me) || !me().needs.length : localStorage.getItem(k) === null || !old) { planned.set(k, v); n++; }
   }
+  const oldKeys = old ? ['fs13:history', 'fs13:saved', 'fs13:diary', 'fs13:profile', 'fs13:usual'] : [];
+  const snapshot = new Map();
+  for (const k of new Set([...oldKeys, ...planned.keys()])) snapshot.set(k, localStorage.getItem(k));
+  const written = [];
+  try {
+    if (old) {
+      const r = importOld(text);
+      for (const k of oldKeys) if (localStorage.getItem(k) !== snapshot.get(k)) written.push(k);
+      if (r.failed) throw new Error('full');
+      n += r.saved + r.history + r.diary;
+    }
+    for (const [k, v] of planned) {
+      localStorage.setItem(k, v);
+      if (localStorage.getItem(k) !== v) throw new Error('full');
+      written.push(k);
+    }
+  } catch (err) {
+    for (let i = written.length - 1; i >= 0; i--) {
+      const k = written[i], prev = snapshot.get(k);
+      try { if (prev === null || prev === undefined) localStorage.removeItem(k); else localStorage.setItem(k, prev); } catch {}
+    }
+    mem.clear();
+    if (typeof dispatchEvent === 'function' && typeof Event === 'function') {
+      try { dispatchEvent(Object.assign(new Event('storage'), { key: null })); } catch {}
+    }
+    throw new Error('full');
+  }
+  for (const [k, v] of planned) { try { mem.set(k, JSON.parse(v)); } catch {} }
   applyBig(); tell('import'); return n;
 }
 export function wipeAll() { wipeOld(); for (const k of Object.keys(localStorage)) if (/^(?:foodscan[:.]|fs85:|fs591:|fs\d*:)/.test(k)) localStorage.removeItem(k); try { sessionStorage.clear(); } catch {} mem.clear(); applyBig(); tell('wipe'); }

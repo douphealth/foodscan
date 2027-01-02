@@ -1,20 +1,24 @@
 /* How much we know about one food, how old it is, and the two facts that stand beside the grade and are never mixed into it: processing (NOVA) and additives. */
 import { u, NAME, dateWord, num, grams } from './fs-ui-v119.js';
-import { h as odd } from './chunk-2OB4V521-v119.js';
+import { h as odd, k as qualityOf, untrustedNutrients } from './chunk-2OB4V521-v119.js';
 import { discoveryFamily } from './comparison-guards-v119.mjs';
 import { finite } from './fs-core-v119.mjs';
 export const ROWS = ['kcal', 'fat', 'saturatedFat', 'carbohydrates', 'sugars', 'protein', 'salt'];
 const time = v => { const n = typeof v === 'number' ? (v < 1e12 ? v * 1000 : v) : Date.parse(v || ''); return Number.isFinite(n) && n > 9e11 ? n : 0; };
 /** { known, of, missing, ingredients, edited, age (months), old, odd } */
 export function record(p, now = Date.now()) {
-  const n = p?.nutrition || {}, missing = ROWS.filter(k => !finite(n[k])), edited = time(p?.sourceModified), age = edited ? Math.max(0, (now - edited) / 2629800000) : null; let strange = []; try { strange = p?.own ? [] : odd(p) || []; } catch {}
-  return { known: ROWS.length - missing.length, of: ROWS.length, missing, ingredients: String(p?.ingredients || '').trim().length > 2, edited, age, old: age !== null && age > 36, odd: strange };
+  const n = p?.nutrition || {}, missing = ROWS.filter(k => !finite(n[k])), edited = time(p?.sourceModified), age = edited ? Math.max(0, (now - edited) / 2629800000) : null;
+  let strange = [], blocked = false, untrusted = false;
+  try { if (!p?.own) { strange = odd(p) || []; const u = untrustedNutrients(p); blocked = u.blocked || qualityOf(p)?.state === 'blocked'; untrusted = blocked || u.keys.size > 0; } } catch {}
+  return { known: ROWS.length - missing.length, of: ROWS.length, missing, ingredients: String(p?.ingredients || '').trim().length > 2, edited, age, old: age !== null && age > 36, odd: strange, blocked, untrusted };
 }
 const month = ms => dateWord(new Date(ms).toISOString().slice(0, 10), { month: 'long', year: 'numeric' });
-/** One line, always there: how complete, how old. */
+/** One line, always there: how complete, how old. Never calls a contradictory record "Complete record". */
 export function recordLine(p, r = record(p)) {
   if (p?.own?.all) return u('Your own label, {d}', 'Η δική σου ετικέτα, {d}', { d: month(p.own.at) });
-  const kind = !!(p?.own?.kind || p?.nutriScore || familyOf(p) || (p?.categories || []).some(c => KIND[0][0].test(String(c).slice(3)))), full = !r.missing.length && r.ingredients, what = full ? kind ? u('Complete record', 'Πλήρη στοιχεία') : u('Every number, but not the kind of food', 'Όλοι οι αριθμοί, αλλά όχι το είδος') : r.missing.length ? u('{a} of {b} numbers', '{a} από {b} αριθμούς', { a: r.known, b: r.of }) + (r.ingredients ? '' : u(', no ingredients', ', χωρίς συστατικά')) : u('No ingredient list', 'Χωρίς λίστα συστατικών');
+  const kind = !!(p?.own?.kind || p?.nutriScore || familyOf(p) || (p?.categories || []).some(c => KIND[0][0].test(String(c).slice(3)))), full = !r.missing.length && r.ingredients;
+  const bad = r.blocked || r.untrusted || r.odd?.length > 0;
+  const what = bad ? u('Contradictory record — check the pack', 'Αντιφατικά στοιχεία — δες τη συσκευασία') : full ? kind ? u('Complete record', 'Πλήρη στοιχεία') : u('Every number, but not the kind of food', 'Όλοι οι αριθμοί, αλλά όχι το είδος') : r.missing.length ? u('{a} of {b} numbers', '{a} από {b} αριθμούς', { a: r.known, b: r.of }) + (r.ingredients ? '' : u(', no ingredients', ', χωρίς συστατικά')) : u('No ingredient list', 'Χωρίς λίστα συστατικών');
   return `${what} · ${r.edited ? u('updated {d}', 'ενημέρωση {d}', { d: month(r.edited) }) : u('date unknown', 'άγνωστη ημερομηνία')}${p?.own?.onlyKind ? u(' · the kind is from you', ' · το είδος το είπες εσύ') : p?.own ? u(' · with your correction', ' · με τη δική σου διόρθωση') : ''}`;
 }
 export const missingWords = r => [...r.missing.map(k => NAME(k).toLowerCase()), ...(r.ingredients ? [] : [u('ingredients', 'συστατικά')])].join(', ');

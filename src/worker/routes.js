@@ -52,8 +52,9 @@ var worker_default = {
       if (url.pathname === "/api/events") return await collectEvent(request, env);
       if (url.pathname === "/api/photo-read") return await photoRoute(request, { on: env.PHOTO_READ === "on", ai: env.AI, db: env.FOODSCAN_PUBLIC_DB, secret: env.PHOTO_SECRET });
       if (!["GET", "HEAD"].includes(request.method)) return error("method_not_allowed", "Only GET requests are supported.", 405, {}, { Allow: "GET, HEAD" });
-      if (request.method === "HEAD") return new Response(null, { status: 200, headers: { "Cache-Control": "no-store", "X-FoodScan-Version": VERSION, "Content-Type": "application/json; charset=utf-8" } });
+      const apiReply = (res) => request.method === "HEAD" ? new Response(null, { status: res.status, headers: res.headers }) : res;
       if (url.pathname === "/api/health") {
+        if (request.method === "HEAD") return new Response(null, { status: 200, headers: { "Cache-Control": "no-store", "X-FoodScan-Version": VERSION, "Content-Type": "application/json; charset=utf-8" } });
         let catalogue=null;try{const m=await fs60Manifest(request,env);catalogue={status:"ready",country:"greece",products:m.productCount,exportedAt:m.exportedAt,source:m.source,coverage:m.coverage,routingSchema:2,categoryFiles:Object.keys(m.shards).length,sourceAgeDays:Math.floor((Date.now()-m.exportedAt)/86400000)};}catch{catalogue={status:"unavailable"};}
         const deep = url.searchParams.get("deep") === "1" ? await deepHealth(request, env) : null;
         const d1 = idxEnabled(env);
@@ -81,17 +82,17 @@ var worker_default = {
           notes: [d1 ? "Index-first mode: the catalogue answers first; empty answers fall back to the live search unless FOODSCAN_REQUIRE_INDEX=1." : "The bundled Greek catalogue works without D1. Live lookup is used only when needed or explicitly requested.", "Open Food Facts records are community-reported and may be incomplete.", ...!env.CONTACT_EMAIL ? ["Set CONTACT_EMAIL to identify this app to Open Food Facts."] : []]
         });
       }
-      if (url.pathname === "/api/alternatives") return await fs60LocalAlternatives(request,env) || await idxAlternatives(request, env, ctx);
-      if (url.pathname === "/api/search") return await idxSearch(request, env, ctx);
+      if (url.pathname === "/api/alternatives") return apiReply(await fs60LocalAlternatives(request,env) || await idxAlternatives(request, env, ctx));
+      if (url.pathname === "/api/search") return apiReply(await idxSearch(request, env, ctx));
       const match = url.pathname.match(/^\/api\/product\/(\d+)$/);
-      if (!match) return error("route_not_found", "Unknown API route.", 404);
-      if (!validBarcode2(match[1])) return error("invalid_barcode", "The barcode length or check digit is invalid.", 400);
+      if (!match) return apiReply(error("route_not_found", "Unknown API route.", 404));
+      if (!validBarcode2(match[1])) return apiReply(error("invalid_barcode", "The barcode length or check digit is invalid.", 400));
       const productResult0 = await fs101Product(request, env, ctx, match[1]);
       // 101: tell the page which market answered, so Greek-catalogue features (healthier swaps, similar-product estimates) stay in Greece
       const productResult = (() => { try { const h = new Headers(productResult0.headers); h.set('X-FoodScan-Market', fs101Greek(request) ? 'greece' : (marketCountry(request) || 'other')); return new Response(productResult0.body, {status:productResult0.status, statusText:productResult0.statusText, headers:h}); } catch { return productResult0; } })();
       if (FSC_AUTO_ENABLED(env) && productResult.status === 200 && typeof ctx?.waitUntil === 'function')
         ctx.waitUntil(fscIngestFromScan(productResult.clone(),env));
-      return productResult;
+      return apiReply(productResult);
     } catch (e) {
       console.error(JSON.stringify({ app: "FoodScan", version: VERSION, error: "worker_failure", message: String(e?.message || "").slice(0, 120) }));
       return error("server_error", "The request could not be completed. Saved foods still work.", 503, {}, { "Retry-After": "30" });
@@ -179,23 +180,30 @@ function gradeSentence(p, a) {
   return "No Nutri-Score is reported for this record, and FoodScan does not guess one.";
 }
 function describe(p, a) {
-  const n = p.nutrition, vals = [["sugars", "sugars"], ["saturatedFat", "saturated fat"], ["salt", "salt"]].filter(([k]) => n[k] !== null).map(([k, w]) => `${num(n[k])} g ${w}`);
-  const cubes = n.sugars !== null && n.sugars >= 4 ? ` (~${Math.round(n.sugars / 4)} sugar cubes)` : "";
+  const n = p.nutrition, u = untrustedNutrients(p), okKey = (k) => n[k] !== null && !u.all && !u.keys.has(k);
+  const vals = [["sugars", "sugars"], ["saturatedFat", "saturated fat"], ["salt", "salt"]].filter(([k]) => okKey(k)).map(([k, w]) => `${num(n[k])} g ${w}`);
+  const cubes = okKey("sugars") && n.sugars >= 4 ? ` (~${Math.round(n.sugars / 4)} sugar cubes)` : "";
   const pts = Number.isFinite(a.score) ? ` (${a.score} pts)` : "";
   const nova = p.nova ? ` · NOVA ${p.nova}` : "";
-  const grade = a.status === "reported" ? `source-reported Nutri-Score ${a.grade}${pts}${a.disagree ? " (the source's numbers do not agree)" : ""}` : a.status === "estimated" ? `calculated Nutri-Score ${a.grade}${pts}` : a.status === "withheld" ? "grade on hold (the record contradicts itself)" : "no published Nutri-Score";
+  const grade = a.status === "reported" ? `source-reported Nutri-Score ${a.grade}${pts}${a.disagree ? " (the source's numbers do not agree)" : ""}` : a.status === "estimated" ? `calculated Nutri-Score ${a.grade}${pts}` : a.status === "withheld" ? "grade on hold (the record contradicts itself; check the package)" : "no published Nutri-Score";
   return plain(`${p.name}${p.brand ? ` by ${String(p.brand).split(",")[0]}` : ""}: ${grade}${cubes}${nova}${vals.length ? `; per ${per(p)}: ${vals.join(", ")}` : ""}. Ingredients and allergen cross-check, with the method and its limits.`, 300);
 }
 function factsTable(p) {
-  const rows = ROWS.filter(([k]) => p.nutrition[k] !== null).map(([k, label, unit]) => `<tr><th scope="row">${label}</th><td>${escapeHTML(k === "kcal" ? Math.round(p.nutrition[k]) : num(p.nutrition[k]))} ${unit}</td></tr>`).join("");
-  return rows ? `<h2>Nutrition per ${per(p)}${p.basisSource === "assumed" ? " (unit assumed)" : ""}</h2><table><tbody>${rows}</tbody></table>` : "";
+  const u = untrustedNutrients(p);
+  const rows = ROWS.filter(([k]) => p.nutrition[k] !== null).map(([k, label, unit]) => {
+    const warn = u.all || u.keys.has(k);
+    return `<tr><th scope="row">${label}</th><td>${escapeHTML(k === "kcal" ? Math.round(p.nutrition[k]) : num(p.nutrition[k]))} ${unit}${warn ? " (needs verification)" : ""}</td></tr>`;
+  }).join("");
+  const note = u.blocked || u.keys.size ? "<p>Warning: reported values in this record contradict each other. They are shown as recorded and are not used to claim a nutritional advantage.</p>" : "";
+  return rows ? `<h2>Nutrition per ${per(p)}${p.basisSource === "assumed" ? " (unit assumed)" : ""}</h2>${note}<table><tbody>${rows}</tbody></table>` : "";
 }
 function allergenLines(p) {
   const r = reconcileAllergens(p), list2 = (keys) => keys.map((k) => escapeHTML(r.label(k))).join(", ");
   const lines = [r.declared.length ? `<li>Listed by the source: ${list2(r.declared)}</li>` : "", r.gaps.length ? `<li>Found in the ingredient text but not listed: ${list2(r.gaps)}</li>` : "", r.traces.length ? `<li>May contain traces: ${list2(r.traces)}</li>` : ""].join("");
   if (r.unknown) return "<h2>Allergens</h2><p>This record has no ingredient list, so allergens are unknown, not absent. Always read the pack.</p>";
   const open = lines ? [] : secondLook.doubt(p, ALLERGENS.map((a) => a.key).filter((k) => !PREFERENCES.has(k))).avoids;
-  return `<h2>Allergens</h2>${lines ? `<ul>${lines}</ul>` : open.length ? "<p>None listed by the source, and the ingredient text could not be fully checked: allergens are not known. Always read the pack.</p>" : "<p>None listed and none found in the ingredient text. That is not a guarantee: always read the pack.</p>"}`;
+  const unreadWarn = r.unreadable ? "<p>Part or all of the ingredient text cannot be fully checked in its recorded language: allergens are not known. Always read the pack.</p>" : "";
+  return `<h2>Allergens</h2>${lines ? `<ul>${lines}</ul>${unreadWarn}` : r.unreadable || open.length ? "<p>None listed by the source, and the ingredient text could not be fully checked: allergens are not known. Always read the pack.</p>" : "<p>None listed and none found in the ingredient text. That is not a guarantee: always read the pack.</p>"}`;
 }
 function related(p, code) {
   const fam = p ? productFamily(p) : "", others = INDEXABLE.filter((x) => x.code.padStart(14, "0") !== String(code).padStart(14, "0"));
@@ -306,8 +314,16 @@ function compareDocument(shell, rawA, rawB, { origin, a, b }) {
   const parts = [v.better.a.length ? `${pa.name}: ${adv(v.left, v.better.a)}` : "", v.better.b.length ? `${pb.name}: ${adv(v.right, v.better.b)}` : ""].filter(Boolean);
   const description = plain(`${line} ${parts.length ? `Measured differences: ${parts.join("; ")}.` : ""}`, 300);
   const col = (p, c) => `<li><a href="/p/${p.barcode}">${escapeHTML(p.name)}</a>: ${escapeHTML(gradeSentence(p, assessGrade(p)))}</li>`;
+  const algDiff = (fromName, toName, r) => [
+    r.added.length ? `<li>${escapeHTML(toName)} contains ${escapeHTML(r.added.map(r.label).join(", "))}, which ${escapeHTML(fromName)} does not mention.</li>` : "",
+    r.escalated?.length ? `<li>${escapeHTML(toName)} contains ${escapeHTML(r.escalated.map(r.label).join(", "))}, whereas ${escapeHTML(fromName)} only lists possible traces.</li>` : "",
+    r.addedTraces?.length ? `<li>${escapeHTML(toName)} may contain traces of ${escapeHTML(r.addedTraces.map(r.label).join(", "))}, which ${escapeHTML(fromName)} does not mention.</li>` : "",
+    r.unreadable ? `<li>${escapeHTML(toName)}: part or all of the ingredient text cannot be fully checked in its recorded language. Always read the pack.</li>` : ""
+  ].filter(Boolean);
+  const algNotes = [...algDiff(pa.name, pb.name, v.allergens.inBNotA), ...algDiff(pb.name, pa.name, v.allergens.inANotB)];
+  const contraNote = v.left.quality === "blocked" || v.right.quality === "blocked" || v.left.untrusted?.keys?.size || v.right.untrusted?.keys?.size ? "<p>Warning: one of these records contains contradictory nutritional values. Those values are not used to claim a nutritional advantage.</p>" : "";
   const body = `<div class="boot"><p class="eyebrow">Side by side</p><h1>${escapeHTML(pa.name)} vs ${escapeHTML(pb.name)}</h1><p>${escapeHTML(line)}</p><ul>${col(pa, v.left)}${col(pb, v.right)}</ul>
-${parts.length ? `<h2>Measured differences</h2><ul>${parts.map((x) => `<li>${escapeHTML(x)}</li>`).join("")}</ul>` : ""}${!v.sameUnit ? "<p>The two records use different units (per 100 g and per 100 ml), so no nutrient is compared.</p>" : ""}
+${contraNote}${parts.length ? `<h2>Measured differences</h2><ul>${parts.map((x) => `<li>${escapeHTML(x)}</li>`).join("")}</ul>` : ""}${!v.sameUnit ? "<p>The two records use different units (per 100 g and per 100 ml), so no nutrient is compared.</p>" : ""}${algNotes.length ? `<h2>Allergen differences</h2><ul>${algNotes.join("")}</ul>` : ""}
 <p><a href="/#/scan">Scan and compare your own</a> · <a href="/how/">Method and limitations</a></p><p class="boot__load">Loading the comparison…</p></div>`;
   return retag(shell, { origin, path, title, description, image: photo(rawA, origin), robots: "noindex, follow", ld: { "@context": "https://schema.org", "@type": "WebPage", name: title, url: origin + path, description, about: [pa, pb].map((p) => ({ "@type": "Product", name: p.name, [gtinKey(p.barcode)]: p.barcode, url: `${origin}/p/${p.barcode}` })) } }).replace(/<!--boot-->[\s\S]*?<!--\/boot-->/, () => `<!--boot-->${body}<!--/boot-->`);
 }

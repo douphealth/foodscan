@@ -150,7 +150,7 @@ test('the list lookup says the same: no country, no prices, a clear status per c
   assert.equal(fake.calls.length, 0, 'no price source is asked for a visitor nobody can place');
 });
 
-test('the Home hub shows where the shopper is, and everything that depends on the country follows it', () => {
+test('the Home hub shows where the shopper is, and everything that depends on the country follows it', async () => {
   const hub = read('daily-v98.js'), css = read('daily-v98.css'), sw = read('sw.js');
   assert.match(hub, /import \{[^}]*detectMarket[^}]*setMarket[^}]*dismissSuggestion[^}]*\} from '\.\/prices\/market-v83\.mjs'/);
   // shown in both hub states: a brand-new phone is exactly where the country matters most
@@ -164,6 +164,7 @@ test('the Home hub shows where the shopper is, and everything that depends on th
   const en = hub.slice(hub.indexOf('const TX'), hub.indexOf('\n  el: {')), el = hub.slice(hub.indexOf('\n  el: {'), hub.indexOf('\n};', hub.indexOf('\n  el: {')));
   for (const k of ['locLabel', 'locChange', 'locAuto', 'locPick', 'locSrc', 'locUnknownTitle', 'locUnknownSub', 'locSuggest', 'locUse', 'locKeep', 'locSaved']) { assert.ok(en.includes(k + ':'), 'en ' + k); assert.ok(el.includes(k + ':'), 'el ' + k); }
   assert.match(css, /\.fs102-loc__sel/); assert.match(css, /\.fs102-loc__sug/);
-  // offline: the hub imports the location module, which imports the time-zone table: both are precached
-  assert.ok(sw.includes("'/prices/market-v83.mjs'") && sw.includes("'/prices/tz-country-v102.mjs'"));
+  // offline: both market modules are bundled into core.js (precached) and also cached on demand when legacy pages load them
+  const helpers = await import('./helpers.mjs');
+  assert.ok(await helpers.inBundle('/prices/market-v83.mjs') && await helpers.inBundle('/prices/tz-country-v102.mjs'));
 });

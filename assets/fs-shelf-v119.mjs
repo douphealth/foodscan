@@ -17,7 +17,8 @@ const WIDE = { milk: [0.6, 15, 3], kefir: [0.6, 16, 4], yogurt: [0.8, 22, 6], cr
 export function doubts(p, family = '') {
   const n = p?.nutrition || {}, out = [], has = k => finite(n[k]), g = ['fat', 'saturatedFat', 'carbohydrates', 'sugars', 'fiber', 'protein', 'salt'];
   for (const k of g) if (has(k) && n[k] > 100) out.push({ k, why: 'over100' });
-  if (has('saturatedFat') && has('fat') && n.saturatedFat > n.fat + 0.5) out.push({ k: 'saturatedFat', why: 'part' }); if (has('sugars') && has('carbohydrates') && n.sugars > n.carbohydrates + 0.5) out.push({ k: 'sugars', why: 'part' });
+  if (has('saturatedFat') && has('fat') && n.saturatedFat > n.fat + 0.5) { out.push({ k: 'saturatedFat', why: 'part' }); out.push({ k: 'fat', why: 'part' }); }
+  if (has('sugars') && has('carbohydrates') && n.sugars > n.carbohydrates + 0.5) { out.push({ k: 'sugars', why: 'part' }); out.push({ k: 'carbohydrates', why: 'part' }); }
   if (['fat', 'carbohydrates', 'protein', 'salt'].reduce((a, k) => a + (has(k) ? n[k] : 0), 0) > 105 || ['fat', 'carbohydrates', 'protein', 'salt', 'fiber'].reduce((a, k) => a + (has(k) ? n[k] : 0), 0) > 112) out.push({ k: '*', why: 'sum' });
   if (has('kcal') && has('fat') && has('carbohydrates') && has('protein')) {
     const low = n.fat * 9 + n.carbohydrates * 4 + n.protein * 4, high = low + (has('fiber') ? n.fiber * 2 : 60), text = String(p.ingredients || '') + (p.additives || []).join(' '), polyol = /e4(20|21)|e9(53|6[5-8])|maltitol|sorbitol|xylitol|erythritol|μαλτιτόλη|σορβιτόλη|ξυλιτόλη|ερυθριτόλη/i.test(text) || (['', 'sweets', 'chocolate', 'biscuit', 'bar'].includes(family) && has('sugars') && n.sugars < n.carbohydrates * 0.1 && n.kcal >= n.fat * 9 + n.protein * 4 + n.carbohydrates * 2), slack = Math.max(40, n.kcal * 0.2);

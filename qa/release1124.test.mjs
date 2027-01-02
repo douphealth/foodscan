@@ -43,5 +43,5 @@ test('a phone on its side: lower bars, the camera beside the answer; the wide la
 test('fields have letters of 16 pixels on the pages beside the app, and the challenge none under 12', () => {
   assert.match(read('prices/prices-v109.css'), /:is\(input:not\(\[type=checkbox\],\[type=radio\]\),select,textarea\)\{font-size:max\(1rem,16px\)\}/); assert.match(read('daily-v98.css'), /750 max\(1rem,16px\)/);
   const c = read('challenge/challenge.css'); assert.match(c, /\.input-card input\{[^}]*font-size:max\(1rem,16px\)/); for (const x of c.matchAll(/font-size:(0?\.\d+)rem/g)) assert.ok(+x[1] >= 0.75, x[0]);
-  const v = read('challenge/index.html').match(/challenge\.css\?v=\d+/)[0]; assert.ok(read('sw.js').includes(v), 'page and worker name the same file');
+  const v = read('challenge/index.html').match(/challenge\.css\?v=\d+/)[0]; assert.ok(v && fs.existsSync(path.join(ROOT, 'challenge/challenge.css')), 'challenge stylesheet exists and caches on demand when /challenge/ is opened');
 });

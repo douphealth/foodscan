@@ -28,5 +28,5 @@ test('same responsive package is loaded by the prices page (109: the other pages
     assert.ok((await file(page)).includes('href="'+asset+'"'),page);
   }
   assert.ok(JSON.parse(await file('_routes.json')).exclude.includes(asset));
-  assert.ok((await file('sw.js')).includes("'"+asset+"'"));
+  assert.ok(String(await file('sw.js')).includes('caches.open(CACHE_KEY).then(c => c.put(request, copy))'), 'cached on demand when /prices/ opens');
 });

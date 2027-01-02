@@ -9,7 +9,11 @@ const TWIN = { A: 'Α', B: 'Β', E: 'Ε', Z: 'Ζ', H: 'Η', I: 'Ι', K: 'Κ', M:
 /** Lower case, Greek without accents. */
 const flat = v => { const x = String(v || ''), g = /[\u0370-\u03ff]/.test(x); return (g ? x + ' \n ' + x.replace(/[A-Z]/g, c => TWIN[c] || c) : x).toLowerCase().normalize('NFD').replace(/(?<=[\u0370-\u03ff])[\u0300-\u036f]+/gu, '').normalize('NFC').replace(/ς/g, 'σ'); };
 
-/* letters and everyday words of languages the check does not read */
+/* letters and everyday words of languages the check does not read.
+ * Any letter outside Latin, Greek and Cyrillic (e.g. Korean Hangul, Devanagari, Arabic, Hebrew, CJK, Thai)
+ * is never covered by our allergen dictionaries, even when mixed with English words like "Water, 우유". */
+const UNREAD_SCRIPT = /(?=\p{L})[^\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}]/u;
+const HAS_CYRILLIC = /\p{Script=Cyrillic}/u;
 const OTHER = /[őűășşțţřěůčćžšđłąęśżźńåøæğıľťďāēīūėįųõ\u0400-\u04ff\u0600-\u06ff\u0590-\u05ff\u4e00-\u9fff\u3040-\u30ff\u0b80-\u0bff\u0e00-\u0e7f\ufffd]/u;
 const OTHER_WORD = /(?<!\p{L})(?:voda|cukr|cukor|cukier|sukker|socker|sokeria?|vann|vand|vatten|vesi|hvete\p{L}*|hvede\p{L}*|vete\p{L}*|\p{L}*vehnä\p{L}*|\p{L}*jauho\p{L}*|\p{L}*liszt|tej\p{L}*|víz|só|faina|zahar|sare|apa|brasno|secer|mlijeko|mleko|mlieko|mléko|jaja|jajca|olej|ulje|ulei|suola|maito\p{L}*|kerma|smör|mjölk\p{L}*|melk(?!e)\p{L}*|farinha|açúcar|água|leite|ovos|tuz|süt|yumurta|ingredientai|koostisosad|összetevők|ainesosat|ainekset|ingrediensar|ingredienser|sastojci|sestavine|suiker|zout|tarwe\p{L}*|bloem|eieren|melkpoeder|plantaardige)(?!\p{L})/u;
 /* everyday words of the six languages it does read; the second set is for lists of one or two plain foods */
@@ -42,11 +46,19 @@ const claims = (p, re) => (p?.labels || []).some(l => re.test(String(l))), diet 
 
 /* "gluten free", "χωρίς γλουτένη", "sans ... gluten": taken out before asking whether a list with a gluten-free label names gluten after all ("may contain traces of gluten") */
 const FREE = /(?<!\p{L})(?:χωρισ|δεν περιεχει|sans|sin|senza|ohne|without|nu contine|bez|brez)(?!\p{L})(?:(?!περιεχ|ιχν|contain|trac|may |peut|puede|può|kann|spur|enth)[^.;]){0,60}?(?:gluten|γλουτεν)|gluten[\s\-–]*(?:fre|fri|und|mentes)/gu;
-export function readable(text) { const t = flat(text); return !OTHER.test(t) && !OTHER_WORD.test(t) && (READS.test(t) || PLAIN.test(t)) || tonguesOf(text).length > 0; }
+export function readable(text) {
+  const raw = String(text || '');
+  if (!raw.trim()) return false;
+  if (UNREAD_SCRIPT.test(raw) || raw.includes('\ufffd')) return false;
+  const ts = tonguesOf(raw);
+  if (HAS_CYRILLIC.test(raw) && !ts.includes('cy')) return false;
+  const t = flat(raw);
+  return (!OTHER.test(t) && !OTHER_WORD.test(t) && (READS.test(t) || PLAIN.test(t))) || ts.length > 0;
+}
 /** The settings that may not get "none" from this record, and whether its language is the reason. A printed claim (gluten-free, vegan) counts as an answer, unless the list itself names gluten. */
 export function doubt(p, avoids = [], want = 'none') {
   const t = flat(p?.ingredients), g = t.replace(FREE, ' '), can = readable(p?.ingredients), kinds = (p?.categories || []).map(c => String(c?.id || c));
   const open = avoids.filter(k => !(k === 'gluten' && claims(p, /gluten-free|no-gluten/) && !/gluten|γλουτεν/.test(g)) && (!can || MORE[k]?.test(k === 'gluten' ? g : t) || (k === 'gluten' && flourOpen(p?.ingredients)) || (k === 'gluten' && kinds.some(c => BREADY.test(c)))));
-  const vegan = want === 'vegan', ok = claims(p, vegan ? /(?:^|:)vegan$/ : /(?:^|:)(?:vegan|vegetarian)$/), odd = want !== 'none' && !ok && (vegan ? diet : [FISH, SHELL, MOLL, MEAT]).some(re => re.test(t));
+  const vegan = want === 'vegan', ok = claims(p, vegan ? /(?:^|:)vegan$/ : /(?:^|:)(?:vegan|vegetarian)$/), odd = want !== 'none' && !ok && (!can || (vegan ? diet : [FISH, SHELL, MOLL, MEAT]).some(re => re.test(t)));
   return { avoids: open, diet: odd ? want : 'none', language: !can };
 }

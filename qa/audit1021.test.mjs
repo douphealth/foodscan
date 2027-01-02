@@ -55,5 +55,7 @@ test('the daily intake never multiplies an impossible number into the day', () =
 test('the outlier check covers every price source, not only community prices', () => {
   const src = read('src/worker/prices.js');
   assert.doesNotMatch(src, /!o\.id\.startsWith\('op:'\) \|\| o\.otherCurrency/, 'web shop and observatory prices are compared with their peers too');
-  assert.match(src, /if \(o\.otherCurrency \|\| o\.packMismatch \|\| o\.basis !== 'item'/);
+  assert.match(src, /function fsPriceComparable\(o/);
+  assert.match(src, /!o \|\| o\.otherCurrency \|\| o\.packMismatch \|\| o\.packUnconfirmed \|\| o\.conflictingEvidence \|\| o\.available === false/);
+  assert.match(src, /const live = items\.filter\(o => fsPriceComparable\(o, \{ allowConditional: true \}\)\)/);
 });

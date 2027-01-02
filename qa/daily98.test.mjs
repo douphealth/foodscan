@@ -108,7 +108,8 @@ test('wiring: 109 no longer loads the card, its files stay for open tabs, the wo
   assert.doesNotMatch(html, /verified nutrition grades/i, 'the site never claims laboratory-verified grades');
   const sw = read('sw.js');
   assert.ok(!sw.includes("'/daily-v98.js'") && fs.existsSync(path.join(ROOT, 'daily-v98.js')), 'the card is kept, not precached');
-  for (const f of ['/daily-v98-core.mjs', '/daily-v98.css']) assert.ok(sw.includes(`'${f}'`) || await (await import('./helpers.mjs')).inBundle(f), f + ' is precached for the comparison lab');
+  assert.ok(await (await import('./helpers.mjs')).inBundle('/daily-v98-core.mjs'), '/daily-v98-core.mjs is bundled in core');
+  assert.ok(fs.existsSync(path.join(ROOT, 'daily-v98.css')), '/daily-v98.css exists for the comparison lab (cached on demand)');
   assert.match(sw, /const CACHE = 'foodscan-116\.0\.0'/);
   const routes = JSON.parse(read('_routes.json'));
   for (const f of ['/daily-v98.js', '/daily-v98-core.mjs', '/daily-v98.css']) assert.ok(routes.exclude.includes(f), f + ' bypasses the worker');

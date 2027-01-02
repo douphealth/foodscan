@@ -102,9 +102,18 @@ fs.mkdirSync(path.join(ROOT, DIR), { recursive: true }); for (const [n, b] of fi
 
 /* pages: one stylesheet, one module; the worker turns the fs-lang note into a preload of the visitor's language */
 for (const p of PAGES) { const h = read(p).replace(/<link rel="modulepreload"[^>]*>\s*/g, '').replace(/<!--fs-lang[^>]*-->\s*/g, '').replace(/<link rel="stylesheet" href="\/assets\/(?:b-\w+\/)?fs-v\d+\.css">\s*/, () => `<link rel="stylesheet" href="/${DIR}/${path.posix.basename(CSS)}">\n<link rel="modulepreload" href="/${DIR}/core.js"><!--fs-lang /${DIR}/l-*.js-->\n`).replace(/<script type="module" src="\/assets\/[^"]+"><\/script>/, () => `<script type="module" src="/${DIR}/core.js"></script>`); fs.writeFileSync(path.join(ROOT, p), h); }
-/* offline copy: the bundle in place of the modules it holds; modules that /prices/ and /challenge/ need by themselves stay */
-{ let sw = read('sw.js'); const m = sw.match(/const PRECACHE = (\[.*?\]);/s), list = new Function('return ' + m[1])(), own = closure(['prices/prices-v83.js', ...importsOf('prices/must-v110.mjs').dy, 'challenge/challenge.js', 'fridge-core.mjs', 'prices/tz-country-v102.mjs']);
-  const keep = list.filter(f => { const x = f.slice(1).split('?')[0]; return !x.startsWith('assets/b-') && x !== CSS && !(ALL.has(x) && !own.has(x)); }), b = [...files.keys()].filter(n => !/^[lr]-/.test(n)).sort().map(n => `/${DIR}/${n}`);
-  const at = keep.findIndex(f => f === '/market-hint-v71.js'); sw = sw.replace(m[0], () => `const PRECACHE = [${[...keep.slice(0, at), ...b, ...keep.slice(at)].map(f => `'${f}'`).join(', ')}];`).replace(/const WORDS_AT = '[^']*';/, () => `const WORDS_AT = '/${DIR}/';`); fs.writeFileSync(path.join(ROOT, 'sw.js'), sw); }
+/* offline copy: lean startup + offline-reading precache (core shell, main screens and their direct static chunks).
+ * Auxiliary pages (/prices/, /challenge/, /how/, /demo/), pack galleries, OCR and older report scripts are cached on demand when used. */
+{
+  let sw = read('sw.js');
+  const m = sw.match(/const PRECACHE = (\[.*?\]);/s);
+  const SHELL = ['/', '/market-hint-v71.js', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/assets/market-v1/mark.svg', '/assets/commissioner-v1/commissioner-latin.woff2', '/assets/commissioner-v1/commissioner-greek.woff2'];
+  const OFFLINE_SCREENS = ['core.js', path.posix.basename(CSS), 'fs-product.js', 'fs-list.js', 'fs-day.js', 'fs-me.js', 'fs-scan.js', 'fs-search.js'];
+  const coreSet = new Set(OFFLINE_SCREENS.filter(n => files.has(n)));
+  for (const n of [...coreSet]) for (const dep of chunksOf[n] || []) if (files.has(dep)) coreSet.add(dep);
+  const b = [...coreSet].sort().map(n => `/${DIR}/${n}`);
+  sw = sw.replace(m[0], () => `const PRECACHE = [${[...SHELL, ...b].map(f => `'${f}'`).join(', ')}];`).replace(/const WORDS_AT = '[^']*';/, () => `const WORDS_AT = '/${DIR}/';`);
+  fs.writeFileSync(path.join(ROOT, 'sw.js'), sw);
+}
 let raw = 0; for (const b of files.values()) raw += b.length;
 console.log(`${DIR}: ${files.size} files, ${raw} bytes, core.js ${files.get('core.js').length}; sentences first/later ${Object.entries(sizes).map(([l, s]) => l + ' ' + s.join('/')).join(', ')}`);

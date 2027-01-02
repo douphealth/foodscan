@@ -29,8 +29,8 @@
   },
   {
    "file": "src/domain/grade.js",
-   "lines": 277,
-   "bytes": 29755
+   "lines": 295,
+   "bytes": 30742
   },
   {
    "file": "src/domain/tongues.js",
@@ -39,13 +39,13 @@
   },
   {
    "file": "src/domain/allergens.js",
-   "lines": 319,
-   "bytes": 11706
+   "lines": 332,
+   "bytes": 12456
   },
   {
    "file": "src/domain/second-look.js",
-   "lines": 57,
-   "bytes": 10486
+   "lines": 69,
+   "bytes": 11072
   },
   {
    "file": "src/domain/categories.js",
@@ -69,13 +69,13 @@
   },
   {
    "file": "src/domain/alternatives.js",
-   "lines": 23,
-   "bytes": 1275
+   "lines": 24,
+   "bytes": 1360
   },
   {
    "file": "src/domain/versus.js",
-   "lines": 36,
-   "bytes": 2141
+   "lines": 41,
+   "bytes": 2376
   },
   {
    "file": "src/domain/seo.js",
@@ -99,8 +99,8 @@
   },
   {
    "file": "src/worker/prices.js",
-   "lines": 2135,
-   "bytes": 208861
+   "lines": 2146,
+   "bytes": 209828
   },
   {
    "file": "src/worker/webprices.js",
@@ -114,8 +114,8 @@
   },
   {
    "file": "src/worker/routes.js",
-   "lines": 1047,
-   "bytes": 71827
+   "lines": 1063,
+   "bytes": 73958
   },
   {
    "file": "src/worker/catalog-extension.js",
@@ -138,5 +138,5 @@
    "bytes": 14605
   }
  ],
- "sha256": "b94b1e56fe82c0cdb356c5743f4b4d49f4a4aece77b8e4d820cf41b94e124d23"
+ "sha256": "69100a566b32a9499e12a2e307e1282c575c101feefebd7580a6e9f2ddad7c4d"
 }

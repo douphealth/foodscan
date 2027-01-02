@@ -119,6 +119,44 @@ export function parseBackup(text) {
   if (!out.length) throw new Error('empty_backup');
   return out;
 }
+/** Serializes FoodScan localStorage keys into a backup string guaranteed to stay within BACKUP_MAX_CHARS and pass parseBackup(). */
+export function serializeBackup(storage, { version = '116.0.0', maxChars = BACKUP_MAX_CHARS } = {}) {
+  const data = {};
+  for (let i = 0; i < storage.length; i++) {
+    const k = storage.key(i);
+    if (k && BACKUP_KEY.test(k)) { const v = storage.getItem(k); if (typeof v === 'string') data[k] = v; }
+  }
+  const payload = { app: 'FoodScan', version, exportedAt: new Date().toISOString(), data };
+  let json = JSON.stringify(payload, null, 2);
+  if (json.length > maxChars) json = JSON.stringify(payload);
+  if (json.length > maxChars) throw new Error('too_large');
+  parseBackup(json); // verify round-trip importability before exporting
+  return json;
+}
+/** All-or-nothing backup write with rollback: if any key fails (e.g. quota exceeded), every earlier write is reverted to its exact prior state. */
+export function applyBackupPairs(pairs, storage) {
+  const prev = pairs.map(([k]) => [k, storage.getItem(k)]);
+  const written = [];
+  try {
+    for (let i = 0; i < pairs.length; i++) {
+      const [k, v] = pairs[i];
+      storage.setItem(k, v);
+      if (storage.getItem(k) !== v) throw new Error('storage_verify_failed');
+      written.push(i);
+    }
+    return pairs.length;
+  } catch (err) {
+    for (let j = written.length - 1; j >= 0; j--) {
+      const [k, old] = prev[written[j]];
+      try { if (old === null) storage.removeItem(k); else storage.setItem(k, old); } catch {}
+    }
+    throw err;
+  }
+}
+export function restoreBackup(text, storage) {
+  const pairs = parseBackup(text);
+  return applyBackupPairs(pairs, storage);
+}
 
 /* ---- 99.0: one key per product (GTIN-14) --------------------------------------------------------------------- */
 /** The GTIN-14 key of a barcode: digits only, 8 (EAN-8), 12 (UPC-A), 13 (EAN-13) or 14 digits, padded with zeros on the left. The same product

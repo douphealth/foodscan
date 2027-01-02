@@ -37,7 +37,7 @@ test('someone at home cannot have it and for me it is only not known: the row sa
 });
 test('the prices page asks this device only: no setting, nothing loaded; the pictures and texts that are sent carry the line', () => {
   const P = f => fs.readFileSync(path.join(ROOT, 'prices', f), 'utf8'), m = P('must-v110.mjs'), v = P('prices-v83.js'); assert.match(m, /if \(!wanted\(\)\)/); assert.doesNotMatch(m.replace(/\/\*[^]*?\*\//g, ''), /fetch\(|sendBeacon|XMLHttp/); assert.doesNotMatch(m, /^import /m); assert.equal((v.match(/data-fp-must=/g) || []).length, 2);
-  assert.doesNotMatch(P('index.html'), /γλουτένη|data-fp-must/, 'nothing of it in the page that is sent to everyone'); assert.match(fs.readFileSync(path.join(ROOT, 'sw.js'), 'utf8'), /\/prices\/must-v110\.mjs/); assert.match(P('swaps-ui-v88.js'), /foodscan:family:v1/);
+  assert.doesNotMatch(P('index.html'), /γλουτένη|data-fp-must/, 'nothing of it in the page that is sent to everyone'); assert.ok(fs.existsSync(path.join(ROOT, 'prices/must-v110.mjs')), 'prices/must-v110.mjs exists and is cached on demand when /prices/ opens'); assert.match(P('swaps-ui-v88.js'), /foodscan:family:v1/);
   const r = read('fs-report-v119.js'); assert.match(r, /must = sharedWarn\(e\)/); assert.match(r, /ut\(t, must\.h/); assert.match(r, /function Ae\(e, o, n\) \{ let must = sharedWarn\(e\); if \(must\)/); assert.match(read('fs-product-v119.js'), /sharedWarn\(p\)\?\.h/); const c = read('chunk-AMKGV521-v119.js'); assert.match(c, /sharedWarn\(col\.product\)/); assert.ok(c.indexOf('data-must') > 0 && c.indexOf('data-must') < c.indexOf('${Q(t.left)}'), 'the comparison page says it before the two letters'); assert.match(c, /if\(win&&!mustOpen\(col\.product\)\)/);
 });
 test('every list of foods with letters uses it', () => {

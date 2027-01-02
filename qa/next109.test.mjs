@@ -47,7 +47,7 @@ test('a better choice is offered only when it is better for this person', () => 
   assert.ok(s({ baseGrade: 'A', grade: 'B', fits: true }) !== null); assert.equal(s({ baseGrade: 'A', grade: 'C', fits: true }), null);
 });
 test('gluten: a replacement needs the package’s own gluten-free claim and an ingredient list', () => { const t = read('assets/fs-better-v119.js'); assert.match(t, /gluten-free\|no-gluten/); assert.match(t, /if \(\(clash \|\| silent\(base\)\) && !names\(product, \{ avoids: avoided\(\) \}\)\) return null;/); });
-test('differences tell both sides', () => { const d = C.differences(P({ nutrition: nu({ sugars: 50, protein: 5 }) }), P({ nutrition: nu({ sugars: 5, saturatedFat: 4 }) }), 100); assert.equal(d[0].key, 'sugar'); assert.ok(d[0].better); assert.ok(d.some(x => x.key === 'sat' && !x.better)); });
+test('differences tell both sides', () => { const d = C.differences(P({ nutrition: nu({ kcal: 280, sugars: 50, carbohydrates: 60, protein: 5 }) }), P({ nutrition: nu({ kcal: 150, sugars: 5, fat: 10, saturatedFat: 4 }) }), 100); assert.equal(d[0].key, 'sugar'); assert.ok(d[0].better); assert.ok(d.some(x => x.key === 'sat' && !x.better)); });
 test('portions: the pack’s own first, no two that are nearly the same', () => {
   const l = C.portions(P({ servingAmount: 85, servingUnit: 'g', quantity: '500 g', categories: ['en:pastas'], nutrition: nu({ kcal: 350 }) })); assert.deepEqual(l.map(x => x.amount), [85, 100, 500].concat([]).slice(0, l.length)); assert.equal(l[0].kind, 'serving');
   assert.equal(C.packAmount('6 x 330 ml').count, 6); assert.equal(C.packAmount('1,5 l').amount, 1500);

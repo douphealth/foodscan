@@ -121,11 +121,11 @@ function wt(t) { if (typeof t != "string" || t.length > 5e6)
 catch {
     throw new Error(O("That file is not valid JSON."));
 } if (e?.app !== "FoodScan")
-    throw new Error(O("That file is not a FoodScan backup.")); let r = i => (Array.isArray(i) ? i : []).slice(0, 600).map(p => { let w = A(p?.product); return w ? { barcode: w.barcode, at: Number.isFinite(p.at) ? p.at : Date.now(), product: w } : null; }).filter(Boolean), a = (i, p, w) => { let C = j(i), _ = new Set(C.map(f => f.barcode)), F = new Map(C.map(f => [f.barcode, f])); for (let f of p)
-    F.has(f.barcode) || F.set(f.barcode, f); let U = [...F.values()].sort((f, G) => G.at - f.at).slice(0, w); return l(i, U), U.filter(f => !_.has(f.barcode)).length; }, o = a("history", r(e.history), g.history), h = a("saved", r(e.saved), g.saved), u = D(), s = new Set(u.map(i => i.id)), n = []; for (let i of (Array.isArray(e.diary) ? e.diary : []).slice(0, 3e3)) {
+    throw new Error(O("That file is not a FoodScan backup.")); let ok = !0; let r = i => (Array.isArray(i) ? i : []).slice(0, 600).map(p => { let w = A(p?.product); return w ? { barcode: w.barcode, at: Number.isFinite(p.at) ? p.at : Date.now(), product: w } : null; }).filter(Boolean), a = (i, p, w) => { let C = j(i), _ = new Set(C.map(f => f.barcode)), F = new Map(C.map(f => [f.barcode, f])); for (let f of p)
+    F.has(f.barcode) || F.set(f.barcode, f); let U = [...F.values()].sort((f, G) => G.at - f.at).slice(0, w); return ok = l(i, U) && ok, U.filter(f => !_.has(f.barcode)).length; }, o = a("history", r(e.history), g.history), h = a("saved", r(e.saved), g.saved), u = D(), s = new Set(u.map(i => i.id)), n = []; for (let i of (Array.isArray(e.diary) ? e.diary : []).slice(0, 3e3)) {
     let p = P(i);
     p && !s.has(p.id) && (s.add(p.id), n.push(p));
-} let b = [...u, ...n].slice(-g.diary), d = new Set(u.map(i => i.id)); return l("diary", b), e.profile && l("profile", M(e.profile)), Array.isArray(e.usual) && !R().length && X(e.usual), c("import"), { history: o, saved: h, diary: b.filter(i => !d.has(i.id)).length }; }
+} let b = [...u, ...n].slice(-g.diary), d = new Set(u.map(i => i.id)); return ok = l("diary", b) && ok, e.profile && (ok = l("profile", M(e.profile)) && ok), Array.isArray(e.usual) && e.usual.length && !R().length && (X(e.usual) || (ok = !1)), ok && c("import"), { history: o, saved: h, diary: b.filter(i => !d.has(i.id)).length, failed: !ok }; }
 function At() { for (let t of [globalThis.localStorage, globalThis.sessionStorage])
     try {
         for (let e of Object.keys(t))

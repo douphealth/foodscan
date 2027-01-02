@@ -3,12 +3,15 @@ import test from 'node:test'; import assert from 'node:assert/strict'; import fs
 import { ROOT, read, bundleDir, loadWorker, makeEnv, withNetwork, json } from './helpers.mjs';
 const DIR = bundleDir(), files = fs.readdirSync(path.join(ROOT, DIR)), mod = f => import(pathToFileURL(path.join(ROOT, f)).href);
 
-test('bundle: it belongs to the modules of this folder, every file it asks for exists, and the offline copy holds it', () => {
+test('bundle: it belongs to the modules of this folder, every file it asks for exists, and the offline precache stays lean', () => {
   assert.match(execFileSync(process.execPath, [path.join(ROOT, 'tools/bundle.mjs'), '--check'], { encoding: 'utf8' }), /^OK/);
   assert.ok(fs.readdirSync(path.join(ROOT, 'assets')).filter(d => /^b-/.test(d)).length <= 2, 'this release and, for tabs still open, the one before it');
   const list = new Function('return ' + read('sw.js').match(/const PRECACHE = (\[.*?\]);/s)[1])();
-  for (const f of files) { if (!/^[lr]-/.test(f)) assert.ok(list.includes(`/${DIR}/${f}`), f + ' works offline');
-    if (/js$/.test(f)) for (const m of read(`${DIR}/${f}`).matchAll(/(?:\bfrom|\bimport|\bimport\()\s*"\.\/([\w.-]+\.m?js)"/g)) assert.ok(files.includes(m[1]), `${f} -> ${m[1]}`); }
+  for (const f of ['core.js', 'fs-v119.css', 'fs-product.js', 'fs-list.js', 'fs-day.js', 'fs-me.js', 'fs-scan.js', 'fs-search.js']) assert.ok(list.includes(`/${DIR}/${f}`), f + ' works offline');
+  for (const f of files) {
+    if (/js$/.test(f)) for (const m of read(`${DIR}/${f}`).matchAll(/(?:\bfrom|\bimport|\bimport\()\s*"\.\/([\w.-]+\.m?js)"/g)) assert.ok(files.includes(m[1]), `${f} -> ${m[1]}`);
+  }
+  assert.ok(list.length <= 40, `lean precache must stay <= 40 URLs (got ${list.length})`);
   assert.equal(list.length, new Set(list).size); assert.ok(read('sw.js').includes(`const WORDS_AT = '/${DIR}/';`));
 });
 

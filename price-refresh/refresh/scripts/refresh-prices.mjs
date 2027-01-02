@@ -28,7 +28,7 @@ import { shardSeeds, unshard } from '../../tools/lib/shard-seeds.mjs';
 import { shopBlocked, robotsVerdict } from '../../tools/source-alerts.mjs';   // 107: a captcha page in place of the shop's page
 import { estimatorProblem, carryEstimates } from '../../tools/lib/estimator-gate.mjs';   // 107: a failed estimator no longer stops the prices
 import { priceLinks } from '../src/pricelink.mjs';
-import { newestSnapshotDay, feedPublishedSince, ageOfDay, pricedProducts, fullestSeed } from '../src/snapshot-day.mjs';
+import { newestSnapshotDay, feedPublishedSince, ageOfDay, pricedProducts, fullestSeed, validatePosokaneiSnapshot } from '../src/snapshot-day.mjs';
 import { FEED_URL as EK_FEED } from '../src/ekatanalotis.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url)), repo = path.resolve(here, '..', '..');
@@ -97,13 +97,15 @@ if (!pkPick && !flag('skip-raw-pk')) {
     if (res.ok) {
       const buf = Buffer.from(await res.arrayBuffer());
       const jsonText = (buf[0] === 0x1f && buf[1] === 0x8b ? zlib.gunzipSync(buf) : buf).toString('utf8');
-      const d = JSON.parse(jsonText), day = String(d?.date || '').slice(0, 10);
-      if (/^\d{4}-\d{2}-\d{2}$/.test(day) && Array.isArray(d?.products) && d.products.length >= 5000) {
+      const d = JSON.parse(jsonText), v = validatePosokaneiSnapshot(d);
+      if (v.ok) {
         fs.writeFileSync(pkFile, jsonText);
         pkDirect = true;
-        pkPick = { day, ageDays: ageOfDay(day), stale: ageOfDay(day) > 3 };
-        pkFetch = { date: today, status: 'ok', via: 'posokanei-raw', products: d.products.length, snapshot: day, ...(pkFetch?.status === 'blocked' ? { directBlocked: true } : {}) };
-        log('posokanei from posokanei-raw branch:', day, d.products.length, 'products', pkPick.stale ? `(stale: ${pkPick.ageDays}d)` : '(fresh)');
+        pkPick = { day: v.day, ageDays: ageOfDay(v.day), stale: ageOfDay(v.day) > 3 };
+        pkFetch = { date: today, status: 'ok', via: 'posokanei-raw', products: v.products, priced: v.priced, snapshot: v.day, ...(pkFetch?.status === 'blocked' ? { directBlocked: true } : {}) };
+        log('posokanei from posokanei-raw branch:', v.day, v.products, 'products', pkPick.stale ? `(stale: ${pkPick.ageDays}d)` : '(fresh)');
+      } else {
+        log('posokanei-raw snapshot rejected:', v.reason);
       }
     } else {
       log('posokanei-raw branch not available: HTTP', res.status);
@@ -112,20 +114,45 @@ if (!pkPick && !flag('skip-raw-pk')) {
     log('posokanei-raw check skipped:', String(e).slice(0, 120));
   }
 }
-// 98.1: fallback to the third-party archive (can pause; take its newest snapshot of the last 45 days with its TRUE date)
+// 98.1 / 116.1: fallback to the third-party archive. Download to a temp file and VALIDATE BEFORE SELECTING so an HTTP 200
+// error page or truncated JSON never wins over an older valid day or crashes independent shop refreshes.
 if (!pkPick) {
+  const pkTmp = pkFile + '.tmp';
   pkPick = await newestSnapshotDay(async day => {
-    try { await download(`https://raw.githubusercontent.com/spyrosavl/posokanei/main/data/${day.slice(0, 4)}/posokanei-${day}.json`, pkFile); return true; }
-    catch (e) { log('no snapshot for', day, String(e).slice(0, 80)); return false; }
+    try {
+      await download(`https://raw.githubusercontent.com/spyrosavl/posokanei/main/data/${day.slice(0, 4)}/posokanei-${day}.json`, pkTmp);
+      const d = readJSON(pkTmp), v = validatePosokaneiSnapshot(d);
+      if (!v.ok) {
+        log('snapshot rejected for', day, v.reason);
+        fs.rmSync(pkTmp, { force: true });
+        return false;
+      }
+      fs.renameSync(pkTmp, pkFile);
+      return true;
+    } catch (e) {
+      fs.rmSync(pkTmp, { force: true });
+      log('no valid snapshot for', day, String(e).slice(0, 80));
+      return false;
+    }
   }, { known: String(oldPk.source?.snapshot || '').slice(0, 10) });
 }
-// 113: the archive is gone altogether (or has been silent longer than it keeps): the previous observatory data is carried forward with its true date, and the
-// shops and Open Prices still publish. Before, this was an error that stopped every price of the site.
+// 113 / 116.1: if no valid observatory snapshot could be read, carry forward the previous valid snapshot with its true date
+// so independent shops (Bazaar, Lidl, Open Prices, international feeds) still refresh cleanly.
+let snap = null;
+if (pkPick) {
+  try {
+    const candidate = readJSON(pkFile), v = validatePosokaneiSnapshot(candidate);
+    if (v.ok) snap = candidate;
+    else { log('observatory snapshot failed late validation:', v.reason, '— carrying forward previous valid snapshot'); pkPick = null; }
+  } catch (e) {
+    log('observatory snapshot unreadable:', String(e).slice(0, 80), '— carrying forward previous valid snapshot');
+    pkPick = null;
+  }
+}
 const pkDate = pkPick?.day || String(oldPk.source?.snapshot || '').slice(0, 10), pkAge = pkPick ? pkPick.ageDays : ageOfDay(pkDate), pkStale = pkPick ? pkPick.stale : true;
-if (!pkPick) { log('no observatory snapshot can be read; the previous one of', pkDate, 'is carried forward'); console.log(`::warning title=Observatory archive unreachable::No snapshot can be read. The observatory prices of ${pkDate} are carried forward with that date; all other sources were still refreshed.`); }
+if (!pkPick) { log('no valid observatory snapshot can be read; the previous one of', pkDate, 'is carried forward'); console.log(`::warning title=Observatory archive unreachable::No valid snapshot can be read. The observatory prices of ${pkDate} are carried forward with that date; all other sources were still refreshed.`); }
 if (pkPick) log('posokanei snapshot', pkDate, (fs.statSync(pkFile).size / 1048576).toFixed(1) + ' MB', pkPick.stale ? `STALE: ${pkPick.ageDays} days old, kept with its true date` : 'fresh');
 if (pkPick?.stale) console.log(`::warning title=Observatory snapshot is ${pkPick.ageDays} days old::The posokanei archive has not published since ${pkDate}. Observatory prices keep that date (shown as "last recorded" after 7 days); Bazaar, Lidl and Open Prices were still refreshed.`);
-const snap = pkPick ? readJSON(pkFile) : null; if (snap && (!Array.isArray(snap.products) || snap.products.length < 5000)) throw new Error('posokanei snapshot rejected: ' + (snap.products?.length || 0) + ' products');
 const linkDoc = { schema: 2, built: today, links: Object.entries(oldPk.products).map(([ean, p]) => ({ ean: ean.replace(/^0+(?=\d{8})/, ''), pk_id: p.id, pk_name: p.n, method: p.lm || (p.m === 'a' ? 'auto-exact' : 'hand') })) };
 // e-katanalotis: frozen since 16 Jun 2026, history only: carried forward unchanged. 98.1: but look at the ministry file every day, so the day it
 // is published again is reported in the run (a warning on the GitHub run page) instead of the old date staying unseen.

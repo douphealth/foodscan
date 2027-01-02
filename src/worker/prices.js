@@ -319,18 +319,22 @@ function fsPriceNormalizeLicensed(row, code, scope, now=Date.now()) {
     sourceURL:fsPriceSourceURL(row.source_url),proofURL:null,latitude:lat,longitude:lon,
   };
 }
-/** One row per store and price basis: the most recent observation wins; same-day conflicts keep the lower price but are flagged. */
+/** One row per store, pack comparability and price basis: the most recent observation wins; unresolved same-day price conflicts are flagged and excluded from ranking and statistics. */
 /** An ISO timestamp the cron Worker or a seed file recorded when it read the price ("fetched at"), or null. */
 function fsPriceStamp(v) { const t=Date.parse(String(v||'')); return Number.isFinite(t) && t>Date.parse('2024-01-01') && t<Date.now()+86400000 ? new Date(t).toISOString() : null; }
 function fsPriceDeduplicate(items) {
   const buckets=new Map();
   for(const o of items){
-    const key=[o.storeId,o.basis].join('|');
+    const key=[o.storeId,o.basis,o.packMismatch?'other':'same'].join('|');
     const old=buckets.get(key);
     if(!old){buckets.set(key,{...o});continue;}
     if(o.date>old.date) buckets.set(key,{...o,earlierObservations:(old.earlierObservations||0)+1});
     else if(o.date===old.date && o.fetchedAt && old.fetchedAt && o.fetchedAt!==old.fetchedAt) buckets.set(key,{...(o.fetchedAt>old.fetchedAt?o:old),earlierObservations:(old.earlierObservations||0)+1});
-    else if(o.date===old.date && o.price!==old.price) buckets.set(key,{...(o.price<old.price?o:old),conflictingEvidence:true,earlierObservations:(old.earlierObservations||0)+1});
+    else if(o.date===old.date && (o.price!==old.price || old.conflictingEvidence)) {
+      const prices=[...new Set([...(old.conflictingPrices||[old.price]),o.price])].sort((a,b)=>a-b);
+      if(prices.length>1) buckets.set(key,{...(o.price<old.price?o:old),rankingEligible:false,conflictingEvidence:true,conflictingPrices:prices,earlierObservations:(old.earlierObservations||0)+1});
+      else old.earlierObservations=(old.earlierObservations||0)+1;
+    }
     else old.earlierObservations=(old.earlierObservations||0)+1;
   }
   return [...buckets.values()].sort(fsPriceOrder);
@@ -932,14 +936,21 @@ const fsPriceMedian = xs => { const a = xs.slice().sort((x, y) => x - y), m = a.
  *  A discounted price whose crossed-out regular price is in the normal band is a real promotion and stays. (3) "Typical": the median of
  *  the non-suspect, unconditional shelf prices of the last 90 days, one per store, when at least 3 stores recorded one. It is a statistic
  *  of this barcode's own recorded prices, never an estimate from other products. */
+/** Single comparability condition shared across best price, range, typical median, count, and peer-outlier checks. */
+function fsPriceComparable(o, { allowConditional = false } = {}) {
+  if (!o || o.otherCurrency || o.packMismatch || o.packUnconfirmed || o.conflictingEvidence || o.available === false) return false;
+  if (o.basis !== 'item' || o.freshness === 'historical' || o.freshness === 'expired') return false;
+  if (!allowConditional && (o.offerConditions || (o.discountType && FS_PRICE_RESTRICTED_PROMOS.includes(o.discountType)))) return false;
+  return true;
+}
 function fsPriceFlagSuspects(items) {
-  const live = items.filter(o => !o.otherCurrency && !o.packMismatch && o.basis === 'item' && o.freshness !== 'historical' && o.freshness !== 'expired');
+  const live = items.filter(o => fsPriceComparable(o, { allowConditional: true }));
   return items.map(o => {
     // 102.1: every source is checked, not only community prices: a web shop listing another pack under this barcode (Lidl's e-shop had a
     // 194 g coffee at €14.85 while the official observatory recorded €4.76 at Lidl and four other chains) was shown with a €74.25/kg unit price.
     // 103: an old price is checked against what the other stores record today as well (a €0.40 entry for a 6 x 1.5 l pack that sells at €2.40-3.48
     // was listed as an older price at €0.04 per litre); prices do not halve or grow 2.5-fold in a few months.
-    if (o.otherCurrency || o.packMismatch || o.basis !== 'item') return o;
+    if (o.otherCurrency || o.packMismatch || o.packUnconfirmed || o.conflictingEvidence || o.basis !== 'item') return o;
     const peers = live.filter(x => x.storeId !== o.storeId && x.currency === o.currency).map(x => x.price);
     if (peers.length < 3) return o;
     const med = fsPriceMedian(peers);
@@ -954,7 +965,7 @@ function fsPriceMarketGuard(local, home) {
   const sameCurrency = o => known ? known.includes(o.currency) : o.currency === currency;
   const base = local.map(o => sameCurrency(o) ? o : {...o, rankingEligible:false, otherCurrency:true});
   const guarded = fsPriceFlagSuspects(base);
-  const pool = guarded.filter(o => !o.suspect && !o.otherCurrency && o.basis === 'item' && o.freshness !== 'historical' && o.freshness !== 'expired' && !o.offerConditions && !(o.discountType && FS_PRICE_RESTRICTED_PROMOS.includes(o.discountType)));
+  const pool = guarded.filter(o => !o.suspect && fsPriceComparable(o));
   const typical = pool.length >= 3 ? (() => { const prices = pool.map(o => o.price);
     return {price:Math.round(fsPriceMedian(prices) * 100) / 100, low:Math.min(...prices), high:Math.max(...prices), n:pool.length, retailers:new Set(pool.map(o => o.retailerId)).size,
       windowDays:FS_PRICE_OLDER_DAYS, currency, newest:pool.map(o => o.date).sort().at(-1)}; })() : null;
@@ -1003,7 +1014,7 @@ function fsPriceBuildPayload({code, scope, meta, open, licensed, official={items
     return o;
   };
   // 79: every offer says which tier it is in; only 'current' can be the cheapest.
-  const tierOf = o => o.rankingEligible ? 'current' : o.packMismatch ? 'otherSize' : o.packUnconfirmed ? 'packUnconfirmed' : o.available === false ? 'outOfStock'
+  const tierOf = o => o.rankingEligible && fsPriceComparable(o) ? 'current' : o.conflictingEvidence ? 'conflicting' : o.packMismatch ? 'otherSize' : o.packUnconfirmed ? 'packUnconfirmed' : o.available === false ? 'outOfStock'
     : o.suspect ? 'suspect' : o.otherCurrency ? 'otherCurrency' : o.liveUnconfirmed ? 'lastSeen' : o.freshness !== 'current' ? 'older' : 'notRanked';
   // 83: "local" = this shopper's market (Greece: the official and shop sources plus Open Prices; elsewhere: Open Prices). Everything else is "elsewhere".
   const guard = fsPriceMarketGuard(fsPriceDeduplicate(all.filter(o => o.market === home).map(checkLink)), home);
@@ -1019,9 +1030,9 @@ function fsPriceBuildPayload({code, scope, meta, open, licensed, official={items
   const ownSize = o => { if (pack || o.packMismatch || !o.shopPack || o.shopBarcodes !== 1 || o.shopSizePlain === false || o.basis !== 'item') return null; const u = o.price / o.shopPack.amount; return u >= 0.08 && u <= 150 ? o.shopPack : null; };
   const strip = o => { const {productName, productQuantity, productAmount, productAmountUnit, market, shopPack, shopSizePlain, ...rest} = o, own = ownSize(o); return {...rest, tier:tierOf(o), sourceLicense:fsPriceLicenseOf(o), ...(own ? {shopSize:{amount:own.amount, unit:own.unit}} : {}), ...(o.packMismatch && o.observedPack ? fsPriceUnit(o, o.observedPack) : fsPriceUnit(o, pack || own))}; };
   const offers = greek.slice(0, 60).map(strip), others = elsewhere.map(strip);
-  const eligible = offers.filter(o => o.rankingEligible);
+  const eligible = offers.filter(o => o.rankingEligible && !o.suspect && fsPriceComparable(o));
   const best = eligible.slice().sort((a,b)=>a.price-b.price || b.date.localeCompare(a.date))[0] || null;
-  const latest = offers.filter(o => !o.suspect && !o.otherCurrency).sort((a,b)=>b.date.localeCompare(a.date))[0] || null;
+  const latest = offers.filter(o => !o.suspect && !o.otherCurrency && !o.packMismatch && !o.packUnconfirmed && !o.conflictingEvidence && o.basis === 'item' && o.freshness !== 'expired').sort((a,b)=>b.date.localeCompare(a.date))[0] || null;
   // 78: cheapest per chain, keeping every branch: each chain's cheapest current offer plus how many branches/sources it has.
   const perChain = {};
   for (const o of eligible) { if (!o.retailerId || o.retailerId === 'other') continue;
@@ -1070,7 +1081,7 @@ function fsPriceBuildPayload({code, scope, meta, open, licensed, official={items
       retailers:new Set(eligible.map(o=>o.retailer)).size, stores:new Set(eligible.map(o=>o.storeId)).size, perChain:Object.values(perChain).sort((a,b)=>a.price-b.price),
       latestGreekOfferId:latest?.id||null, latestGreekDate:latest?.date||null, latestOfferId:latest?.id||null, latestDate:latest?.date||null,
       typical:guard.typical, suspect:offers.filter(o => o.suspect).length,
-      tiers:Object.fromEntries(['current','otherSize','packUnconfirmed','older','outOfStock','notRanked','suspect','otherCurrency'].map(t => [t, offers.filter(o => o.tier === t).length]))},
+      tiers:Object.fromEntries(['current','conflicting','otherSize','packUnconfirmed','older','outOfStock','notRanked','suspect','otherCurrency'].map(t => [t, offers.filter(o => o.tier === t).length]))},
     limitations:greekMarket ? [
       `Only real, dated prices are shown, each with its own source and licence: the Ministry of Development price observatory (posokanei.gov.gr, national chain prices), e-katanalotis (history only), Open Prices (community receipts and shelf photos, ODbL), the chains' own web shops (${FS_GR_RETAILER_WEB.filter(id => official.providers?.[id]?.status !== 'disabled').map(id => new URL(FS_GR_SOURCES[id].url).hostname.replace(/^www\./, '')).join(', ')}) and licensed retailer feeds when configured. No price is ever estimated (81). When a barcode has no recorded price, "related" may list up to 3 close products (same brand, similar name and size) with THEIR OWN recorded price, source and date; they are never presented as this product's price.`,
       'Only observations from the last 7 days (30 days for an Open Prices receipt or shelf photo; a web-shop price only when the shop\'s own page confirms it at scan time), with no expired promotion and a dated proof, can be "the cheapest". Older prices are still shown, as the last recorded price, with their age. Future-dated observations are rejected.',

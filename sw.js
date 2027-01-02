@@ -1,10 +1,11 @@
 /* FoodScan service worker. Offline shell + fast repeat visits. Product data is never cached here: the app keeps
  * its own validated saved copies, and the server caches API answers.
  *
- * Updates (75): a new version installs in the background and takes over at once (skipWaiting + clients.claim), so a
- * phone never stays on an old build. The page (prices/native-v83.js) reloads itself when idle, or shows a small refresh
- * bar while the shopper is scanning or typing. A file that fails to precache no longer blocks the update: it is fetched
- * from the network when first needed. (78: superseded price-file generations were removed; a page left open on an old release reloads into 78 on its next visit.)
+ * Updates (75/116): a new version installs in the background and activates (skipWaiting + clients.claim) ONLY after
+ * every critical shell and bundle file ('/' + core.js, CSS, screens, chunks, primary language) has cached cleanly.
+ * If any critical file fails, install aborts, rolls back any partial new cache, and leaves the old version working
+ * offline. Auxiliary pages (/how/, /demo/, /challenge/, /prices/) and images are best-effort and never block updates.
+ * (78: superseded price-file generations were removed; a page left open on an old release reloads into 78 on its next visit.)
  *
  * (82, 3 Nov: price-row layout fix in prices/native-v80.css; this comment changes the file so phones with this worker installed re-fetch the shell)
  * (93.0, 11 Nov: web-shop prices found ahead of any scan (assets/gr-web-v93/, worker); this line renames the cache.)
@@ -32,11 +33,15 @@
 // 111.1: the new first screen is there for people who came back too; this line renames the cache.
 // 108.8: one release name for the pages, this cache, the worker and prices/native-v83.js (BUILD must equal CACHE).
 const CACHE = 'foodscan-116.0.0';
-const PRECACHE = ['/assets/packs/0016000170032.webp?v=1150', '/assets/packs/0038000214141.webp?v=1150', '/assets/packs/0041192102110.webp?v=1150', '/assets/packs/20159917.webp?v=1150', '/assets/packs/20621469.webp?v=1150', '/assets/packs/3159470000120.webp?v=1150', '/assets/packs/3168930010265.webp?v=1150', '/assets/packs/4056489296805.webp?v=1150', '/assets/packs/5010029226133.webp?v=1150', '/assets/packs/5053827101424.webp?v=1150', '/assets/packs/5059319030517.webp?v=1150', '/assets/packs/5201024865353.webp?v=1150', '/assets/packs/5201024865353-l.webp', '/assets/packs/5201049840168.webp?v=1150', '/assets/packs/5201049840168-l.webp', '/assets/packs/5900020043481.webp?v=1150', '/assets/packs/5900020043481-l.webp', '/assets/packs/7613287152183.webp?v=1150', '/assets/packs/7613287514325.webp?v=1150', '/assets/packs/8010265640202.webp?v=1150', '/assets/packs/8410188012092.webp?v=1150', '/assets/packs/try-3017620422003.webp?v=1150', '/assets/packs/try-5000157024671.webp?v=1150', '/assets/packs/try-5449000000439.webp?v=1150', '/assets/packs/try-8076800195057.webp', '/assets/commissioner-v1/commissioner-greek.woff2', '/assets/commissioner-v1/commissioner-latin.woff2', '/assets/market-v1/apple.webp', '/assets/market-v1/avocado.webp', '/assets/market-v1/banana.webp', '/assets/market-v1/bread.webp', '/assets/market-v1/carrot.webp', '/assets/market-v1/cereal.webp', '/assets/market-v1/cheese.webp', '/assets/market-v1/chicken.webp', '/assets/market-v1/egg.webp', '/assets/market-v1/lentils.webp', '/assets/market-v1/lettuce.webp', '/assets/market-v1/mark.svg', '/assets/market-v1/milk.webp', '/assets/market-v1/oats.webp', '/assets/market-v1/orange.webp', '/assets/market-v1/pasta.webp', '/assets/market-v1/seabass.webp', '/assets/market-v1/strawberry.webp', '/assets/market-v1/tomato.webp', '/assets/market-v1/walnuts.webp', '/assets/market-v1/yogurt.webp', '/assets/editorial-groceries-small-v1.webp', '/assets/editorial-groceries-wide-v1.webp', '/prices/', '/assets/greece-r20261208/index.json', '/', '/demo/', '/how/', '/challenge/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/assets/b-99706f3cfe/c-27ML23KO.js', '/assets/b-99706f3cfe/c-2G77EX63.js', '/assets/b-99706f3cfe/c-3ZQSNCAW.js', '/assets/b-99706f3cfe/c-5UYK7R3E.js', '/assets/b-99706f3cfe/c-7ENVFLQI.js', '/assets/b-99706f3cfe/c-BTYYTWN2.js', '/assets/b-99706f3cfe/c-DSP2XE7Y.js', '/assets/b-99706f3cfe/c-EIIQXUEC.js', '/assets/b-99706f3cfe/c-FW3SJ7V3.js', '/assets/b-99706f3cfe/c-H2MAMHM6.js', '/assets/b-99706f3cfe/c-HIHOB3A5.js', '/assets/b-99706f3cfe/c-HRXNNXXN.js', '/assets/b-99706f3cfe/c-HWJ7SBLO.js', '/assets/b-99706f3cfe/c-ISRVAJZF.js', '/assets/b-99706f3cfe/c-JYON7KOW.js', '/assets/b-99706f3cfe/c-KQ4DKE3F.js', '/assets/b-99706f3cfe/c-LYCCVYCW.js', '/assets/b-99706f3cfe/c-MF4C3NI7.js', '/assets/b-99706f3cfe/c-NPS6FHBL.js', '/assets/b-99706f3cfe/c-OSKJPUGX.js', '/assets/b-99706f3cfe/c-RNTVNA4V.js', '/assets/b-99706f3cfe/c-UILS5AF3.js', '/assets/b-99706f3cfe/c-UOSPM3K6.js', '/assets/b-99706f3cfe/c-UOTMCRKP.js', '/assets/b-99706f3cfe/c-UYIQMMSQ.js', '/assets/b-99706f3cfe/c-WFYP3ZFQ.js', '/assets/b-99706f3cfe/c-XKYLQCOP.js', '/assets/b-99706f3cfe/chunk-57E5ZLYU.js', '/assets/b-99706f3cfe/chunk-AMKGV521.js', '/assets/b-99706f3cfe/chunk-FKD7WWRO.js', '/assets/b-99706f3cfe/chunk-OR7WUKMJ.js', '/assets/b-99706f3cfe/chunk-QKBAEP6B.js', '/assets/b-99706f3cfe/core.js', '/assets/b-99706f3cfe/fill.js', '/assets/b-99706f3cfe/fs-best.js', '/assets/b-99706f3cfe/fs-codes-worker.js', '/assets/b-99706f3cfe/fs-confirm-v119.css', '/assets/b-99706f3cfe/fs-confirm.js', '/assets/b-99706f3cfe/fs-day.js', '/assets/b-99706f3cfe/fs-find-worker.js', '/assets/b-99706f3cfe/fs-find.js', '/assets/b-99706f3cfe/fs-foods.js', '/assets/b-99706f3cfe/fs-lab.js', '/assets/b-99706f3cfe/fs-list.js', '/assets/b-99706f3cfe/fs-me.js', '/assets/b-99706f3cfe/fs-photo.js', '/assets/b-99706f3cfe/fs-product.js', '/assets/b-99706f3cfe/fs-report.js', '/assets/b-99706f3cfe/fs-scan.js', '/assets/b-99706f3cfe/fs-search.js', '/assets/b-99706f3cfe/fs-spell.js', '/assets/b-99706f3cfe/fs-v119.css', '/assets/b-99706f3cfe/grade-ui.js', '/assets/b-99706f3cfe/label-ocr.js', '/assets/b-99706f3cfe/list-prices.js', '/assets/b-99706f3cfe/native.js', '/assets/b-99706f3cfe/price-client.js', '/assets/b-99706f3cfe/quick-grade.js', '/assets/b-99706f3cfe/reader.js', '/assets/b-99706f3cfe/search-rank.js', '/assets/b-99706f3cfe/similar.js', '/assets/b-99706f3cfe/swaps-ui.js', '/assets/b-99706f3cfe/swaps-work-v108.mjs', '/assets/b-99706f3cfe/swaps.js', '/market-hint-v71.js', '/daily-v98.css', '/prices/prices-base-v80.css', '/prices/native-v83.css', '/prices/prices-v83.css', '/prices/prices-v83.js', '/prices/must-v110.mjs', '/ui-v80.css', '/prices/prices-app-v88.css', '/foodscan-workbench-v1.css', '/foodscan-editorial-v1.css', '/prices/prices-v109.css', '/challenge/challenge.css?v=1124', '/challenge/challenge.js?v=1123', '/assets/pages-v1/lang.js', '/assets/app-V52SOTA1-v119.css', '/prices/reader-v85.css', '/prices/swaps-v88.css', '/prices/price-core-v83.mjs', '/prices/price-client-v83.mjs', '/prices/market-v83.mjs', '/prices/tz-country-v102.mjs', '/prices/add-price-v80.mjs', '/prices/ocr-parse-v80.mjs', '/fridge-core.mjs?v=75', '/challenge/challenge.js', '/challenge/challenge.css', '/fridge-core.mjs', '/public-catalog.css', '/public-catalog.js', '/battle-ui.js', '/assets/chunk-JOUXBJOG-v119.js', '/assets/chunk-TTXUOT36-v119.js', '/assets/profile-evidence-v119.mjs', '/assets/chunk-6K6QREZY-v119.js', '/assets/domain-v119.mjs', '/assets/chunk-BIWX2LG4-v119.js', '/assets/market-catalogue-v119.mjs', '/assets/chunk-2OB4V521-v119.js', '/assets/chunk-4O7IN74N-v119.js', '/assets/fs-ui-v119.js', '/assets/fs-core-v119.mjs', '/assets/fs-store-v119.mjs', '/assets/fs-art-v119.mjs', '/assets/comparison-guards-v119.mjs', '/assets/match-policy-v119.mjs', '/assets/fs-read-v119.mjs', '/assets/fs-must-v119.mjs', '/assets/fs-answer-v119.js', '/assets/fs-fast-v119.mjs', '/assets/fs-shelf-v119.mjs', '/assets/fs-facts-v119.mjs', '/prices/label-reader-v85.mjs'];
+const PRECACHE = ['/', '/market-hint-v71.js', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/assets/market-v1/mark.svg', '/assets/commissioner-v1/commissioner-latin.woff2', '/assets/commissioner-v1/commissioner-greek.woff2', '/assets/b-726ba70f9e/c-ISRVAJZF.js', '/assets/b-726ba70f9e/c-LYCCVYCW.js', '/assets/b-726ba70f9e/c-NPS6FHBL.js', '/assets/b-726ba70f9e/c-R7ACXYUT.js', '/assets/b-726ba70f9e/c-SDLQRDKO.js', '/assets/b-726ba70f9e/c-UOTMCRKP.js', '/assets/b-726ba70f9e/core.js', '/assets/b-726ba70f9e/fs-day.js', '/assets/b-726ba70f9e/fs-list.js', '/assets/b-726ba70f9e/fs-me.js', '/assets/b-726ba70f9e/fs-product.js', '/assets/b-726ba70f9e/fs-scan.js', '/assets/b-726ba70f9e/fs-search.js', '/assets/b-726ba70f9e/fs-v119.css'];
 // 111: the sentences of one language are a file of their own (l-: the screens, r-: the older pages). Kept for offline: Greek and the phone's own languages;
 // another language is kept as soon as somebody chooses it (every /assets/ file is, on first use). tools/bundle.mjs writes the folder name.
-const WORDS_AT = '/assets/b-99706f3cfe/';
-const words = () => { const own = (self.navigator?.languages || []).map(l => String(l).slice(0, 2).toLowerCase()).filter(l => ['fr', 'de', 'es', 'it'].includes(l)); return WORDS_AT ? [...new Set(['el', ...own])].flatMap(l => [`${WORDS_AT}l-${l}.js`, `${WORDS_AT}r-${l}.js`, `/assets/pages-v1/challenge-${l}.mjs`]) : []; };
+const WORDS_AT = '/assets/b-726ba70f9e/';
+const BUILD_TAG = (WORDS_AT.match(/\/(b-[0-9a-f]+)\//) || [])[1] || '';
+// 116.1: distinct cache ID per bundle build so installing a new build never mutates the previous working offline cache in place.
+const CACHE_KEY = BUILD_TAG ? `${CACHE}-${BUILD_TAG}` : CACHE;
+// Precache only the browser's own UI language bundle (if non-English); older-page r-*.js and other languages cache on demand.
+const words = () => { const own = (self.navigator?.languages || []).map(l => String(l).slice(0, 2).toLowerCase()).filter(l => ['el', 'fr', 'de', 'es', 'it'].includes(l)); return WORDS_AT ? [...new Set(own)].map(l => `${WORDS_AT}l-${l}.js`) : []; };
 const DOCS = ['/', '/demo/', '/how/', '/challenge/', '/prices/'];
 const fresh = url => { const u = new URL(url, location.origin); u.searchParams.set('_fs', String(Math.floor(Date.now() / 60000))); return u.href; };
 
@@ -44,31 +49,68 @@ const fresh = url => { const u = new URL(url, location.origin); u.searchParams.s
 // on a phone). /assets/ files are immutable (_headers: a year, never changed under the same name), so the copy the page just loaded is
 // reused; other files are revalidated (a 304 when unchanged), so the worker still stores exactly the current version.
 const IMMUTABLE = /^\/assets\//;
+// 116.1: atomic offline install. Only startup + offline-reading files ('/' + /market-hint-v71.js + active core bundle screens/chunks/user language)
+// are required before activation; icons, fonts and auxiliary pages (/how/, /demo/, /challenge/, /prices/) are best-effort and never block an update.
+const isCriticalAsset = path => path === '/market-hint-v71.js' || (Boolean(WORDS_AT) && path.startsWith(WORDS_AT) && !path.startsWith(WORDS_AT + 'r-'));
 self.addEventListener('install', event => {
-  // Six downloads at a time, each retried once (42.0): a phone on a weak signal no longer starts 40 requests at once and fails the install.
-  // Hashed assets come from the HTTP cache when the page already loaded them: no second download. Pages always come fresh.
+  // Three downloads at a time, each retried once: critical bundle assets first, then '/', then optional files.
+  // If any critical file fails, install aborts without skipWaiting() and rolls back a newly created cache so the previous offline release stays intact.
   event.waitUntil((async () => {
-    const cache = await caches.open(CACHE), LIST = [...PRECACHE, ...words()];
-    let next = 0, docFailed = false;
-    const worker = async () => {
-      while (next < LIST.length) {
-        const path = LIST[next++], doc = DOCS.includes(path), get = () => fetch(doc ? fresh(path) : path, { cache: doc ? 'no-store' : IMMUTABLE.test(path) ? 'default' : 'no-cache', priority: 'low' });
-        try { let res; try { res = await get(); if (!res.ok) throw new Error(String(res.status)); } catch { res = await get(); }
-          if (res.ok) await cache.put(path, res); else throw new Error(String(res.status)); } catch { if (doc) docFailed = true; /* other files: fetched on first use */ }
-      }
+    const existed = (await caches.keys()).includes(CACHE_KEY);
+    const cache = await caches.open(CACHE_KEY), ALL = [...PRECACHE, ...words()];
+    const critAssets = ALL.filter(isCriticalAsset);
+    // Prioritize core.js and main stylesheet first so a broken network fails fast.
+    critAssets.sort((a, b) => Number(b.endsWith('/core.js') || b.endsWith('.css')) - Number(a.endsWith('/core.js') || a.endsWith('.css')));
+    const optional = ALL.filter(p => p !== '/' && !isCriticalAsset(p));
+    const fetchOne = async path => {
+      const doc = DOCS.includes(path);
+      const get = () => fetch(doc ? fresh(path) : path, { cache: doc ? 'no-store' : IMMUTABLE.test(path) ? 'default' : 'no-cache', priority: 'low' });
+      let res;
+      try { res = await get(); if (!res.ok) throw new Error(String(res.status)); } catch { res = await get(); }
+      if (!res.ok) throw new Error(String(res.status));
+      await cache.put(path, res);
     };
-    // 108.6: three at a time and low priority, so a first visit's own price and better-choice data are not slowed by the offline copy.
-    await Promise.all(Array.from({ length: Math.min(3, LIST.length) }, worker));
-    if (docFailed) throw new Error('precache pages failed'); // offline now: keep the current version and its offline copy
+    const runPool = async (items, required) => {
+      let next = 0, failed = null;
+      const worker = async () => {
+        while (next < items.length && !(required && failed)) {
+          const path = items[next++];
+          try { await fetchOne(path); } catch (e) { if (required && !failed) failed = path + ': ' + (e?.message || 'fetch_failed'); }
+        }
+      };
+      // 108.6: three at a time and low priority, so a first visit's own price and better-choice data are not slowed by the offline copy.
+      await Promise.all(Array.from({ length: Math.min(3, items.length) }, worker));
+      if (failed) throw new Error('critical precache failed: ' + failed);
+    };
+    try {
+      // Phase 1: all critical startup & offline-reading assets (core.js, CSS, screens, chunks, user language, market-hint)
+      await runPool(critAssets, true);
+      // Phase 2: main app entry document '/' only after every critical asset succeeded
+      if (ALL.includes('/')) await runPool(['/'], true);
+    } catch (err) {
+      if (!existed) await caches.delete(CACHE_KEY).catch(() => {});
+      throw err;
+    }
+    // Phase 3: icons, fonts and any auxiliary pages (best-effort; never blocks activation)
+    await runPool(optional, false);
     await self.skipWaiting();
   })());
 });
 self.addEventListener('message', event => {
   if (event.data?.type === 'SKIP_WAITING') self.skipWaiting();
-  if (event.data?.type === 'GET_BUILD') event.ports?.[0]?.postMessage({ build: CACHE });
+  if (event.data?.type === 'GET_BUILD') event.ports?.[0]?.postMessage({ build: CACHE, cacheKey: CACHE_KEY });
 });
 self.addEventListener('activate', event => {
-  event.waitUntil(caches.keys().then(keys => Promise.all(keys.filter(k => k.startsWith('foodscan-') && !k.startsWith('foodscan-greece-') /* the catalogue the visitor chose to keep */ && k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim()));
+  event.waitUntil((async () => {
+    // Defense-in-depth: never wipe older working offline caches unless this build's cache actually holds '/' and core.js.
+    const c = await caches.open(CACHE_KEY);
+    const hasCore = typeof c?.match === 'function' ? Boolean((await c.match('/')) && (!WORDS_AT || await c.match(`${WORDS_AT}core.js`))) : true;
+    if (hasCore) {
+      const keys = await caches.keys();
+      await Promise.all(keys.filter(k => k.startsWith('foodscan-') && !k.startsWith('foodscan-greece-') /* the catalogue the visitor chose to keep */ && k !== CACHE_KEY).map(k => caches.delete(k)));
+    }
+    await self.clients.claim();
+  })());
 });
 /** Where an offline navigation lands: the same page if it was opened before, else its section, else the app. */
 const offlinePage = async url => (await caches.match(url.pathname)) || (await caches.match(url.pathname.startsWith('/demo') ? '/demo/' : url.pathname.startsWith('/how') ? '/how/' : url.pathname.startsWith('/challenge') ? '/challenge/' : url.pathname.startsWith('/prices') ? '/prices/' : '/'));
@@ -82,12 +124,12 @@ self.addEventListener('fetch', event => {
         // renews the kept page. The kept page and the kept files belong to one release; a new release arrives through sw.js, not through this page.
         const mine = caches.match(url.pathname), net = fetch(fresh(request.url), { cache: 'no-store', credentials: 'same-origin', redirect: 'manual' });
         const timeout = new Promise((_, reject) => { setTimeout(async () => { if (await mine) reject(new Error('slow')); }, 1500); setTimeout(() => reject(new Error('slow')), 3500); });
-        let answered = false; event.waitUntil(net.then(r => { if (!answered && r.ok) return caches.open(CACHE).then(c => c.put(url.pathname, r)); }).catch(() => {}));
+        let answered = false; event.waitUntil(net.then(r => { if (!answered && r.ok) return caches.open(CACHE_KEY).then(c => c.put(url.pathname, r)); }).catch(() => {}));
         let res = await Promise.race([net, timeout]); answered = true;
         // A redirect (/demo -> /demo/) is left to the browser, with the address it asked for, not the cache-busting one.
         if (res.type === 'opaqueredirect') res = await Promise.race([fetch(request), timeout]);
         // Each page is kept under its own path: /how/ never stands in for the app (31.0 stored every page as "/").
-        else if (res.ok) { const copy = res.clone(); event.waitUntil(caches.open(CACHE).then(c => c.put(url.pathname, copy)).catch(() => {})); }
+        else if (res.ok) { const copy = res.clone(); event.waitUntil(caches.open(CACHE_KEY).then(c => c.put(url.pathname, copy)).catch(() => {})); }
         return res;
       } catch {
         return (await offlinePage(url)) || Response.error();
@@ -96,9 +138,9 @@ self.addEventListener('fetch', event => {
     return;
   }
   if (url.pathname.startsWith('/assets/')) {
-    // Content-hashed and immutable: cache first.
-    event.respondWith(caches.match(request).then(hit => hit || fetch(request).then(res => { if (res.ok) { const copy = res.clone(); event.waitUntil(caches.open(CACHE).then(c => c.put(request, copy)).catch(() => {})); } return res; })));
+    // Content-hashed and immutable: cache first, populate on demand.
+    event.respondWith(caches.match(request).then(hit => hit || fetch(request).then(res => { if (res.ok) { const copy = res.clone(); event.waitUntil(caches.open(CACHE_KEY).then(c => c.put(request, copy)).catch(() => {})); } return res; })));
     return;
   }
-  event.respondWith(caches.match(request).then(hit => { const refresh = fetch(request).then(res => { if (res.ok) { const copy = res.clone(); event.waitUntil(caches.open(CACHE).then(c => c.put(request, copy)).catch(() => {})); } return res; }).catch(() => hit); return hit || refresh; }));
+  event.respondWith(caches.match(request).then(hit => { const refresh = fetch(request).then(res => { if (res.ok) { const copy = res.clone(); event.waitUntil(caches.open(CACHE_KEY).then(c => c.put(request, copy)).catch(() => {})); } return res; }).catch(() => hit); return hit || refresh; }));
 });

@@ -1,5 +1,5 @@
 import {comparableMethods,countryListed} from "./recommendations-core-v119.mjs";
-import { e as y, g as M, i as Y, j as V, k as K, l as $ } from "./chunk-2OB4V521-v119.js";
+import { trustedNutrient, e as y, g as M, i as Y, j as V, k as K, l as $ } from "./chunk-2OB4V521-v119.js";
 import { b as v, d as U, n as _, o as W } from "./chunk-TTXUOT36-v119.js";
 import { d as f, m as b, n as H } from "./chunk-6K6QREZY-v119.js";
 var de = Object.freeze({ g: { sugars: [5, 22.5], saturatedFat: [1.5, 5], salt: [.3, 1.5], fat: [3, 17.5] }, ml: { sugars: [2.5, 11.25], saturatedFat: [.75, 2.5], salt: [.3, .75], fat: [1.5, 8.75] } }), Q = { sugars: "Total sugars", saturatedFat: "Saturated fat", salt: "Salt", fat: "Total fat", fiber: "Fibre" }, fe = 4, T = e => e?.nutriScoreData ? e.nutriScoreData.beverage : H(e?.categories), E = e => e?.basisSource === "assumed" ? f("per 100 (g or ml unconfirmed)") : e?.basis === "g" ? f("per 100 g") : e?.basis === "ml" ? f("per 100 ml") : f("unit unconfirmed");
@@ -68,7 +68,7 @@ var Le = [{ key: "sugars", label: "sugars", want: "lower", min: 2, rel: .25 }, {
 function Me(e, a) { if (!e || !a || e.basis !== a.basis || !["g", "ml"].includes(a.basis))
     return []; let s = a.basis === "ml" ? "100 ml" : "100 g", n = []; for (let t of Le) {
     let r = e.nutrition?.[t.key], o = a.nutrition?.[t.key];
-    if (!b(r) || !b(o))
+    if (!b(r) || !b(o) || !trustedNutrient(e, t.key) || !trustedNutrient(a, t.key))
         continue;
     let i = o - r, c = Math.abs(i);
     if (c < t.min || c < Math.max(r, o) * t.rel)
