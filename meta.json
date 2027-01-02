@@ -1,0 +1,36 @@
+{
+ "date": "2027-01-02",
+ "fetched_at": "2027-01-02T07:12:43.947737+00:00",
+ "source": "https://api.posokanei.gov.gr",
+ "direct": true,
+ "total": 9847,
+ "collected": 10234,
+ "meta": {
+  "requests": 109,
+  "elapsed_s": 231.8,
+  "gr_chains": {
+   "market_in": 1036,
+   "sklavenitis": 6205,
+   "ab_vasilopoulos": 5013,
+   "galaxias": 5262,
+   "mymarket": 5272,
+   "masoutis": 6017,
+   "synka": 4922,
+   "halkiadakis": 4028,
+   "bazaar": 2847,
+   "lidl": 1256
+  },
+  "price_rows_by_country": {
+   "GR": 41858,
+   "RO": 434,
+   "PT": 466,
+   "CY": 1027,
+   "PL": 289,
+   "BG": 243,
+   "ES": 357,
+   "BE": 553,
+   "FR": 138,
+   "DE": 30
+  }
+ }
+}
