@@ -788,7 +788,8 @@ async function fsGrSeedOffers(request, env, code, now=Date.now(), opts={}) {
   const key = fsPriceKey(code), out = {items:[], providers:{}, product:null, pack:null}, pending = [], liveJobs = [];
   // 105: the sources' files are read SIDE BY SIDE. They used to be read one after another (manifest, then shard, per source, then the
   // candidates): on a cold worker that was a chain of 8 to 10 requests to the signed price data, 2.3 s measured against 11 subrequests.
-  const ids = Object.keys(FS_GR_SOURCES), estTask = fsEstimateFor(request, env, code).catch(() => null);
+  const ids = Object.keys(FS_GR_SOURCES), estTask = opts?.lists ? Promise.resolve(null) : fsEstimateFor(request, env, code).catch(() => null); // 116: a list row offers no candidates
+  const namedTask = fsGrEnabled('posokanei', env) ? fsNamedDaily(request, env, code).catch(() => null) : Promise.resolve(null);
   const seeds = await Promise.all(ids.map(id => fsGrEnabled(id, env) ? fsGrSeed(request, env, id, code) : null));
   for (const [n, id] of ids.entries()) {
     if (!fsGrEnabled(id, env)) { out.providers[id] = {status:'disabled', reason:'needs_permission', count:0}; continue; }
@@ -851,7 +852,10 @@ async function fsGrSeedOffers(request, env, code, now=Date.now(), opts={}) {
   }
   const est = await estTask;
   if (est) { out.estimate = est.estimate; out.estimateMeta = est.meta; out.estimateName = est.name; out.candidates = est.candidates || []; }
-  const all = Promise.all(pending), budget = Number(opts?.liveBudgetMs) || 0;
+  const named = out.providers.posokanei?.linked ? null : await namedTask; if (named) out.nameLink = named;
+  // 116: with today's official chain prices already in hand, a shop's page gets a quarter of a second of this answer; the app asks for the complete one right after.
+  const covered = out.items.some(o => o.id.startsWith('pk:') && o.rankingEligible) || Boolean(named?.items?.some(o => o.rankingEligible));
+  const all = Promise.all(pending), budget = (Number(opts?.liveBudgetMs) || 0) * (covered ? 0.25 : 1);
   if (!(budget > 0) || !pending.length) { await all; return out; }
   /* 105: a shop's own product page can take seconds (Bazaar: 2.5 s time-out, then a retry that answered: 4.9 s measured on the live site),
    * and the whole price answer used to wait for it, although the observatory, e-katanalotis and Open Prices were ready in a fraction of
@@ -939,7 +943,7 @@ function fsPriceBuildPayload({code, scope, meta, open, licensed, official={items
   const shopPacks = []; for (const o of all) if (o.shopPack && o.shopBarcodes === 1 && o.market === 'GR') { const src = o.id.split(':')[0]; if (!shopPacks.some(x => x.src === src)) shopPacks.push({src, pack:o.shopPack}); }
   // 79: the observatory's own product record (linked by this barcode, reviewed or exact auto-match) is an independent second
   // source: one shop + the observatory agreeing on the size also outvote a crowd-sourced label (e.g. a 410 g cereal labelled 30 g).
-  if (shopPacks.length && official.pack?.source === 'posokanei') shopPacks.push({src:'pk', pack:{amount:official.pack.amount, unit:official.pack.unit}});
+  if (shopPacks.length && official.pack?.source === 'posokanei' && !official.named) shopPacks.push({src:'pk', pack:{amount:official.pack.amount, unit:official.pack.unit}});
   const agreed = shopPacks.length >= 2 && shopPacks.every(x => !differs(shopPacks[0].pack, x.pack)) ? shopPacks[0].pack : null;
   const resolvedBy = agreed && (!labelPack || differs(labelPack, agreed)) ? shopPacks.map(x => x.src) : null;
   // The observatory links a barcode to its own product by name; if its pack size disagrees with the label, the link is
@@ -1022,7 +1026,7 @@ function fsPriceBuildPayload({code, scope, meta, open, licensed, official={items
       (sample.productName ? {name:sample.productName, brand:'', quantity:sample.productQuantity||'', nutriScore:null, image:'', source:'open_food_facts_via_open_prices'} : null),
     productName: meta ? [meta.name, meta.brand && !meta.name.toLowerCase().includes(meta.brand.toLowerCase()) ? meta.brand : '', meta.quantity].filter(Boolean).join(' · ') : (sample.productName || official.estimateName || ''),
     pack, ...(labelUnverified ? {packWithheld:{label:labelPack, reason:'label_size_unverified'}} : {}), packCheck: obsPack || resolvedBy ? {label:labelPack, ...(obsPack ? {observatory:{amount:obsPack.amount, unit:obsPack.unit}, consistent:!packMismatch} : {}), ...(resolvedBy ? {resolvedBy, shops:{amount:agreed.amount, unit:agreed.unit}} : {})} : null,
-    offers, elsewhere:others, estimate, related, candidates, confirmed:official.confirmed || null, community:official.community || null, data:official.estimateMeta || null, providers,
+    offers, elsewhere:others, estimate, related, candidates, confirmed:official.confirmed || null, community:official.community || null, named:official.named || null, data:official.estimateMeta || null, providers,
     providerSummary:{active:active.length, unavailable:down, disabled:Object.values(providers).length-active.length},
     summary:{bestOfferId:best?.id||null, lowestCurrentPrice:best?.price??null, currentOffers:eligible.length,
       retailers:new Set(eligible.map(o=>o.retailer)).size, stores:new Set(eligible.map(o=>o.storeId)).size, perChain:Object.values(perChain).sort((a,b)=>a.price-b.price),
@@ -1032,7 +1036,7 @@ function fsPriceBuildPayload({code, scope, meta, open, licensed, official={items
     limitations:greekMarket ? [
       `Only real, dated prices are shown, each with its own source and licence: the Ministry of Development price observatory (posokanei.gov.gr, national chain prices), e-katanalotis (history only), Open Prices (community receipts and shelf photos, ODbL), the chains' own web shops (${FS_GR_RETAILER_WEB.filter(id => official.providers?.[id]?.status !== 'disabled').map(id => new URL(FS_GR_SOURCES[id].url).hostname.replace(/^www\./, '')).join(', ')}) and licensed retailer feeds when configured. No price is ever estimated (81). When a barcode has no recorded price, "related" may list up to 3 close products (same brand, similar name and size) with THEIR OWN recorded price, source and date; they are never presented as this product's price.`,
       'Only observations from the last 7 days (30 days for an Open Prices receipt or shelf photo; a web-shop price only when the shop\'s own page confirms it at scan time), with no expired promotion and a dated proof, can be "the cheapest". Older prices are still shown, as the last recorded price, with their age. Future-dated observations are rejected.',
-      'The observatory publishes no barcodes. Its prices appear only for barcodes linked to its products by a reviewed link, an automatic exact match, or (81) a price-anchored match (a chain web shop and the observatory report the same chain\'s regular price to the cent, same brand and size, one product only); each price says which. If its pack size disagrees with the label, its prices never rank.',
+      'The observatory publishes no barcodes. Its prices appear only for barcodes linked to its products by a reviewed link, an automatic exact match, or (81) a price-anchored match (a chain web shop and the observatory report the same chain\'s regular price to the cent, same brand and size, one product only), or (116) a name match (same brand, same pack size, every telling word of the two names agrees and no other product fits; the answer names the observatory\'s product so it can be checked, and "not this product" switches it off); each price says which. If its pack size disagrees with the label, its prices never rank.',
       'Web-shop prices found by FoodScan\'s web search (84) come from shops\' own product pages in your country. An AI model reads the page, then every price is checked: it must appear on that page, in your currency, for this barcode or the exact same name, brand and size. Each shows the shop, the link and when it was read.',
       'Lidl prices can vary by region; lidl.gr shows its default (national) price. Web-shop prices are the shop\'s online price; shelf prices in stores may differ.',
       'A web-shop price is checked against the label size. If the shop sells this barcode as another size it is shown as "same product, other size" with its own unit price, and never ranks. Prices older than 7 days are shown as "older price" with their date and age.',
@@ -1254,7 +1258,9 @@ const fsObsShard = (request, env, id) => fsV80Cached(new URL(request.url).origin
 function fsObsCandidates(k) {
   if (!Array.isArray(k)) return [];
   return k.slice(0, 4).map(x => Array.isArray(x) && fsObsId(x[0]) ? {id:x[0], name:fsPriceText(x[1], 90), chains:Math.max(0, Math.min(20, Number(x[2]) || 0)), date:fsPriceISO(x[3]), similarity:Math.max(0, Math.min(100, Number(x[4]) || 0)),
-    pack:Array.isArray(x[5]) && ['kg', 'l', 'pcs'].includes(x[5][0]) && Number(x[5][1]) > 0 ? {unit:x[5][0], amount:Number(x[5][1])} : null} : null).filter(x => x && x.name);
+    pack:Array.isArray(x[5]) && ['kg', 'l', 'pcs'].includes(x[5][0]) && Number(x[5][1]) > 0 ? {unit:x[5][0], amount:Number(x[5][1])} : null,
+    // 116: the candidate's own lowest chain price (shown as ITS price, never as this barcode's), and whether the name match calls it the likely one
+    ...(Number(x[6]) > 0 && Number(x[6]) < 10000 && fsPriceAge(fsPriceISO(x[3])) <= 30 ? {price:Math.round(Number(x[6]) * 100) / 100, retailer:(FS_PRICE_CHAINS.find(c => c[0] === x[7]) || [])[1] || ''} : {}), ...(x[8] === 1 ? {likely:true} : {})} : null).filter(x => x && x.name);
 }
 async function fsObsConfirmed(request, env, code, id, now=Date.now()) {
   const shard = await fsObsShard(request, env, id); const p = shard.items[id];
@@ -1266,6 +1272,69 @@ async function fsObsConfirmed(request, env, code, id, now=Date.now()) {
   }
   const pack = Array.isArray(p.q) && (p.q[0] === 'kg' || p.q[0] === 'l') && p.q[1] > 0.005 && p.q[1] <= 50 ? {amount:Math.round(p.q[1]*10000)/10000, unit:p.q[0], source:'posokanei'} : null;
   return {id, name:fsPriceText(p.n || '', 120), items, pack, found:true};
+}
+/* 116: NAME LINKS. The observatory prices ~10,000 products in 10 chains every day but prints no barcode, and only ~1,450 barcodes were tied to it.
+ * The daily job now ties a barcode to an observatory product when its own names (Open Food Facts, the web shops) say the same brand, the same pack size
+ * and the same telling words, and no other product fits (price-refresh/refresh/src/namelink.mjs; /assets/gr-link-v116/, signed remote copy).
+ *   g:'s'  sure:  that product's own dated chain prices answer the scan, match:'auto-name', with the observatory's name shown beside them.
+ *   k      to ask about: up to 4 products with their own lowest price; [8] = 1 marks the likely one.
+ * A barcode the daily files have never seen (a foreign Coca-Cola, a new product) is matched at scan time by the SAME code (fsNames, src/worker/namelink.js)
+ * from its Open Food Facts name: the index of brands, then the small files of at most 3 brands.
+ * It never overrides a reviewed/exact link, the shopper's own choice or a shared confirmation; a shop price of this very barcode that is far away refuses it;
+ * ?no=<observatory id> ("not this product", kept on the device) switches it off there, and FS_NAME_REFUSE independent refusals switch it off for everyone. */
+const FS_LINK_ROOT = '/assets/gr-link-v116/', FS_NAME_REFUSE = 3;
+const fsLinkFile = (request, env, file, size) => fsV80Cached(new URL(request.url).origin + '|link|' + file, () =>
+  fsV80Read(request, env, FS_LINK_ROOT + file + '.json', file + '.json', d => d && d.v === 116 && size(d) >= 0, d => Date.parse(d.built), (b, a) => size(b) >= size(a) / 3)); // a near-empty newer file never replaces a full one
+const fsLinkCount = d => d.items && typeof d.items === 'object' ? Object.keys(d.items).length : -1, fsLinkKeys = d => Array.isArray(d.keys) && d.df && d.n > 0 ? d.keys.length : -1;
+/** One item of the daily files (or of a match made now) as offers or as candidates. */
+function fsNamedItem(x, code, shard, now=Date.now()) {
+  if (x?.g !== 's') { const candidates = fsObsCandidates(x?.k); return candidates.length ? {id:'', items:[], candidates} : null; }
+  const id = fsObsId(x.i), def = FS_GR_SOURCES.posokanei; if (!id || !Array.isArray(x.p)) return null;
+  const items = []; for (const [chainId, price, date, sale] of x.p.slice(0, 20)) { const o = fsGrOffer(def, code, chainId, Number(price), fsPriceISO(date), sale === 1, now);
+    if (o) items.push({...o, match:'auto-name', evidenceURL:def.url, fetchedAt:fsPriceStamp(shard.built), origin:shard.origin || 'bundled'}); }
+  if (!items.length) return null;
+  const q = Array.isArray(x.q) ? x.q : null, low = items.slice().sort((a, b) => a.price - b.price)[0];
+  return {id, name:fsPriceText(x.n || '', 120), items, pack:q && (q[0] === 'kg' || q[0] === 'l') && q[1] > 0.005 && q[1] <= 50 ? {amount:Math.round(q[1]*10000)/10000, unit:q[0], source:'posokanei'} : null,
+    candidates:fsObsCandidates([[id, x.n, new Set(items.map(o => o.retailerId)).size, low.date, 100, q, low.price, low.retailerId, 1]])};
+}
+async function fsNamedDaily(request, env, code) { const shard = await fsLinkFile(request, env, 'n-' + fsEstShardId(code), fsLinkCount), x = shard.items[fsPriceKey(code)]; return x ? fsNamedItem(x, code, shard) : null; }
+/** The same match made now, for a barcode no daily file knows. metaTask: its catalogue or Open Food Facts record. */
+async function fsNamedNow(request, env, code, metaTask) {
+  const key = fsPriceKey(code), seed = await fsGrSeed(request, env, 'posokanei', code).catch(() => null);
+  if (!fsGrEnabled('posokanei', env) || (seed?.products?.[key] ?? null) !== null || await fsNamedDaily(request, env, code).catch(() => null)) return null;
+  const [meta, index] = await Promise.all([metaTask, fsLinkFile(request, env, 'b-index', fsLinkKeys)]); if (!meta?.name && !meta?.brand) return null;
+  const rec = {code:key, names:[{t:fsPriceText(meta.name || meta.brand, 160), src:'off'}], brand:fsPriceText(meta.brand || '', 120), quantity:fsPriceText(meta.quantity || '', 40) || (meta.productAmount && meta.productAmountUnit ? meta.productAmount + ' ' + meta.productAmountUnit : ''), price:null};
+  const brands = fsNames.brandsIn(index, rec, 3); if (!brands.length) return null;
+  const files = await Promise.all([...new Set(brands.map(fsNames.nameShard))].map(i => fsLinkFile(request, env, 'b-' + String(i).padStart(3, '0'), fsLinkCount)));
+  const cat = fsNames.fromRows(index, files.flatMap(f => f.items.filter(r => brands.includes(r[2])))), r = fsNames.link(cat, rec, fsNames.firmsOf(index)); if (!r.id) return null;
+  const row = e => { const low = e.prices.slice().sort((a, b) => a[1] - b[1])[0]; return low && [e.id, e.name, new Set(e.prices.map(p => p[0])).size, low[2], 0, e.pack, low[1], low[0]]; };
+  if (r.grade === 's') { const e = cat.byId.get(r.id); return fsNamedItem({g:'s', i:e.id, n:e.name, q:e.pack, p:e.prices}, code, files[0]); }
+  return fsNamedItem({k:r.top.map((t, i) => { const a = row(cat.byId.get(t.id)); if (a) { a[4] = Math.round(t.score * 100); a[8] = !i && r.grade === 'l' && t.id === r.id ? 1 : 0; } return a; }).filter(Boolean)}, code, files[0]);
+}
+/** Gives the answer its name link, after the stronger links have spoken. `no`: the product this shopper refused; `refused`: Set of "barcode|id" refused by several. */
+function fsNamedUse(official, key, named, no='', refused=new Set()) {
+  const ok = c => c.id !== no && !refused.has(key + '|' + c.id);
+  if (no && official.candidates) official.candidates = official.candidates.filter(ok);
+  if (!named || official.providers?.posokanei?.linked || official.confirmed || official.community) return;
+  // A shop prints THIS barcode beside its price: a product that costs half or nearly twice as much in every chain is another product.
+  const own = official.items.filter(o => /^(?:bz|li|kr):/.test(o.id) && o.freshness !== 'historical' && o.available !== false).map(o => o.regularPrice || o.price), mid = named.items.length ? fsPriceMedian(named.items.map(o => o.price)) : 0;
+  const far = own.length > 0 && mid > 0 && own.every(p => mid / p > 1.8 || mid / p < 0.55);
+  if (named.id && ok(named) && !far) { official.items.push(...named.items); official.linkMatch = 'auto-name'; if (named.pack && !official.pack) official.pack = named.pack; official.named = {id:named.id, name:named.name, offers:named.items.length}; if (official.providers.posokanei) Object.assign(official.providers.posokanei, {named:true, status:'ok_with_data', count:named.items.length}); return; }
+  const list = named.candidates.filter(ok); if (far) for (const c of list) delete c.likely;
+  if (list.length) official.candidates = list;
+}
+/** Name links that several shoppers refused ("not this product"), for these barcodes. One query. */
+async function fsNamedRefused(env, codes) {
+  const db = env?.FOODSCAN_PRICES_DB, keys = [...new Set(codes.map(fsPriceKey))], out = new Set(); if (!db || !keys.length) return out;
+  try { const r = await db.prepare(`SELECT ean, pk_id FROM foodscan_obs_votes WHERE ean IN (${keys.map(() => '?').join(',')}) GROUP BY ean, pk_id HAVING SUM(CASE WHEN vote=-1 THEN 1 ELSE 0 END) - SUM(CASE WHEN vote=1 THEN 1 ELSE 0 END) >= ?`).bind(...keys, FS_NAME_REFUSE).all();
+    for (const x of r.results || []) out.add(x.ean + '|' + x.pk_id); } catch {}
+  return out;
+}
+/** Every observatory product FoodScan may have shown for this barcode (only these can be confirmed or refused). */
+async function fsOffered(request, env, code) {
+  const [est, daily] = await Promise.all([fsEstimateFor(request, env, code).catch(() => null), fsNamedDaily(request, env, code).catch(() => null)]);
+  const named = daily || await fsNamedNow(request, env, code, fsPriceLocalCatalogueMeta(request, env, code).catch(() => null)).catch(() => null);
+  return {name:est?.name || '', candidates:[...(named?.candidates || []), ...(est?.candidates || [])]};
 }
 /* 91: SHARED shopper confirmations. A confirmation used to stay on the shopper's device (?pk=). Now each "This is it" is also a vote
  * (POST /api/prices/confirm, stored in FOODSCAN_PRICES_DB). A barcode is linked to an observatory product for EVERYONE when:
@@ -1333,15 +1402,15 @@ async function fsPriceConfirm(request, env) {
     if (seed?.products?.[key] !== undefined && seed?.products?.[key] !== null) return fsPriceJson({error:'already_linked', message:'This barcode already has an observatory link of its own.'}, 409);
     const current = await db.prepare("SELECT pk_id FROM foodscan_obs_links WHERE ean=? AND status='active'").bind(key).first();
     if (vote === 1) {
-      const est = await fsEstimateFor(request, env, code).catch(() => null), cand = (est?.candidates || []).find(c => c.id === pk);
+      const est = await fsOffered(request, env, code), cand = est.candidates.find(c => c.id === pk);
       if (!cand) return fsPriceJson({error:'not_a_candidate', message:'Only a product FoodScan offered for this barcode can be confirmed.'}, 422);
       // the label size: the catalogue's, else the size written in the barcode's own record name (e.g. "... 24/330G"); with neither, no vote is shared
       const meta = await fsPriceLocalCatalogueMeta(request, env, code).catch(() => null), label = fsPricePack(meta?.quantity, meta?.productAmount, meta?.productAmountUnit) || fsPricePack(est?.name || '');
       if (!label || !cand.pack) return fsPriceJson({error:'pack_unknown', message:'The pack size of this barcode or of that product is not known, so the choice stays on this device.'}, 422);
       if ((label.unit !== cand.pack.unit || Math.abs(label.amount - cand.pack.amount) / label.amount > 0.05)) return fsPriceJson({error:'pack_mismatch', message:'That product is sold in another pack size than this barcode.'}, 422);
     } else if (vote === -1 && current?.pk_id !== pk) {
-      const est = await fsEstimateFor(request, env, code).catch(() => null);
-      if (!(est?.candidates || []).some(c => c.id === pk)) return fsPriceJson({error:'not_a_candidate', message:'Only a product shown for this barcode can be disputed.'}, 422);
+      const est = await fsOffered(request, env, code);
+      if (!est.candidates.some(c => c.id === pk)) return fsPriceJson({error:'not_a_candidate', message:'Only a product shown for this barcode can be disputed.'}, 422);
     }
     if (vote === 0) await db.prepare('DELETE FROM foodscan_obs_votes WHERE ean=? AND pk_id=? AND voter=?').bind(key, pk, voter).run();
     else await db.prepare('INSERT INTO foodscan_obs_votes(ean, pk_id, voter, vote, created_at) VALUES (?,?,?,?,?) ON CONFLICT(ean, pk_id, voter) DO UPDATE SET vote=excluded.vote, created_at=excluded.created_at').bind(key, pk, voter, vote, now).run();
@@ -1501,16 +1570,17 @@ async function fsOpSnapshotOffers(code, scope, env, request) {
   const items = fsOpItems(snap, codes).map(i => fsPriceNormalizeOpen(i, code, scope)).filter(Boolean);
   return {status:items.length ? 'ok_with_data' : 'ok_empty', items, via:'snapshot', snapshotCutoff:snap.cutoff};
 }
-async function fsPricePeekOne(request, env, code, scope, links = new Map()) {
+async function fsPricePeekOne(request, env, code, scope, links = new Map(), refused = new Set(), off = new Set()) {
   const none = {items:[], providers:{}, product:null, pack:null}, greek = scope.market === 'GR';
   const [meta, open, official, pre] = await Promise.all([
     fsPriceLocalCatalogueMeta(request, env, code, true).catch(() => null),
     fsOpSnapshotOffers(code, scope, env, request).catch(() => ({status:'unavailable', items:[]})),
-    greek ? fsGrSeedOffers(request, {...env, FS_SHOP_LIVE:'0'}, code).catch(() => none) : Promise.resolve(none),
+    greek ? fsGrSeedOffers(request, {...env, FS_SHOP_LIVE:'0'}, code, Date.now(), {lists:true}).catch(() => none) : Promise.resolve(none),
     greek ? fsWebPrefill(request, env, code).catch(() => null) : Promise.resolve(null), // 93; 105: read beside the other sources
   ]);
   const link = greek && !official.providers?.posokanei?.linked ? links.get(fsPriceKey(code)) : null;
   if (link) { const c = await fsCommunityOffers(request, env, code, link).catch(() => null); if (c?.found) { official.items.push(...c.items); if (c.pack && !official.pack) official.pack = c.pack; official.community = {id:link.pk_id, name:c.name, confirmations:link.confirmations, offers:c.items.length}; } }
+  if (greek && official.nameLink && !off.has(fsPriceKey(code))) fsNamedUse(official, fsPriceKey(code), official.nameLink, '', refused); // 116
   const web = pre ? await fsWebPreOffers(pre, code, scope, meta).catch(() => ({status:'disabled', items:[]})) : {status:'disabled', items:[]};
   const p = fsPriceBuildPayload({code, scope, meta, open, licensed:{status:'disabled', items:[]}, official, web});
   const pick = o => o ? {price:o.price, currency:o.currency, retailer:o.retailer || '', date:o.date, tier:o.tier, unitPrice:o.unitPrice ?? null, unitBasis:o.unitBasis ?? null, sale:Boolean(o.discountType)} : null;
@@ -1527,11 +1597,13 @@ async function fsPricePeek(request, env, ctx, url) {
   if (!codes.length) return fsPriceJson({version:FS_PRICE_VERSION, market:scope.market || '', items:invalid}, 200, {'Cache-Control':'public, max-age=3600'});
   if (!scope.market) return fsPriceJson({version:FS_PRICE_VERSION, market:'', status:'market_unknown', source:'country unknown: choose a country to see prices', items:[...codes.map(c => ({code:c, status:'market_unknown'})), ...invalid]}, 200, {'Cache-Control':'no-store'});   // 102
   const cache = typeof caches !== 'undefined' ? caches.default : null;
-  const key = new Request(url.origin + '/prices/cache/peek/v' + FS_PRICE_VERSION + '/' + scope.market + '/' + codes.map(fsPriceKey).sort().join('-'));
+  // 116: no=<barcodes>: this shopper said "not this product" to their name link, so the list must not show its price either
+  const off = new Set(String(url.searchParams.get('no') || '').split(',').filter(c => codes.includes(c)).map(fsPriceKey));
+  const key = new Request(url.origin + '/prices/cache/peek/v' + FS_PRICE_VERSION + 'n/' + scope.market + '/' + codes.map(c => fsPriceKey(c) + (off.has(fsPriceKey(c)) ? 'x' : '')).sort().join('-'));
   if (cache) { try { const hit = await cache.match(key); if (hit) return hit; } catch {} }
   if (!fsPriceCanFetch(request.headers.get('CF-Connecting-IP') || 'unknown')) return fsPriceJson({error:'rate_limited', message:'Please retry shortly.'}, 429, {'Retry-After':'60'});
-  const links = scope.market === 'GR' ? await fsCommunityLinks(env, codes) : new Map();
-  const items = [...await Promise.all(codes.map(c => fsPricePeekOne(request, env, c, scope, links).catch(() => ({code:c, status:'temporarily_unavailable'})))), ...invalid];
+  const [links, refused] = scope.market === 'GR' ? await Promise.all([fsCommunityLinks(env, codes), fsNamedRefused(env, codes)]) : [new Map(), new Set()];
+  const items = [...await Promise.all(codes.map(c => fsPricePeekOne(request, env, c, scope, links, refused, off).catch(() => ({code:c, status:'temporarily_unavailable'})))), ...invalid];
   const out = fsPriceJson({version:FS_PRICE_VERSION, market:scope.market, source:'daily data (Open Prices snapshot, observatory, web-shop seeds); the product page re-checks live', items}, 200, {'Cache-Control':'public, max-age=0, s-maxage=600'});
   if (cache && items.every(i => i.status !== 'temporarily_unavailable')) { try { const copy = out.clone(); ctx?.waitUntil?.(cache.put(key, new Response(copy.body, {status:200, headers:{...Object.fromEntries(copy.headers), 'Cache-Control':'public, max-age=600'}})).catch(() => {})); } catch {} }
   return out;
@@ -1678,6 +1750,8 @@ async function fsPricesRoute(request,env,ctx) {
   if(url.searchParams.get('web')==='0')cacheURL.searchParams.set('web','0');
   const pkId=fsObsId(url.searchParams.get('pk'));   // 82: an observatory product the shopper confirmed for this barcode
   if(pkId)cacheURL.searchParams.set('pk',pkId);
+  const noId=pkId?'':fsObsId(url.searchParams.get('no')); // 116: "not this product" (a name link this shopper refused)
+  if(noId)cacheURL.searchParams.set('no',noId);
   const cacheKey=new Request(cacheURL.toString());
   // 78: ?fresh=1 (sent on a rescan or "Try again") skips the edge copy and asks every source again.
   const forceFresh=url.searchParams.get('fresh')==='1';
@@ -1697,14 +1771,16 @@ async function fsPricesRoute(request,env,ctx) {
   if(!fsPriceCanFetch(request.headers.get('CF-Connecting-IP')||'unknown'))return fsPriceJson({error:'rate_limited',message:'Please retry shortly.'},429,{'Retry-After':'60'});
   const none = {items:[],providers:{},product:null,pack:null};
   const preTask = greekMarket ? fsWebPrefill(request, env, code).catch(()=>null) : Promise.resolve(null); // 93; 105: read beside the other sources, not after them
+  const metaTask = fsPriceLocalCatalogueMeta(request, env, code).catch(()=>null);
+  const namedTask = greekMarket && !pkId ? fsNamedNow(request, env, code, metaTask).catch(()=>null) : Promise.resolve(null); // 116: beside the other sources
   const [meta, open, licensed, first] = await Promise.all([
-    fsPriceLocalCatalogueMeta(request, env, code).catch(()=>null),
+    metaTask,
     fsPriceOpenOffers(code, scope, env, request),
     fsPriceLicensedOffers(env, code, scope),
     // 83: the Greek official and web-shop sources are consulted only for the Greek market
     greekMarket ? fsGrSeedOffers(request, env, code, Date.now(), {liveBudgetMs:quick ? FS_LIVE_QUICK_MS : 0}).catch(()=>none) : Promise.resolve(none),
   ]);
-  const pre = await preTask, once = {};
+  const pre = await preTask, namedNow = await namedTask, once = {};
   /** Everything after the sources: confirmations, shared links, prices found ahead, the paid web search (never for a snapshot), and the payload. */
   const finish = async (official, snapshot) => {
     // 82: a confirmation is used only while this barcode has no observatory link of its own (a reviewed or exact link always wins).
@@ -1719,6 +1795,8 @@ async function fsPricesRoute(request,env,ctx) {
       if(link){const c=await (once.community ||= fsCommunityOffers(request,env,code,link).catch(()=>null));
         if(c?.found){official.items.push(...c.items);if(c.items.length)official.linkMatch='community-confirmed';if(c.pack&&!official.pack)official.pack=c.pack;official.community={id:link.pk_id,name:c.name,confirmations:link.confirmations,offers:c.items.length};}}
     }
+    // 116: the observatory product this barcode's own name points to, when nothing stronger tied it
+    if(greekMarket&&!official.confirmed){const named=official.nameLink||namedNow;fsNamedUse(official,fsPriceKey(code),named,noId,named?await (once.refused ||= fsNamedRefused(env,[code])):undefined);}
     let web = pre ? await fsWebPreOffers(pre, code, scope, meta).catch(()=>({status:'disabled',items:[]})) : {status:'disabled',items:[]}, payload = fsPriceBuildPayload({code, scope, meta, open, licensed, official, web});
     const preWeb = pre ? web : null;
     // 84: the web search costs money, so it runs only when the cheap sources left this barcode without a CURRENT price in the shopper's market (or the shopper
@@ -1726,7 +1804,7 @@ async function fsPricesRoute(request,env,ctx) {
     // 105: never for a snapshot: a shop price that is only still being checked must not start a paid search.
     // 113.1: a price the daily job read in a shop in the last 3 days (as long as a live answer is kept) is not paid for again; an older one is read again on its own page.
     const preFresh = !forceFresh && (preWeb?.items || []).some(o => o.ageDays <= 3);
-    const webSvc = snapshot || url.searchParams.get('web') === '0' ? null : fsWebService(env, ctx, url.searchParams.get('deep') === '1', request.headers.get('CF-Connecting-IP') || '', {known:pre?.known, noSpend:preFresh}); // web=0: a chip, never the paid search
+    const webSvc = snapshot || url.searchParams.get('web') === '0' ? null : fsWebService(env, ctx, url.searchParams.get('deep') === '1', request.headers.get('CF-Connecting-IP') || '', {known:pre?.known, noSpend:preFresh, quick}); // web=0: a chip, never the paid search
     if (webSvc && payload.summary.currentOffers === 0) {
       web = await fsPriceWebOffers({FS_WEB_PRICES:webSvc}, code, scope, meta, forceFresh).catch(()=>({status:'unavailable',items:[]}));
       if (preWeb && !(web.items||[]).length) web = preWeb; // 93: a live search that finds nothing never hides the prices found ahead

@@ -1,6 +1,15 @@
-# FoodScan 115.0.0 maintenance notes
+# FoodScan 116.0.0 maintenance notes
 
-See [115.0.0](RELEASE-115.0.0.md) for the UI changes, image sources, verification and rollback.
+See [116.0.0](RELEASE-116.0.0.md) for what changed, the measurements, verification and rollback.
+
+- **Name links**: change only `price-refresh/refresh/src/namelink.mjs`, then `node tools/namelink-worker.mjs`, `node build.mjs --update-manifest`, `node build.mjs`. A wrong pair goes into `price-refresh/refresh/data/name-links-rejected.json`. After a change of the rules, hide known links and find them again before a release: what is shown without asking must stay above 98 %.
+- **A word that tells products apart** (light, turkey, with or without gas, pack count) must never be ignored. A missed price is better than the price of another product.
+- **The bundled copy** `assets/gr-link-v116/` and `assets/gr-obs-v82/` come from the same day. Renew them together.
+- **quick=1** waits for nothing that is paid or slow. Do not add a wait there; the follow-up (`deep=1`) is the place.
+
+## From 115.0.0
+
+See [115.0.0](RELEASE-115.0.0.md) for the UI changes and image sources.
 
 - Keep the initial form in `index.html`, its translations in `src/worker/routes.js` and the interactive form in `assets/fs-home-v119.js` in sync. Search and camera entry must precede the examples at all text sizes.
 - `fs-grocery-v119.js` supplies generic food photos. Use `packImage` and `photo` for barcoded products. `packPhoto` accepts exact codes from the existing examples only.

@@ -9,7 +9,7 @@
  * 78: results expire after 10 minutes; a new scan of a barcode always asks the sources again; a partial answer (a source
  * down, nothing in the others) says so instead of "no price"; Higher-grade choices and Compare claim a saving only when
  * both prices are per kg or both per litre. */
-import { getPrices, peekPrices, forgetPrices, setConfirmed, confirmedFor, shareConfirmation, TTL } from './price-client-v83.mjs';
+import { getPrices, peekPrices, forgetPrices, setConfirmed, setRefused, confirmedFor, shareConfirmation, TTL } from './price-client-v83.mjs';
 import { esc, euro, money, unitText, whenText, dateText, unitDelta, pageLang, t, marketContext } from './price-core-v83.mjs';
 import { detectMarket, setMarket, dismissSuggestion, marketName, marketFlag, marketsSorted, validMarket, liveSearchURL } from './market-v83.mjs';
 
@@ -221,6 +221,13 @@ Object.assign(NATIVE_L10N.es, {whereTitle:'¿En qué país está?', whereSub:'Fo
   devHint:c => `El reloj de su teléfono está en la zona horaria de: ${c}.`, devUse:c => `Usar ${c}`, devKeep:'Mantener este país', srcDevice:'según el reloj del teléfono', srcLanguage:'deducido de su idioma'});
 Object.assign(NATIVE_L10N.it, {whereTitle:'In quale paese si trova?', whereSub:'FoodScan non ha potuto capire dove si trova, quindi non mostra prezzi invece di quelli di un altro paese. Scelga il suo paese per vedere prezzi locali con data.',
   devHint:c => `L’orologio del suo telefono è sul fuso orario di: ${c}.`, devUse:c => `Usa ${c}`, devKeep:'Mantieni questo paese', srcDevice:'dall’orologio del telefono', srcLanguage:'dedotto dalla lingua'});
+/* 116: prices tied to the barcode by the product's own name (the observatory prints no barcode): the card names the observatory's product and offers "not this one" */
+Object.assign(T.en, {nameMatch:'matched by name', nameLine:'Prices recorded for', nameNo:'Not this product', candLikely:'Most likely this one', candFrom:(p, r) => `from ${p}${r ? ' at ' + r : ''}`});
+Object.assign(T.el, {nameMatch:'ταίριασμα με το όνομα', nameLine:'Τιμές για το προϊόν', nameNo:'Δεν είναι αυτό', candLikely:'Το πιο πιθανό', candFrom:(p, r) => `από ${p}${r ? ' · ' + r : ''}`});
+Object.assign(NATIVE_L10N.fr, {nameMatch:'associé par le nom', nameLine:'Prix relevés pour', nameNo:'Pas ce produit', candLikely:'Le plus probable', candFrom:(p, r) => `dès ${p}${r ? ' · ' + r : ''}`});
+Object.assign(NATIVE_L10N.de, {nameMatch:'über den Namen zugeordnet', nameLine:'Erfasste Preise für', nameNo:'Nicht dieses Produkt', candLikely:'Am wahrscheinlichsten', candFrom:(p, r) => `ab ${p}${r ? ' · ' + r : ''}`});
+Object.assign(NATIVE_L10N.es, {nameMatch:'asociado por el nombre', nameLine:'Precios registrados de', nameNo:'No es este producto', candLikely:'El más probable', candFrom:(p, r) => `desde ${p}${r ? ' · ' + r : ''}`});
+Object.assign(NATIVE_L10N.it, {nameMatch:'abbinato dal nome', nameLine:'Prezzi registrati per', nameNo:'Non è questo prodotto', candLikely:'Il più probabile', candFrom:(p, r) => `da ${p}${r ? ' · ' + r : ''}`});
 for (const [l, d] of Object.entries(NATIVE_L10N)) T[l] = Object.setPrototypeOf(d, T.en);
 // 105: the prices came in two steps and a shop's own page is still being checked. liveWait stands where liveFail would (a "last seen" price leads);
 // liveWaitMore sits under a current price that another shop's answer may still change.
@@ -264,7 +271,7 @@ const want = (code, {fresh:force = false, cheap = false} = {}) => { if (!code) r
 // 105: also the complete answer after a quick one (a shop's page was still being checked); a chip's answer goes back to the chips' own store.
 window.addEventListener('foodscan:prices-updated', e => { const c = e.detail?.code; if (c && e.detail.result) { if (e.detail.cheap) cheapResults.set(c, {...e.detail.result, readAt:Date.now()}); else keep(c, e.detail.result); schedule(); } });
 const fresh = o => tx(o.freshness === 'current' ? 'fresh' : o.freshness);
-const proof = o => o.id?.startsWith('pk:') ? tx('observatory') + (o.match === 'auto-exact' ? ' · ' + tx('auto') : o.match === 'user-confirmed' ? ' · ' + tx('userConf') : o.match === 'community-confirmed' ? ' · ' + tx('communityConf') : '') : /^(?:bz|li|ws):/.test(o.id || '') ? tx('web') : o.id?.startsWith('ek:') ? tx('basket') : o.sourceKind === 'licensed' ? tx('feed') : o.proofType === 'RECEIPT' || o.proofType === 'PRICE_TAG' ? tx('shopper') + ' · ' + tx(o.proofType === 'RECEIPT' ? 'receipt' : 'photo') : '';
+const proof = o => o.id?.startsWith('pk:') ? tx('observatory') + (o.match === 'auto-exact' ? ' · ' + tx('auto') : o.match === 'auto-name' ? ' · ' + tx('nameMatch') : o.match === 'user-confirmed' ? ' · ' + tx('userConf') : o.match === 'community-confirmed' ? ' · ' + tx('communityConf') : '') : /^(?:bz|li|ws):/.test(o.id || '') ? tx('web') : o.id?.startsWith('ek:') ? tx('basket') : o.sourceKind === 'licensed' ? tx('feed') : o.proofType === 'RECEIPT' || o.proofType === 'PRICE_TAG' ? tx('shopper') + ' · ' + tx(o.proofType === 'RECEIPT' ? 'receipt' : 'photo') : '';
 const condLabel = o => o.conditional === 'LOYALTY_PROGRAM' ? tx('card') : o.conditional === 'QUANTITY' ? tx('multi') : tx('cond');
 const where = o => esc(o.retailer) + (o.city ? ` · ${esc(o.city)}` : '');
 /** One badge per chain: its cheapest current price (any source), cheapest first. Real offers only; a chain with no current
@@ -323,7 +330,7 @@ const packLabel = (p, L) => { if (!p) return ''; if (p.unit === 'pcs') return `$
 const otherPack = (a, b) => Boolean(a && b && (a.unit !== b.unit || Math.abs(a.amount - b.amount) / a.amount > 0.05));
 function candList(code, r) {
   const L = lang();
-  const items = r.candidates.map(x => `<li class="fp82-cand"><span class="fp82-cand__txt"><b>${esc(x.name)}</b><small>${esc(tx('candChains', x.chains))}${x.date ? ' · ' + esc(dateText(x.date, L)) : ''}${otherPack(r.pack, x.pack) ? ` · <em class="fp82-other">${esc(tx('candOtherSize'))}${x.pack ? ' (' + esc(packLabel(x.pack, L)) + ')' : ''}</em>` : ''}</small></span>
+  const items = r.candidates.map(x => `<li class="fp82-cand"><span class="fp82-cand__txt">${x.likely ? `<small class="fp116-likely">${esc(tx('candLikely'))}</small>` : ''}<b>${esc(x.name)}</b><small>${x.price ? `<strong>${esc(tx('candFrom', euro(x.price, L), x.retailer))}</strong> · ` : ''}${esc(tx('candChains', x.chains))}${x.date ? ' · ' + esc(dateText(x.date, L)) : ''}${otherPack(r.pack, x.pack) ? ` · <em class="fp82-other">${esc(tx('candOtherSize'))}${x.pack ? ' (' + esc(packLabel(x.pack, L)) + ')' : ''}</em>` : ''}</small></span>
     <button type="button" class="fp82-cand__btn" data-fs-confirm="${esc(code)}" data-id="${esc(x.id)}" data-name="${esc(x.name)}">${esc(tx('candBtn'))}</button></li>`).join('');
   return `<div class="fp82-cands"><ul class="fp82-cand__list">${items}</ul><p class="fp82-cands__note">${esc(tx('candSub'))}</p></div>`;
 }
@@ -337,7 +344,8 @@ const shared = new Map(); // code -> server answer to the last vote from this de
 const sharedKey = code => { const a = shared.get(code); return a ? [a.status || a.error || '', a.confirmations ?? '', a.disputed ? 'd' : ''].join('/') : ''; };
 const sharedText = a => !a ? '' : a.status === 'shared' ? tx('sharedOk', a.confirmations) : a.status === 'pending' ? tx('sharedPending', a.confirmations, a.needed) : a.disputed ? tx('commDisputed') : a.error === 'not_configured' || a.error === 'unavailable' || a.error === 'temporarily_unavailable' ? tx('sharedOff') : a.error === 'pack_mismatch' ? tx('sharedPack') : tx('sharedNo');
 const confLine = (code, r) => r?.confirmed ? `<p class="fp82-conf"><span>${esc(r.confirmed.offers ? tx('confLine') : tx('confNone'))}${r.confirmed.name ? `: <b>${esc(r.confirmed.name)}</b>` : ''}</span><button type="button" class="fp82-conf__undo" data-fs-unconfirm="${esc(code)}">${esc(tx('confChange'))}</button></p>${shared.has(code) ? `<p class="fp82-shared">${esc(sharedText(shared.get(code)))}</p>` : ''}`
-  : r?.community ? `<p class="fp82-conf fp91-comm"><span>${esc(tx('commLine', r.community.confirmations))}${r.community.name ? `: <b>${esc(r.community.name)}</b>` : ''}</span><button type="button" class="fp82-conf__undo" data-fs-dispute="${esc(code)}" data-id="${esc(r.community.id)}">${esc(tx('commDispute'))}</button></p>${shared.get(code)?.disputed ? `<p class="fp82-shared">${esc(tx('commDisputed'))}</p>` : ''}` : '';
+  : r?.community ? `<p class="fp82-conf fp91-comm"><span>${esc(tx('commLine', r.community.confirmations))}${r.community.name ? `: <b>${esc(r.community.name)}</b>` : ''}</span><button type="button" class="fp82-conf__undo" data-fs-dispute="${esc(code)}" data-id="${esc(r.community.id)}">${esc(tx('commDispute'))}</button></p>${shared.get(code)?.disputed ? `<p class="fp82-shared">${esc(tx('commDisputed'))}</p>` : ''}`
+  : r?.named ? `<p class="fp82-conf fp91-comm"><span>${esc(tx('nameLine'))}: <b>${esc(r.named.name)}</b></span><button type="button" class="fp82-conf__undo" data-fs-refuse="${esc(code)}" data-id="${esc(r.named.id)}">${esc(tx('nameNo'))}</button></p>` : '';
 /** 83: "Prices in 🇫🇷 France · EUR  [Change]". Change opens a country list; the choice stays on this device and every price is asked again for it. */
 function pickerHTML(home, L) {
   const opts = marketsSorted(L).map(m => `<option value="${m.code}"${m.code === home ? ' selected' : ''}>${esc(marketFlag(m.code) + ' ' + m.name)}</option>`).join('');
@@ -644,6 +652,8 @@ document.addEventListener('click', e => {
     shareConfirmation(code, c.dataset.id, 1).then(a => { shared.set(code, a); schedule(); }); return; } // 91: also a vote for everyone
   const u = e.target.closest?.('[data-fs-unconfirm]');
   if (u) { const code = u.dataset.fsUnconfirm, prev = confirmedFor(code); setConfirmed(code, null); shared.delete(code); want(code, {fresh:true}); schedule(); if (prev?.id) shareConfirmation(code, prev.id, 0); return; }
+  const rf = e.target.closest?.('[data-fs-refuse]'); // 116: "not this product": off on this device, and one refusal towards switching it off for everyone
+  if (rf) { const code = rf.dataset.fsRefuse; rf.disabled = true; setRefused(code, rf.dataset.id); want(code, {fresh:true}); schedule(); shareConfirmation(code, rf.dataset.id, -1); return; }
   const d = e.target.closest?.('[data-fs-dispute]');
   if (d) { const code = d.dataset.fsDispute; d.disabled = true; shareConfirmation(code, d.dataset.id, -1).then(a => { shared.set(code, {...a, disputed:true}); forgetPrices(code); want(code, {fresh:true}); schedule(); }); return; }
   const b = e.target.closest?.('[data-fp71-retry]'); if (!b) return;
@@ -663,7 +673,7 @@ if (document.readyState === 'loading') document.addEventListener('DOMContentLoad
  * different build, the page reloads itself if it is in the background or idle on a non-input route; otherwise it shows a
  * small refresh bar so a scan or typing is never interrupted. */
 // Must equal CACHE in sw.js.
-export const BUILD = 'foodscan-115.0.0';
+export const BUILD = 'foodscan-116.0.0';
 function updateBar() {
   if (document.querySelector('.fp75-update')) return;
   const bar = document.createElement('div'); bar.className = 'fp75-update'; bar.setAttribute('role', 'status');

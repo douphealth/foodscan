@@ -35,7 +35,7 @@ test('109 workflow: four daily triggers, and the refresh job runs only when the 
 });
 
 // ---------- the shop budget, on the REAL worker with a fake network ----------
-const CODE = '5449000214799'; // in the bundled Bazaar seed, with the shop's product path
+const CODE = '5201156039714'; // in the bundled Bazaar seed, with the shop's product path; no chain price of the observatory (116: with one in hand the answer does not wait a second for the shop)
 const shopPage = ms => async () => {
   await new Promise(r => setTimeout(r, ms));
   return new Response(`<div itemscope itemtype="https://schema.org/Product"><meta itemprop="gtin13" content="${CODE}"><meta itemprop="price" content="0.95"><meta itemprop="priceCurrency" content="EUR"></div>`, { headers: { 'Content-Type': 'text/html' } });

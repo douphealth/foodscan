@@ -11,7 +11,7 @@ import { credit, amazonLine, liveURL, guideLines, guidesFor } from './fs-links-v
 import { html, raw, s, u, named, num, grams, HALF, pct, NAME, listWords, badge, photo, title, brandOf, packOf, know, packItem, portionWord, on, icon, paint, assess, sheet, toast, empty, money, dateWord, freshName, freshAmount } from './fs-ui-v119.js';
 import { judge, contents, portions, hundred, differences, limitsFor, bandOf, overPortion, BANDS, isDrink, CUBE, half } from './fs-core-v119.mjs';
 import { me, profile, people, inShop } from './fs-store-v119.mjs';
-import { choice, whyNone, choiceWord, choiceLine, notThis, peek, warm, GF } from './fs-better-v119.js';
+import { choice, whyNone, choiceWord, choiceLine, notThis, peek, forgetPeek, warm, GF } from './fs-better-v119.js';
 import { j as codeOk } from './chunk-6K6QREZY-v119.js'; import { typed, wrongDigits } from './fs-digits-v119.mjs';
 import { grocery } from './fs-grocery-v119.js';
 import { cube, spoon, butter } from './fs-art-v119.mjs';
@@ -109,6 +109,8 @@ export async function renderProduct(el, { code, demo = null, fix = false }, { si
   const start = performance.now(), kept = demo ? demo.product(code) : peekProduct(code) || stored(code); let local = kept && !demo ? withFix(kept) : kept, quick = local && !local.partial && Date.now() - (local.fetchedAt || 0) < 7 * 864e5 && !stale(local);
   // a food this device never opened: the Greek catalogue answers at once, the live record follows. Both are asked for together.
   const asked = demo || quick ? null : newest(code, { signal: stop.signal }); asked?.catch(() => {});
+  /* 116: the price is asked for at the same moment as the food, not after everything else on the screen */
+  const early = !demo && navigator.onLine && codeOk(code) ? priceOf(code) : null;
   if (!demo && !quick) { const wait4 = setTimeout(() => { el.setAttribute('aria-busy', 'true'); paint(el, wait()); }, 120); try { const f = await first(code); if (f && !f.product.partial && (!f.old || !local)) { local = f.product; quick = !f.old; } } catch {} clearTimeout(wait4); if (!live()) return () => {}; }
   if (demo && local) { undo = show(local); return () => { stop.abort(); undo(); }; }
   if (quick) { undo = show(local); remember(local); } else { el.setAttribute('aria-busy', 'true'); paint(el, wait()); warm(); }
@@ -139,7 +141,7 @@ export async function renderProduct(el, { code, demo = null, fix = false }, { si
 
   function show(p, { old = false } = {}) {
     know(p); const person = me(), a = assess(p), limits = silent(p) ? { ...limitsFor(person), sugar: null, plain: true } : limitsFor(person), rules = profile(), c = check(p, rules), v = judge({ product: trusted(p, a.doubts), grade: a.grade, held: a.status === 'withheld', check: c, me: person }), ans = answer(v, p, person), quiet = ans.must, said = !quiet && !ans.pack && p.own && !a.grade ? ownWords(v, p) : null, { h, sub } = said || ans, tone = said?.tone || ans.tone, rec = record(p), buys = demo ? [] : bought(), mineB = buys.find(b => b.code === String(p.barcode)), news = changed(mineB, p), usualB = demo || hasMust(rules) ? null : againstUsual({ product: p, grade: a.grade, score: null, held: a.status === 'withheld', family: familyOf(p), verdict: v }, buys, person), opts = quiet ? hundred(p) : portions(p), est = a.status === 'estimated';
-    const st = { amount: opts[0].amount, alt: null, alts: [], shown: 'a', price: {} }, gone = new AbortController(); let name = title(p);
+    const st = { amount: opts[0].amount, alt: null, alts: [], shown: 'a', price: {}, full: null, asking: !demo && navigator.onLine && codeOk(String(p.barcode)) }, gone = new AbortController(); let name = title(p);
     beep(quiet || ans.pack ? '' : a.grade, tone === 'stop'); document.title = `${name} · ${h} · FoodScan`; el.setAttribute('aria-busy', 'false');
     const at = demo || p.provenance === 'local' ? 0 : p.catalogueSnapshot?.exportedAt || p.fetchedAt || 0, asOf = at > 0 ? dateWord(new Date(at).toISOString().slice(0, 10), { day: 'numeric', month: 'long', year: 'numeric' }) : '';
     const k = { must: quiet, skin: skin({ v, p, a, ans, tone }) }, TILE = ['sugars', 'saturatedFat', 'salt', 'kcal'], rest = v.points.filter(x => !TILE.includes(x.key)), stopped = v.tone === 'stop', need = stopped || (a.grade && a.grade !== 'A' && v.tone !== 'good'), betterWord = o => (stopped ? s('Without it', 'Χωρίς αυτό') : choiceWord(o));
@@ -172,7 +174,7 @@ export async function renderProduct(el, { code, demo = null, fix = false }, { si
       return html`<button type="button" class="n-btn ${lead ? 'n-btn--main' : 'n-btn--soft'} ${has ? 'is-on' : ''}" data-act="n:list" data-kind="pack" data-ref="${x.barcode}" ${better_ ? raw(`data-was="${name.replace(/["<&]/g, '')}"`) : ''} aria-pressed="${String(!!has)}">${icon('plus', 20)}<span data-t data-on="${s('On your list', 'Στη λίστα σου')}" data-off="${s('Add to list', 'Στη λίστα')}">${has ? s('On your list', 'Στη λίστα σου') : s('Add to list', 'Στη λίστα')}</span></button>${silent(x) ? '' : html`<button type="button" class="n-btn n-btn--soft" data-act="n:eat" data-kind="pack" data-ref="${x.barcode}" data-amount="${st.amount}">${s('I had it', 'Το έφαγα')}</button>`}`; };
     const acts = () => { const x = cur(), better_ = st.shown === 'b';
       paint(q('[data-top]'), pair(p, !quiet && (!st.alt || v.tone === 'good'), false)); paint(q('[data-acts]'), better_ ? pair(x, true, true) : ''); q('[data-acts]').hidden = !better_;
-      const line = x => { const pr = st.price[x.barcode]; return html`<span class="n-price__v">${pr ? priceWords(pr) : html`${s('No price recorded yet.', 'Δεν έχουμε τιμή ακόμα.')}`}</span><a href="/prices/?barcode=${x.barcode}">${pr ? s('All prices', 'Όλες οι τιμές') : s('Search prices', 'Ψάξε τιμές')}</a> <a href="${liveURL(x.barcode)}" target="_blank" rel="noopener noreferrer" aria-label="${s('Live prices online: opens a Google search for this barcode', 'Ζωντανές τιμές: ανοίγει αναζήτηση Google για αυτόν τον κωδικό')}">${s('Live prices', 'Ζωντανές τιμές')} ${icon('external', 14)}</a>`; };
+      const line = x => { const pr = st.price[x.barcode], own = x === p; return html`<span class="n-price__v" ${own ? raw('role="status"') : ''}>${pr ? priceWords(pr) : own && st.asking ? html`<span class="n-price__w">${s('Looking for the price…', 'Ψάχνουμε την τιμή…')}</span>` : html`${s('No price recorded yet.', 'Δεν έχουμε τιμή ακόμα.')}`}</span>${own ? matchLine(st.full) : ''}<a href="/prices/?barcode=${x.barcode}">${pr ? s('All prices', 'Όλες οι τιμές') : s('Search prices', 'Ψάξε τιμές')}</a> <a href="${liveURL(x.barcode)}" target="_blank" rel="noopener noreferrer" aria-label="${s('Live prices online: opens a Google search for this barcode', 'Ζωντανές τιμές: ανοίγει αναζήτηση Google για αυτόν τον κωδικό')}">${s('Live prices', 'Ζωντανές τιμές')} ${icon('external', 14)}</a>`; };
       paint(q('[data-cprice]'), line(p)); q('[data-price]').hidden = !better_; paint(q('[data-price]'), better_ ? line(x) : '');
       paint(q('[data-shop]'), st.alt ? amazonLine(st.alt.product, marketOf(rules)) : ''); };
     const turn = which => { st.shown = which; for (const b of el.querySelectorAll('[data-act="n:show"]')) b.setAttribute('aria-checked', String(b.dataset.arg === which)); setShelf(q('[data-shelf]'), cur(), st.amount, limits, v.own); acts(); delta(); };
@@ -184,6 +186,15 @@ export async function renderProduct(el, { code, demo = null, fix = false }, { si
     on('n:share', async () => { const l = shareLink({ path: `/p/${p.barcode}`, via: 'verdict', demo: !!demo }), text = `${name}: ${quiet || ans.pack ? `Nutri-Score ${a.grade || '?'}. ${sharedWarn(p)?.h || ''}`.replace(/\.\s*$/, '') : h}${st.alt && !st.alt.instead ? `. ${s('Better', 'Καλύτερο')}: ${named(st.alt.product)} (${st.alt.grade})` : ''}`; try { if (navigator.share) { await navigator.share({ title: name, text, url: l.url }); shareDone(l, 'native'); } else { await navigator.clipboard.writeText(`${text} ${l.url}`); shareDone(l, 'copy'); toast(s('Copied', 'Αντιγράφηκε')); } } catch {} });
     sharedOpen(p, { demo: !!demo });
     const alive = () => live() && !gone.signal.aborted;
+    /* 116: the food's own price, by itself: what is known comes first, a shop still being read fills in later, and "no price" is said only when nobody is looking any more */
+    const gotPrice = r => { if (!alive() || !r) return; const o = r.best || r.latest; st.full = r; st.asking = !!(r.webPending || r.livePending) && !(o?.price > 0);
+      if (o?.price > 0) st.price[p.barcode] = { price: o.price, currency: o.currency || 'EUR', shop: o.retailer, date: o.date, now: !!r.best }; else delete st.price[p.barcode]; acts(); outcome(p, a, r, el); };
+    const askPrice = again => (!again && early && String(p.barcode) === String(code) ? early : priceOf(String(p.barcode), { quantity: p.quantity })).then(r => gotPrice(r || { status: 'temporarily_unavailable' }));
+    if (st.asking) { askPrice(false); addEventListener('foodscan:prices-updated', e => { if (e.detail?.code === String(p.barcode) && !e.detail.cheap) gotPrice(e.detail.result); }, { signal: gone.signal });
+      /* "is it this one?": the answer stays on this phone and counts, without a name, for the others too */
+      const say = (b, yes) => { const id = b.dataset.arg, label = b.dataset.ref || '', code = String(p.barcode); import('../prices/price-client-v83.mjs').then(c => { if (yes) c.setConfirmed(code, { id, name: label }); else { c.setConfirmed(code, null); c.setRefused(code, id); } forgetPeek(code); c.shareConfirmation(code, id, yes ? 1 : -1); st.full = null; st.asking = true; delete st.price[code]; acts(); askPrice(true); }).catch(() => {}); };
+      on('n:same', b => say(b, true)); on('n:notsame', b => say(b, false));
+      on('n:resame', b => { const code = String(p.barcode), id = b.dataset.arg; import('../prices/price-client-v83.mjs').then(c => { c.setConfirmed(code, null); forgetPeek(code); c.shareConfirmation(code, id, 0); st.full = null; st.asking = true; delete st.price[code]; acts(); askPrice(true); }).catch(() => {}); }); }
     (async () => {
       if (need) {
         const swap = o => { const b = q('[data-swap]'); b.hidden = !o; paint(b, o ? html`<button type="button" class="gc-swap ${o.step !== 'clear' || o.similar ? 'is-small' : ''}" data-act="n:swap">${photo(o.product)}<span><small>${o.instead ? choiceLine(o) : betterWord(o)}</small><b>${named(o.product)}</b></span>${badge(o.grade)}</button>` : ''); };
@@ -195,11 +206,21 @@ export async function renderProduct(el, { code, demo = null, fix = false }, { si
         on('n:notit', () => { const x = st.alt; if (!x) return; notThis(p, x.product); const l = st.alts.filter(o => o !== x); if (l.length) { pick(l); turn('b'); } else { st.alts = []; st.alt = null; swap(null); paint(q('[data-alt]'), html`<span class="n-duo__w">${whyNone({ state: 'nothing', looked: 0 })}</span>`); build(); turn('a'); } });
         await look(); if (!alive()) return;
       }
-      const codes = [String(p.barcode), ...(st.alt ? [String(st.alt.product.barcode)] : [])], got = await peek(codes, gone.signal).catch(() => ({})); if (!alive()) return; if (Object.keys(got).length) { Object.assign(st.price, got); acts(); }
-      const idle = globalThis.requestIdleCallback || (f => setTimeout(f, 600)); if (!demo && navigator.onLine) idle(async () => { try { if (!alive()) return; const { getPrices } = await import('../prices/price-client-v83.mjs'); const r = await getPrices(String(p.barcode), { signal: gone.signal, quantity: p.quantity }); const got2 = r => { const o = r?.best || r?.latest; if (alive() && o?.price > 0) { st.price[p.barcode] = { price: o.price, currency: o.currency || 'EUR', shop: o.retailer, date: o.date, now: !!r.best }; acts(); } if (alive()) outcome(p, a, r, el); }; got2(r); addEventListener('foodscan:prices-updated', e => { if (e.detail?.code === String(p.barcode)) got2(e.detail.result); }, { signal: gone.signal }); } catch {} });
+      const codes = [...(demo ? [String(p.barcode)] : []), ...(st.alt ? [String(st.alt.product.barcode)] : [])], got = await peek(codes, gone.signal).catch(() => ({})); if (!alive()) return; if (Object.keys(got).length) { Object.assign(st.price, got); acts(); }
     })();
     return () => gone.abort();
   }
+}
+
+/** The price service's answer for one barcode (one request, shared by whoever asks). Never throws: null when it could not be asked. */
+const priceOf = (code, o = {}) => import('../prices/price-client-v83.mjs').then(c => c.getPrices(String(code), o)).catch(() => null);
+/** Whose price this is, when the barcode was tied to it by name or by the shopper; or the one it most likely is, with that product's own price and a yes or no. */
+function matchLine(r) {
+  if (!r) return ''; const b = r.best || r.latest;
+  if (r.confirmed?.offers) return html`<span class="n-match"><span>${s('Price of: {n}', 'Τιμή για: {n}', { n: r.confirmed.name })}</span><button type="button" class="n-lnk" data-act="n:resame" data-arg="${r.confirmed.id}">${s('Change', 'Αλλαγή')}</button></span>`;
+  if (r.named && b?.match === 'auto-name') return html`<span class="n-match"><span>${s('Price of: {n}', 'Τιμή για: {n}', { n: r.named.name })}</span><button type="button" class="n-lnk" data-act="n:notsame" data-arg="${r.named.id}">${s('Not this one', 'Δεν είναι αυτό')}</button></span>`;
+  const c = r.best ? null : (r.candidates || []).find(x => x.likely && x.price > 0); if (!c) return '';
+  return html`<span class="n-match is-ask"><span><small>${s('Is it this one?', 'Μήπως είναι αυτό;')}</small>${c.name}<br>${priceWords({ price: c.price, currency: 'EUR', shop: c.retailer, date: c.date, now: true })}</span><span class="n-match__b"><button type="button" class="n-btn n-btn--soft" data-act="n:same" data-arg="${c.id}" data-ref="${c.name}">${s('Yes, this one', 'Ναι, αυτό')}</button><button type="button" class="n-btn n-btn--soft" data-act="n:notsame" data-arg="${c.id}">${s('No', 'Όχι')}</button></span></span>`;
 }
 
 /* The same daily count as before (native-v83.js reportOutcome): once per product per visit, no id of any kind, never under Do Not Track or Global Privacy Control. */

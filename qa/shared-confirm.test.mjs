@@ -5,7 +5,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { read, loadWorker, makeEnv, withNetwork, compare, peek, fakeD1 } from './helpers.mjs';
 
-const CODE = '5201310704960', PK = 'aef9980492af473a9f06b65dd12c66d0', OTHER = 'f858cef465194801b9987a04f1857bbe'; // ΥΦΑΝΤΗΣ ΠΑΡΙΖΑΚΙ 330G; candidate "ΥΦΑΝΤΗΣ παριζάκι γαλοπούλα 330g"
+const CODE = '5201050124226', PK = 'e50d2e872e254e0386c22b534435b0e4', OTHER = '224f9e2b8fd248f38580af69592265f2'; // ΚΑΛΑΣ ΑΛΑΤΙ ΠΛΑΣΤΙΚΗ ΦΙΑΛΗ 750G; candidate "ΚΑΛΑΣ Κλασικό Αλάτι Θαλασσινό 750g"
 const TOKEN = 'a'.repeat(40);
 const NET = i => `10.7.${i}.1`; // one voter per /24 network
 function database() { const db = fakeD1(); db.exec(read('d1-schema/prices_db.sql')); return db; }
@@ -43,7 +43,7 @@ test('101: four confirmations are pending, the fifth puts the link in review, an
   assert.equal((await compare(CODE, { market: 'GR', env })).body.community, null, 'nothing is shared before the review');
   assert.equal((await review(env, 'GET', null, '')).status, 401, 'the review list needs the admin token');
   const list = await review(env, 'GET'); assert.equal(list.status, 200); assert.equal(list.body.min, 5);
-  assert.ok(list.body.pending.some(r => r.ean === '05201310704960' && r.pk_id === PK && r.confirmations === 5), JSON.stringify(list.body));
+  assert.ok(list.body.pending.some(r => r.ean === '05201050124226' && r.pk_id === PK && r.confirmations === 5), JSON.stringify(list.body));
   const ok = await review(env, 'POST', { barcode: CODE, approve: true }); assert.equal(ok.status, 200); assert.equal(ok.body.status, 'active');
   const after = await compare(CODE, { market: 'GR', env });
   assert.equal(after.body.community?.id, PK); assert.equal(after.body.community.confirmations, 5);
@@ -83,8 +83,8 @@ test('disputes switch a shared link off; a product FoodScan did not offer, or an
   await vote(env, PK, -1, NET(13));
   assert.equal((await compare(CODE, { market: 'GR', env })).body.community, null, 'three disputes against five confirmations stop it (disputes must stay under half)');
   assert.equal((await vote(env, 'a'.repeat(32), 1, '198.51.100.7')).status, 422, 'not a candidate');
-  const otherSize = await vote(env, OTHER, 1, '198.51.100.7'); // "IFANTIS Πάριζα σε φέτες 200g" for a 330 g barcode
-  assert.equal(otherSize.status, 422); assert.equal(otherSize.body.error, 'pack_mismatch', 'the barcode\'s record says 330 g: a 200 g product is never linked');
+  const otherSize = await vote(env, OTHER, 1, '198.51.100.7'); // "Kalas Αλάτι Οικογενειακή Συσκευασία 3x400gr" for a 750 g barcode
+  assert.equal(otherSize.status, 422); assert.equal(otherSize.body.error, 'pack_mismatch', 'the barcode\'s record says 750 g: a 3x400 g product is never linked');
 });
 
 test('a voter can withdraw a confirmation, and cross-site requests are refused', async () => {

@@ -1,5 +1,12 @@
 /* French, German, Spanish, Italian for the 109 screens. Key: the English text in the code. A missing key shows English. Loaded only for these four languages. */
 export const WORDS = {
+  /* 116 */
+  "Looking for the price…": ["On cherche le prix…","Preis wird gesucht…","Buscando el precio…","Cerchiamo il prezzo…"],
+  "Price of: {n}": ["Prix de : {n}","Preis von: {n}","Precio de: {n}","Prezzo di: {n}"],
+  "Not this one": ["Pas celui-ci","Nicht dieses","No es este","Non è questo"],
+  "Is it this one?": ["C’est celui-ci ?","Ist es dieses?","¿Es este?","È questo?"],
+  "Yes, this one": ["Oui, celui-ci","Ja, dieses","Sí, este","Sì, questo"],
+  "No": ["Non","Nein","No","No"],
   /* 115 */
   "Scan the barcode.": ["Scanne le code-barres.","Barcode scannen.","Escanea el código.","Scansiona il codice."],
   "See which one to buy.": ["Vois lequel prendre.","Sehen, was besser ist.","Mira cuál llevarte.","Scopri quale prendere."],

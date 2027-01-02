@@ -43,6 +43,9 @@ body.fp-body.fp-body .fp-head__row{min-height:66px;display:flex;align-items:cent
 body.fp-body.fp-body .fp-head__nav{margin-left:auto}
 body.fp-body.fp-body .fp-head__nav a{font-size:.915rem;letter-spacing:-.01em;font-weight:600}
 body.fp-body.fp-body .fp-hero.fp-hero.fp-hero{position:relative;overflow:hidden;padding:clamp(18px,3vw,34px);background:var(--hero);border-radius:24px;margin-block:clamp(16px,2.4vw,32px) 18px}
+.fp-body .fp-offer__price>div{letter-spacing:0}
+/* 116: with a product open the intro is for screen readers only; its padding kept a cut square on the page */
+body.fp-body.fp-body.fp-has-code .fp-hero.fp-hero.fp-hero{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border-radius:0}
 body.fp-body.fp-body .fp-hero.fp-hero h1{font-size:clamp(1.48rem,3.2vw,2.45rem);max-width:78%;line-height:1.08;letter-spacing:-.044em;margin-bottom:12px}
 body.fp-body.fp-body .fp-hero.fp-hero h1 em{color:var(--brand);font-weight:inherit}
 body.fp-body.fp-body .fp-hero.fp-hero .fp-lead{font-size:1rem;line-height:1.46;color:var(--ink2);max-width:min(65ch,70%);margin:0}

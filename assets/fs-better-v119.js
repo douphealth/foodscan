@@ -17,13 +17,14 @@ export const warm = prepare;
 /** 113: the two letters of the visitor's country, for the prices. '' when it is not known: then no price is asked for, and none is shown. */
 export const priceMarket = () => codeOf(marketOf(profile()));
 /** Recorded shelf prices of the visitor's country for up to 5 barcodes a question: { code: { price, currency, shop, date, now } }. Nothing is estimated. */
-const prices = new Map();
+const prices = new Map(), refused = l => { try { const m = JSON.parse(localStorage.getItem('foodscan:notlinked:v116') || '{}'); return l.filter(c => m[c]).join(','); } catch { return ''; } }; /* 116: a match this shopper refused gives no price in a list */
+export const forgetPeek = code => { for (const k of prices.keys()) if (k.endsWith(String(code))) prices.delete(k); };
 export async function peek(codes, signal) {
   const out = {}, ask = [], market = priceMarket(), at = c => market + c; if (!market) return out; for (const c of [...new Set(codes)]) prices.has(at(c)) ? prices.get(at(c)) && (out[c] = prices.get(at(c))) : ask.push(c);
   for (let i = 0; i < ask.length; i += 5) {
-    const part = ask.slice(i, i + 5);
+    const part = ask.slice(i, i + 5), no = refused(part);
     try {
-      const r = await fetch(`/api/prices/peek?codes=${part.join(',')}&market=${market}`, { signal, headers: { accept: 'application/json' } }); if (!r.ok) continue;
+      const r = await fetch(`/api/prices/peek?codes=${part.join(',')}&market=${market}${no ? `&no=${no}` : ''}`, { signal, headers: { accept: 'application/json' } }); if (!r.ok) continue;
       const j = await r.json(), items = Array.isArray(j.items) ? j.items : Object.values(j.items || {});
       for (const c of part) { const it = items.find(x => String(x?.code || x?.barcode) === c), o = it?.best || it?.latest, v = o && Number(o.price) > 0 ? { price: Number(o.price), currency: it.currency || o.currency || 'EUR', shop: String(o.retailer || o.store || ''), date: o.date || '', now: !!it.best, unit: o.unitPrice || null } : null; if (it && it.status !== 'temporarily_unavailable') prices.set(at(c), v); /* no answer is not "no price": asked again next time */ if (v) out[c] = v; }
     } catch (e) { if (signal?.aborted) throw e; }

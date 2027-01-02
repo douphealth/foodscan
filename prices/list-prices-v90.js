@@ -22,6 +22,8 @@ const codeOf = a => (a.getAttribute('href') || '').match(/#\/p\/(\d{8,14})/)?.[1
 const known = new Map(); // code -> { at, v } (v: the peek item, or null when there is none)
 const queue = new Set(); let running = 0;
 const market = () => { try { return detectMarket().code || ''; } catch { return ''; } };
+/* 116: barcodes whose name match this shopper refused ("not this one"): the list must not show that price either */
+const refused = codes => { try { const m = JSON.parse(localStorage.getItem('foodscan:notlinked:v116') || '{}'); return codes.filter(c => m[c]).join(','); } catch { return ''; } };
 let gather = 0; const inflight = new Set();
 function want(code) {
   const k = known.get(code);
@@ -32,8 +34,8 @@ function want(code) {
 async function pump() {
   while (running < PARALLEL && queue.size) {
     const batch = [...queue].slice(0, MAX); batch.forEach(c => { queue.delete(c); inflight.add(c); }); running++;
-    const m = market();
-    fetch(`/api/prices/peek?codes=${batch.join(',')}${m ? `&market=${m}` : ''}`, { headers: { accept: 'application/json' } })
+    const m = market(), off = refused(batch);
+    fetch(`/api/prices/peek?codes=${batch.join(',')}${m ? `&market=${m}` : ''}${off ? `&no=${off}` : ''}`, { headers: { accept: 'application/json' } })
       .then(r => (r.ok ? r.json() : null)).then(j => { const by = new Map((j?.items || []).map(i => [i.code, i])); for (const c of batch) known.set(c, { at: Date.now(), v: by.get(c) || null }); })
       .catch(() => { for (const c of batch) known.set(c, { at: Date.now() - TTL + 60000, v: null }); }) // try again in a minute
       .finally(() => { running--; batch.forEach(c => inflight.delete(c)); schedule(); pump(); });

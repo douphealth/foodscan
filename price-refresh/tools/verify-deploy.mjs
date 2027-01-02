@@ -3,7 +3,7 @@
  *    node tools/verify-deploy.mjs https://food-scan.gearuptofit.com [expectedVersion]
  *  Exit code 0 only when the site serves the expected release AND its price API answers with sources, dates and an estimate contract. */
 const base = (process.argv[2] || 'https://food-scan.gearuptofit.com').replace(/\/+$/, '');
-const want = process.argv[3] || '115.0.0';
+const want = process.argv[3] || '116.0.0';
 const UA = { 'User-Agent': 'FoodScan-verify/80' };
 let bad = 0, warned = 0; const warn = msg => { console.log('  WARN  ' + msg); warned++; }, ok = (c, msg) => { console.log((c ? '  ok   ' : '  FAIL ') + msg); if (!c) bad++; };
 const get = async (p, init) => { try { const r = await fetch(base + p + (p.includes('?') ? '&' : '?') + 'r=' + Math.random(), { headers: UA, ...init, signal: AbortSignal.timeout(30000) }); const t = await r.text(); let j = null; try { j = JSON.parse(t); } catch {} return { status: r.status, text: t, json: j }; } catch (e) { return { status: 0, text: String(e), json: null }; } };
@@ -16,6 +16,9 @@ if (ph.json) { ok(ph.json.sources && Object.keys(ph.json.sources).length >= 3, '
   if (id !== 'ekatanalotis' && s.seed?.ageDays > 7) warn(`${id} has brought no new prices for ${s.seed.ageDays} days: its prices show as older ones`); } }
 // 113: "is this your product?" must find the food that was confirmed (from 19 December 2026 an empty file of the day hid all of them)
 { const o = await get('/assets/gr-obs-v82/p-0.json'), id = Object.keys(o.json?.items || {})[0]; const r = id ? await get(`/api/prices/compare?barcode=5203735000320&market=GR&pk=${id}`, { method: 'POST' }) : null, c = r?.json?.confirmed; if (!id) warn('the bundled observatory file could not be read'); else ok(c?.status === 'ok' || c?.status === 'no_prices', `a confirmed observatory product is found (${c?.status ?? 'no answer'})`); }
+// 116: a barcode tied to the observatory by name answers with that product's dated prices, and says which product it is
+{ const f = await get('/assets/gr-link-v116/b-index.json'); ok(f.json?.v === 116, 'the name index is served'); const r = await get('/api/prices/compare?barcode=5201004041401&market=GR', { method: 'POST' }), j = r.json, n = (j?.offers || []).filter(o => o.match === 'auto-name').length;
+  if (j?.named) ok(Boolean(j.named.name) && n > 0, `a name link shows its product: ${j.named.name}, ${n} prices`); else warn('5201004041401 has no name link today (the daily files may have changed it)'); }
 for (const [code, label] of [['5201004023360', 'recorded prices'], ['5203735000320', 'no recorded price (no estimate since 81)'], ['5449000214911', 'recorded prices (Coca-Cola)']]) {
   const r = await get(`/api/prices/compare?barcode=${code}`, { method: 'POST' });
   const j = r.json; ok(r.status === 200 && j?.version === want, `price lookup ${code} (${label}): HTTP ${r.status}, release ${j?.version ?? '?'}`);

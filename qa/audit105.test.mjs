@@ -6,7 +6,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { loadWorker, makeEnv, withNetwork, fakeOpenPrices, signedRemote, json, read } from './helpers.mjs';
 
-const CODE = '5449000214799'; // in the bundled Bazaar seed, with the shop's product path
+const CODE = '5201156039714'; // in the bundled Bazaar seed, with the shop's product path; no chain price of the observatory (116: with one in hand the answer does not wait a second for the shop)
 const shopPage = (price, ms, hits) => async () => {
   hits.n++; await new Promise(r => setTimeout(r, ms));
   return new Response(`<div itemscope itemtype="https://schema.org/Product"><meta itemprop="gtin13" content="${CODE}"><meta itemprop="price" content="${price}"><meta itemprop="priceCurrency" content="EUR"></div>`, { headers: { 'Content-Type': 'text/html' } });

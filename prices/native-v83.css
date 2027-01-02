@@ -316,3 +316,4 @@ dialog.fs106-zoom .fs106-zoom__x:focus-visible{outline:2px solid #4ade80;outline
 
 /* 1 Jan 2027: the small links of the price card keep their look and can be touched on 44 px */
 .fp83-live a,.market-controls a{position:relative}.fp83-live a::before,.market-controls a::before{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
+.fp116-likely{font-weight:800;color:inherit;opacity:1!important}

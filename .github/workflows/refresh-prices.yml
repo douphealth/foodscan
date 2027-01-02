@@ -3,6 +3,8 @@ name: Refresh prices
 # Rebuilds the FoodScan price data every day and publishes it to the `prices-data` branch:
 #   seeds/*.json  the four source files (observatory, e-katanalotis, Bazaar, Lidl), each observation with its own date
 #   e-NN.json     labelled estimates for barcodes with no recorded price
+#   n-NN.json     116: barcodes tied to an observatory product by name, with that product's dated chain prices
+#   b-NNN.json    116: the observatory's products by brand, b-index.json their brands: a barcode never seen before is matched with them at scan time
 #   manifest.json calibration of the estimator and the build time
 #   op/           Open Prices snapshot: per-barcode observations of the last 120 days from the official daily dumps, and the
 #                 cutoff after which the worker asks the live API (one request per scan)
@@ -77,7 +79,7 @@ jobs:
           restore-keys: off-extract-
 
       - name: Linker and quarantine tests
-        run: node --test refresh/test/pricelink.test.mjs
+        run: node --test refresh/test/pricelink.test.mjs refresh/test/namelink.test.mjs
 
       - name: Refresh
         run: node refresh/scripts/refresh-prices.mjs --work work --out out --prev prev

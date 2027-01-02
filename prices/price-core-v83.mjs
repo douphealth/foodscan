@@ -101,7 +101,7 @@ export function checkOffer(o, pack, now = Date.now()) {
   const out = {
     ...o, id, price:Math.round(price * 100) / 100, currency, basis, date, ageDays:age, freshness, countryCode, sourceKind:kind,
     storeName:store, retailer:text(o.retailer, 100) || store, source, city:text(o.city, 60),
-    match:['reviewed', 'auto-exact', 'barcode', 'user-confirmed', 'community-confirmed'].includes(o.match) ? o.match : null,
+    match:['reviewed', 'auto-exact', 'auto-name', 'barcode', 'user-confirmed', 'community-confirmed'].includes(o.match) ? o.match : null,
     sourceURL:httpsURL(o.sourceURL), proofURL:httpsURL(o.proofURL) || null, evidenceURL:httpsURL(o.evidenceURL) || null,
     // 78: personal notes never rank; community (Open Prices) prices rank only with a proof; a suspect observatory link never ranks.
     rankingEligible:o.rankingEligible !== false && kind !== 'personal' && !id.startsWith('note:') && countryCode === HOME && currency === CURRENCY && !o.suspect && !o.otherCurrency && freshness === 'current' && basis === 'item' && !conditional
@@ -121,7 +121,7 @@ export function checkPayload(p, now = Date.now()) {
   const barcode = String(p.barcode || '');
   if (!validBarcode(barcode)) return null;
   // 102: the server could not tell which country this shopper is in and sent no prices: say so, and do not slip into the Greek market context
-  if (p.status === 'market_unknown') return summarize({barcode, home:'', currency:'', market:{code:'', currency:'', source:'unknown'}, typical:null, product:null, productName:'', pack:null, offers:[], elsewhere:[], estimate:null, related:[], candidates:[], confirmed:null, community:null, providers:{}, data:null, status:'market_unknown', checkedAt:text(p.checkedAt, 40), transport:text(p.transport, 40)});
+  if (p.status === 'market_unknown') return summarize({barcode, home:'', currency:'', market:{code:'', currency:'', source:'unknown'}, typical:null, product:null, productName:'', pack:null, offers:[], elsewhere:[], estimate:null, related:[], candidates:[], confirmed:null, community:null, named:null, providers:{}, data:null, status:'market_unknown', checkedAt:text(p.checkedAt, 40), transport:text(p.transport, 40)});
   // 83: the answer says which market (country) and currency it is for; offers of that market can rank, the rest are "elsewhere".
   setMarketContext(/^[A-Z]{2}$/.test(String(p.country || '')) ? p.country : 'GR', p.currency);
   const home = HOME;
@@ -138,18 +138,23 @@ export function checkPayload(p, now = Date.now()) {
     .filter(x => x.name && x.price > 0 && x.price < 5000 && x.date && x.similarity >= 55).slice(0, 3);
   // 82: same-brand observatory products the shopper may confirm as this one, and the confirmation the answer was built with.
   const packOf = q => q && ['kg', 'l', 'pcs'].includes(q.unit) && num(q.amount) > 0 ? {unit:q.unit, amount:num(q.amount)} : null;
-  const candidates = (Array.isArray(p.candidates) ? p.candidates : []).slice(0, 4).map(x => ({id:/^[0-9a-f]{32}$/.test(String(x?.id || '')) ? String(x.id) : '', name:text(x?.name, 90), chains:Math.max(0, Math.round(num(x?.chains) || 0)), date:isoDate(x?.date), similarity:Math.min(100, Math.max(0, Math.round(num(x?.similarity) || 0))), pack:packOf(x?.pack)}))
+  const candidates = (Array.isArray(p.candidates) ? p.candidates : []).slice(0, 4).map(x => ({id:/^[0-9a-f]{32}$/.test(String(x?.id || '')) ? String(x.id) : '', name:text(x?.name, 90), chains:Math.max(0, Math.round(num(x?.chains) || 0)), date:isoDate(x?.date), similarity:Math.min(100, Math.max(0, Math.round(num(x?.similarity) || 0))), pack:packOf(x?.pack),
+    // 116: the candidate's OWN lowest chain price (never this barcode's until it is confirmed), and whether its name makes it the likely one
+    price:num(x?.price) > 0 && num(x?.price) < 5000 ? num(x.price) : null, retailer:text(x?.retailer, 60), likely:x?.likely === true}))
     .filter(x => x.id && x.name);
   const c = p.confirmed && typeof p.confirmed === 'object' && /^[0-9a-f]{32}$/.test(String(p.confirmed.id || '')) ? p.confirmed : null;
   const confirmed = c ? {id:String(c.id), name:text(c.name, 120), offers:Math.max(0, Math.round(num(c.offers) || 0)), status:['ok', 'no_prices', 'not_found', 'unavailable'].includes(c.status) ? c.status : 'unavailable'} : null;
   // 91: a link shared by shoppers (2+ independent confirmations)
   const cm = p.community && typeof p.community === 'object' && /^[0-9a-f]{32}$/.test(String(p.community.id || '')) ? p.community : null;
   const community = cm ? {id:String(cm.id), name:text(cm.name, 120), confirmations:Math.max(0, Math.min(999, Math.round(num(cm.confirmations) || 0))), offers:Math.max(0, Math.round(num(cm.offers) || 0))} : null;
+  // 116: the observatory product this barcode's own name was matched to; the card names it so the shopper can check it
+  const nm = p.named && typeof p.named === 'object' && /^[0-9a-f]{32}$/.test(String(p.named.id || '')) && p.named.name ? p.named : null;
+  const named = nm ? {id:String(nm.id), name:text(nm.name, 120), offers:Math.max(0, Math.round(num(nm.offers) || 0))} : null;
   // 83: the typical price of this barcode in this market (median of at least 3 stores' unconditional prices, last 90 days), re-checked here.
   const ty = p.summary?.typical, typical = ty && num(ty.price) > 0 && num(ty.low) > 0 && num(ty.high) >= num(ty.low) && Math.round(num(ty.n) || 0) >= 3 && /^[A-Z]{3}$/.test(String(ty.currency || ''))
     ? {price:num(ty.price), low:num(ty.low), high:num(ty.high), n:Math.round(num(ty.n)), retailers:Math.round(num(ty.retailers) || 0), windowDays:Math.round(num(ty.windowDays) || 90), currency:ty.currency, newest:isoDate(ty.newest)} : null;
   const market = {code:home, currency:CURRENCY, source:['choice', 'network', 'default', 'unknown'].includes(p.market?.source) ? p.market.source : 'default'};
-  return summarize({barcode, home, currency:CURRENCY, market, typical, product, productName:text(p.productName, 200), pack, offers, elsewhere, estimate, related, candidates, confirmed, community, providers:p.providers || {}, data:p.data && typeof p.data === 'object' ? p.data : null,
+  return summarize({barcode, home, currency:CURRENCY, market, typical, product, productName:text(p.productName, 200), pack, offers, elsewhere, estimate, related, candidates, confirmed, community, named, providers:p.providers || {}, data:p.data && typeof p.data === 'object' ? p.data : null,
     status:offers.length || elsewhere.length ? 'observations_available' : estimate ? 'estimate_only' : status === 'observations_available' || status === 'estimate_only' ? 'no_data' : status,
     checkedAt:text(p.checkedAt, 40), transport:text(p.transport, 40)});
 }

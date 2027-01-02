@@ -806,3 +806,7 @@ html[data-big] .f-shelf{--railh:96px}html[data-big] .asks ul{grid-template-colum
  .no-cam.has-items .d-cam header{background:none;padding-bottom:14px}
  .no-cam.has-items .d-panel{flex:1;min-height:0;justify-content:flex-start;border-radius:22px;box-shadow:none}
 }
+/* 116: whose price it is, and "is it this one?" */
+.n-match{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:0 12px;font-size:1rem;line-height:1.35;color:var(--mute)}.n-match>span:first-child{flex:1 1 11rem;min-width:0;overflow-wrap:anywhere}.n-match .n-lnk{flex:none;min-height:44px}
+.n-match.is-ask{gap:10px 12px;margin-top:6px;padding-top:10px;border-top:1px solid color-mix(in srgb,var(--mute) 28%,transparent);color:var(--ink)}.n-match small{display:block;font-size:1rem;color:var(--mute)}.n-match__b{display:flex;gap:8px;flex:1 1 auto}.n-match__b .n-btn{flex:1 1 auto;min-height:46px;padding-inline:16px}
+.n-price__w{display:inline-block}@media (prefers-reduced-motion:no-preference){.n-price__w{animation:n-wait 1.4s ease-in-out infinite}}@keyframes n-wait{50%{opacity:.5}}

@@ -618,6 +618,7 @@ function fsWebService(env, ctx, deep, ip = "", extra = {}) {
   if (env?.FS_WEB_PRICES) return env.FS_WEB_PRICES;
   if (!fsWebConfigured(env)) return null;
   // Waits (milliseconds): the price card waits up to 8 s for the search (the app's own timeout is 12 s); the follow-up (deep=1) waits for the whole search.
-  const wait = Number(env.FS_WEB_WAIT_MS) || 8000, deepWait = Number(env.FS_WEB_DEEP_WAIT_MS) || 40000;
+  // 116: a quick answer (quick=1) does not wait for the search at all beyond a stored answer: the app shows what is known and joins the search with deep=1.
+  const wait = extra.quick ? 250 : Number(env.FS_WEB_WAIT_MS) || 8000, deepWait = Number(env.FS_WEB_DEEP_WAIT_MS) || 40000;
   return { lookup: q => fsWebLookup(env, ctx, q, { waitMs: deep ? deepWait : wait, fresh: Boolean(q.fresh), ip, ...extra }) };
 }

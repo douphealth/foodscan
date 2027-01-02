@@ -16,8 +16,19 @@ const CONFIRM_KEY = 'foodscan:confirmed:v82';
 const device = (() => { try { return globalThis.localStorage; } catch { return null; } })();
 const readConfirmed = () => { try { const m = JSON.parse(device?.getItem(CONFIRM_KEY) || '{}'); return m && typeof m === 'object' ? m : {}; } catch { return {}; } };
 export function confirmedFor(code) { const v = readConfirmed()[String(code || '')]; return v && /^[0-9a-f]{32}$/.test(String(v.id || '')) ? {id:String(v.id), name:String(v.name || '').slice(0, 120)} : null; }
+/* 116: "Not this one": the observatory product a shopper refused for a barcode, on this device. Sent as ?no= so neither its price nor the question comes back. */
+const REFUSE_KEY = 'foodscan:notlinked:v116';
+const readRefused = () => { try { const m = JSON.parse(device?.getItem(REFUSE_KEY) || '{}'); return m && typeof m === 'object' ? m : {}; } catch { return {}; } };
+export const refusedFor = code => { const v = String(readRefused()[String(code || '')] || ''); return /^[0-9a-f]{32}$/.test(v) ? v : ''; };
+export function setRefused(code, id) {
+  code = String(code || ''); if (!validBarcode(code)) return;
+  const m = readRefused(); if (id && /^[0-9a-f]{32}$/.test(String(id))) { m[code] = String(id); const k = Object.keys(m); if (k.length > 500) for (const old of k.slice(0, k.length - 500)) if (old !== code) delete m[old]; } else delete m[code];
+  try { device?.setItem(REFUSE_KEY, JSON.stringify(m)); } catch {}
+  forgetPrices(code);
+}
 export function setConfirmed(code, choice) {
   code = String(code || ''); if (!validBarcode(code)) return;
+  if (choice) setRefused(code, null);
   const m = readConfirmed();
   if (choice && /^[0-9a-f]{32}$/.test(String(choice.id || ''))) m[code] = {id:String(choice.id), name:String(choice.name || '').slice(0, 120), at:new Date().toISOString().slice(0, 10)};
   else delete m[code];
@@ -41,8 +52,8 @@ function recall(code) {
 const timeout = (ms, outer) => { const c = new AbortController(); const id = setTimeout(() => c.abort(), ms); outer?.addEventListener?.('abort', () => c.abort()); return {signal:c.signal, done:() => clearTimeout(id)}; };
 
 async function viaService(code, signal, near, fresh, market, deep = false, cheap = false, quick = false) {
-  const pk = market && market !== 'GR' ? null : confirmedFor(code);
-  const q = (market ? `&market=${market}` : '') + (near ? `&lat=${near.lat}&lon=${near.lon}&radius_km=25` : '') + (fresh ? '&fresh=1' : '') + (pk ? `&pk=${pk.id}` : '') + (deep ? '&deep=1' : '') + (cheap ? '&web=0' : '') + (quick ? '&quick=1' : '');
+  const pk = market && market !== 'GR' ? null : confirmedFor(code), no = pk || (market && market !== 'GR') ? '' : refusedFor(code);
+  const q = (market ? `&market=${market}` : '') + (near ? `&lat=${near.lat}&lon=${near.lon}&radius_km=25` : '') + (fresh ? '&fresh=1' : '') + (pk ? `&pk=${pk.id}` : '') + (no ? `&no=${no}` : '') + (deep ? '&deep=1' : '') + (cheap ? '&web=0' : '') + (quick ? '&quick=1' : '');
   for (const path of PATHS) {
     const t = timeout(deep ? 60000 : 12000, signal);
     try {

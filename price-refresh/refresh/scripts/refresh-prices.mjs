@@ -217,6 +217,15 @@ if (!snap) { // 113: candidates and observatory products by id cannot be rebuilt
   fs.writeFileSync(path.join(stage, 'manifest.json'), JSON.stringify(m, null, 1));
 } else run('node', [path.join(repo, 'tools/build-price-data.mjs'), '--pk', pkFile, '--off', offJson, '--seeds', seeds, '--out', stage, '--now', today]);
 
+// 116: the same day's prices by name: barcodes whose own name points to one observatory product, and the brand files the site matches a new barcode with at scan time.
+// An extra, never a reason to stop: when it cannot be built (or there is no snapshot) the previous complete set is kept, with its own dates, and the log says so.
+let nameIndex = null;
+const nameFile = /^(?:n-\d\d|b-\d{3}|b-index)\.json$/, keepNames = why => { const old = prev && fs.existsSync(prev) ? fs.readdirSync(prev).filter(f => nameFile.test(f)) : []; if (old.length === 193) for (const f of old) fs.copyFileSync(path.join(prev, f), path.join(stage, f));
+  nameIndex = { carried: old.length === 193, files: old.length === 193 ? 193 : 0, reason: why }; log('name links carried forward:', JSON.stringify(nameIndex)); };
+if (!snap) keepNames('no observatory snapshot');
+else try { run('node', [path.join(repo, 'tools/build-name-index.mjs'), '--pk', pkFile, '--off', offJson, '--seeds', seeds, '--out', stage, '--now', today]); nameIndex = { built: today, files: fs.readdirSync(stage).filter(f => nameFile.test(f)).length }; }
+catch (e) { for (const f of fs.readdirSync(stage)) if (nameFile.test(f)) fs.rmSync(path.join(stage, f)); console.log(`::warning title=Name links not rebuilt::${String(e.message).slice(0, 200)}. The previous ones are kept.`); keepNames(String(e.message).slice(0, 200)); }
+
 /* 5. gate */
 const nm = readJSON(path.join(stage, 'manifest.json')), newPk = readJSON(path.join(seeds, 'posokanei-latest.json'));
 const counts = { posokanei: Object.keys(newPk.products).length, bazaar: Object.keys(bz.products).length, lidl: Object.keys(li.products).length };
@@ -240,7 +249,7 @@ if (carryEst) for (const f of prevEst) fs.copyFileSync(path.join(prev, f), path.
 { const mf = path.join(out, 'manifest.json'), m = readJSON(mf); m.sources.posokanei = { ...m.sources.posokanei, ageDays: pkAge, stale: pkStale, priced: pricedProducts(newPk), ...(pkFetch ? { lastFetch: pkFetch } : {}) };
   for (const id of ['bazaar', 'lidl']) if (m.sources[id]) m.sources[id] = { ...m.sources[id], lastCrawl: crawl[id] };
   if (carryEst) { for (const k of ['estimator', 'withEstimate', 'estimatesByClass']) if (k in pm) m[k] = pm[k]; m.estimatorCarried = { from: pm.estimatorCarried?.from || pm.built, reason: estFail, date: today }; }
-  fs.writeFileSync(mf, JSON.stringify(m, null, 1)); }   // 98.1: say so when the observatory archive paused
+  m.nameIndex = nameIndex; fs.writeFileSync(mf, JSON.stringify(m, null, 1)); }   // 98.1: say so when the observatory archive paused
 const shardSummary = shardSeeds(seeds, path.join(out, 'seeds')); // manifest + 100 small shards per source: a lookup parses ~11 KB instead of 1.8 MB
 for (const f of [autoLinkFile, quarantineFile]) if (fs.existsSync(f)) fs.copyFileSync(f, path.join(out, path.basename(f)));   // audit trail, not read by the site
 fs.writeFileSync(path.join(out, 'README.txt'), 'FoodScan price data (generated). Observations are copied from public sources with their dates; estimates are labelled and calibrated (see manifest.json). https://food-scan.gearuptofit.com/how/\n');

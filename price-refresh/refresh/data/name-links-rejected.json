@@ -1,0 +1,20 @@
+{
+ "about": "Pairs the name linker (refresh/src/namelink.mjs) made and a person read and refused. They are never linked again.",
+ "pairs": [
+  {
+   "ean": "8718951634039",
+   "pk_id": "f5221f30bc454ba6b006ef862a746e33",
+   "why": "Active Fresh, not Active Prevention Original"
+  },
+  {
+   "ean": "5201168915235",
+   "pk_id": "6c4e8628972044f8b7144b3e8cc75ac8",
+   "why": "spread with feta, not the cheese itself"
+  },
+  {
+   "ean": "5201260102182",
+   "pk_id": "4098bf64713e45729f65d3a60e2de45f",
+   "why": "Kids, not New Family"
+  }
+ ]
+}

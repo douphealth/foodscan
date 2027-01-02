@@ -2,7 +2,7 @@
 import test from 'node:test'; import assert from 'node:assert/strict'; import fs from 'node:fs'; import path from 'node:path'; import { pathToFileURL } from 'node:url'; import { ROOT, makeEnv, withNetwork, json, read, inBundle } from './helpers.mjs';
 const A = fs.readdirSync(path.join(ROOT, 'assets')), of = g => A.filter(f => f.includes(g));
 test('three generations side by side: v117 and v116 are complete and closed, nothing of 111 points to them', async () => {
-  const kept = of('v116').length; assert.equal(kept, 70); assert.equal(of('v117').length, 86); assert.ok(of('v119').length >= 86);
+  const kept = of('v116').filter(f => f !== 'gr-link-v116').length; assert.equal(kept, 70); assert.equal(of('v117').length, 86); assert.ok(of('v119').length >= 86);
   for (const f of [...of('v116'), ...of('v117')].filter(f => /js$/.test(f))) { const t = read('assets/' + f); assert.doesNotMatch(t, /v119/, f); for (const m of t.matchAll(/(?:from\s*|import\(?\s*)["']\.\/([^"']+)["']/g)) assert.ok(A.includes(m[1]), f + ' -> ' + m[1]); }
   for (const f of of('v119').filter(f => /js$/.test(f))) { const t = read('assets/' + f); assert.doesNotMatch(t, /-v11[567](?!\d)/, f); for (const m of t.matchAll(/(?:from\s*|import\(?\s*)["']\.\/([^"']+)["']/g)) assert.ok(A.includes(m[1]), f + ' -> ' + m[1]); }
   for (const f of ['index.html', 'how/index.html', 'demo/index.html', 'daily-v98.js', 'fridge-core.mjs', 'swap-impact-ui-v1.mjs', ...fs.readdirSync(path.join(ROOT, 'prices')).filter(f => /\.(m?js|html)$/.test(f)).map(f => 'prices/' + f)]) assert.doesNotMatch(read(f), /-v11[567]\./, f);

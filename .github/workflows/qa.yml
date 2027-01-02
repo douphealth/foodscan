@@ -30,4 +30,4 @@ jobs:
       - name: Tests
         run: node --test qa/*.test.mjs
       - name: Price linker and quarantine tests
-        run: node --test price-refresh/refresh/test/pricelink.test.mjs
+        run: node --test price-refresh/refresh/test/pricelink.test.mjs price-refresh/refresh/test/namelink.test.mjs

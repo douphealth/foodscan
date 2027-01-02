@@ -6,7 +6,7 @@ Live: https://food-scan.gearuptofit.com/
 **Data:** Product data from [Open Food Facts](https://world.openfoodfacts.org), made available under the [Open Database License (ODbL)](https://opendatacommons.org/licenses/odbl/1-0/). Product photos by its contributors, [CC BY-SA](https://creativecommons.org/licenses/by-sa/3.0/).
 Fresh foods: [FoodData Central](https://fdc.nal.usda.gov/) of the U.S. Department of Agriculture. Prices: [Open Prices](https://prices.openfoodfacts.org/) (ODbL) and, for Greece, the public sources listed under "Prices". Everything with links: [`credits/index.html`](credits/index.html), on the site at `/credits/`.
 
-**FoodScan 115.0.0** runs on Cloudflare Pages directly from the repository root. See the [maintenance notes](NOTES-DAILY.md) and the [115.0.0](RELEASE-115.0.0.md), [114.0.0](RELEASE-114.0.0.md) and [113.1.0](RELEASE-113.1.0.md) release notes. The price sources below include the original version 80 setup and the refresh job.
+**FoodScan 116.0.0** runs on Cloudflare Pages directly from the repository root. See the [maintenance notes](NOTES-DAILY.md) and the [116.0.0](RELEASE-116.0.0.md), [115.0.0](RELEASE-115.0.0.md) and [114.0.0](RELEASE-114.0.0.md) release notes. The price sources below include the original version 80 setup and the refresh job.
 
 ## Setup
 [`SETUP.md`](SETUP.md): the optional D1 databases and the web price search (two secrets) in a few clicks.
