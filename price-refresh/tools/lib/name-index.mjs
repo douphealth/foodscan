@@ -24,8 +24,8 @@ export function chainRows(p, snapshot, now) {
 }
 const packOf = p => { const u = String(p.unit || '').toLowerCase(), q = Number(p.unit_quantity); return ['kg', 'l', 'pcs'].includes(u) && q > 0 ? [u, q] : null; };
 
-/** off: [[code, name, brands, quantity, , , , , , generic name]] (tools/extract-off.mjs); shops: {bz, ek, li} seeds ({products}); linked: barcode -> observatory id. */
-export function buildNameIndex({ products, off, shops, linked, rejected = [], now, snapshot, built }) {
+/** off: [[code, name, brands, quantity, , , , , , generic name]] (tools/extract-off.mjs); shops: {bz, ek, li} seeds ({products}); web: optional {products} from gr-web-v93; linked: barcode -> observatory id. */
+export function buildNameIndex({ products, off, shops, web = null, linked, rejected = [], now, snapshot, built }) {
   const day = /^\d{4}-\d{2}-\d{2}$/.test(snapshot) && snapshot < now ? snapshot : now;
   const cat = catalogue(products), firms = companies(cat, Object.entries(linked)), raw = new Map(products.map(p => [p.id, p])), rowsOf = new Map();
   const rows = id => { if (!rowsOf.has(id)) rowsOf.set(id, chainRows(raw.get(id), day, now)); return rowsOf.get(id); };
@@ -33,6 +33,13 @@ export function buildNameIndex({ products, off, shops, linked, rejected = [], no
   const recs = new Map(), rec = c => { const k = key14(c); if (!recs.has(k)) recs.set(k, { code: k, names: [], brand: '', quantity: '', price: null }); return recs.get(k); };
   for (const r of off) { const t = r[1] || r[9]; if (!t && !r[2]) continue; const x = rec(r[0]); if (t) x.names.push({ t, src: 'off' }); x.brand = String(r[2] || ''); x.quantity = String(r[3] || ''); }
   for (const src of ['bz', 'ek', 'li']) for (const [c, p] of Object.entries(shops[src]?.products || {})) { if (!p?.n) continue; const x = rec(c); x.names.push({ t: p.n, src }); if (src === 'bz' && p.p > 0) x.price = { chain: 'bazaar', amount: p.o || p.p }; }
+  for (const [c, e] of Object.entries(web?.products || {})) {
+    const o = Array.isArray(e?.o) ? e.o.find(x => x?.n) : null;
+    if (!o) continue;
+    const x = rec(c);
+    x.names.push({ t: String(o.n), src: 'web' });
+    if (!x.quantity && o.k) x.quantity = String(o.k);
+  }
   const n = Array.from({ length: NAME_SHARDS }, () => ({})), stats = { barcodes: 0, sure: 0, likely: 0, asked: 0, products: cat.list.length };
   for (const [code, r] of recs) {
     if (have.has(code) || !r.names.length) continue; stats.barcodes++;
@@ -45,12 +52,29 @@ export function buildNameIndex({ products, off, shops, linked, rejected = [], no
     }
     if (item) n[Number(code.slice(-6)) % NAME_SHARDS][code] = item;
   }
-  const b = Array.from({ length: BRAND_SHARDS }, () => []), keys = new Set();
-  for (const e of cat.list) { const pr = rows(e.id); if (!pr.length) continue; keys.add(e.key); b[nameShard(e.key)].push(packRow(e, pr, packOf(raw.get(e.id)))); }
+  const b = Array.from({ length: BRAND_SHARDS }, () => []), keys = new Set(), wordShards = new Map();
+  for (const e of cat.list) {
+    const pr = rows(e.id); if (!pr.length) continue;
+    keys.add(e.key);
+    const sh = nameShard(e.key);
+    b[sh].push(packRow(e, pr, packOf(raw.get(e.id))));
+    for (const w of new Set([...e.ideas, ...e.cat])) {
+      if (w.length < 3) continue;
+      let m = wordShards.get(w); if (!m) { m = new Map(); wordShards.set(w, m); }
+      m.set(sh, (m.get(sh) || 0) + 1);
+    }
+  }
+  // Compact inverted word -> top shard IDs map so /api/prices/search can answer brand-less queries in <= 6 shard reads
+  const words = {};
+  for (const [w, m] of wordShards) {
+    const total = [...m.values()].reduce((a, c) => a + c, 0);
+    if (w[0] !== '#' && total < 2) continue;
+    words[w] = [...m.entries()].sort((a, c) => c[1] - a[1] || a[0] - c[0]).slice(0, 10).map(x => x[0]);
+  }
   const firmOut = {}; for (const [c, m] of firms) firmOut[c] = Object.fromEntries([...m].filter(([k]) => keys.has(k)));
   const head = { v: 116, built, snapshot };
   return { stats, files: {
-    'b-index.json': { ...head, n: cat.list.length, keys: [...keys].sort(), df: Object.fromEntries([...cat.df].filter(([, c]) => c >= 4)), firms: firmOut },
+    'b-index.json': { ...head, n: cat.list.length, keys: [...keys].sort(), df: Object.fromEntries([...cat.df].filter(([, c]) => c >= 4)), firms: firmOut, words },
     ...Object.fromEntries(b.map((items, i) => [`b-${String(i).padStart(3, '0')}.json`, { ...head, items }])),
     ...Object.fromEntries(n.map((items, i) => [`n-${String(i).padStart(2, '0')}.json`, { ...head, items }])) } };
 }

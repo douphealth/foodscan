@@ -77,3 +77,27 @@ body.fp-body.fp-body .fp-searchbox__row{min-width:0}
 @media(max-width:365px){body.fp-body.fp-body .fp-switch button{padding-inline:3px;font-size:.81rem}}
 @media(max-width:400px){html[data-big] .fp-body .fp-head .fp-logo__suffix{display:none}}
 @media(min-width:900px) and (max-width:1100px){body.fp-body.fp-body .fp-head__nav a{padding-inline:7px;font-size:.83rem}}
+
+/* Observatory name-search results */
+.fp-ns-list{display:grid;gap:12px;margin-top:12px}
+.fp-ns-card{background:var(--surface);border:1px solid var(--line);border-radius:18px;padding:14px 16px;display:grid;gap:10px}
+.fp-ns-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}
+.fp-ns-head>div:first-child{min-width:0}
+.fp-ns-name{margin:0;font-size:1.02rem;line-height:1.3;font-weight:700;color:var(--ink);overflow-wrap:anywhere}
+.fp-ns-meta{margin-top:4px;font-size:.82rem;color:var(--ink3);line-height:1.35}
+.fp-ns-price{text-align:right;flex-shrink:0;display:grid;gap:2px}
+.fp-ns-price strong{font-size:1.35rem;line-height:1.1;color:var(--brand);font-variant-numeric:tabular-nums}
+.fp-ns-price small,.fp-ns-unit{font-size:.78rem;color:var(--ink2);font-weight:600}
+.fp-ns-chains{display:flex;flex-wrap:wrap;gap:6px}
+.fp-ns-chip{display:inline-flex;align-items:center;gap:6px;padding:5px 10px;border-radius:999px;background:var(--surface2);border:1px solid var(--line);font-size:.82rem;color:var(--ink);font-variant-numeric:tabular-nums}
+.fp-ns-chip.is-best{background:var(--brand-soft);border-color:color-mix(in srgb,var(--brand) 40%,var(--line));font-weight:650}
+.fp-ns-chip em{font-style:normal;font-size:.72rem;font-weight:700;color:var(--brand)}
+.fp-ns-more{border-top:1px solid var(--line);padding-top:6px}
+.fp-ns-more summary{cursor:pointer;font-size:.86rem;font-weight:650;color:var(--brand);min-height:44px;display:flex;align-items:center}
+.fp-ns-rows{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:6px}
+.fp-ns-rows li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:baseline;font-size:.88rem;padding:4px 0;border-bottom:1px dashed var(--line)}
+.fp-ns-rows li:last-child{border-bottom:0}
+.fp-ns-rows b{font-variant-numeric:tabular-nums;color:var(--ink)}
+.fp-ns-rows small{color:var(--ink3);font-size:.78rem}
+.fp-ns-fallback{margin-top:14px}
+@media(max-width:480px){.fp-ns-head{flex-direction:column}.fp-ns-price{text-align:left;display:flex;flex-wrap:wrap;align-items:baseline;gap:8px}}

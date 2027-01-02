@@ -23,9 +23,21 @@ const fsWebConfigured = env => Boolean(env?.FOODSCAN_PRICES_DB && (env?.WEBCLAW_
 const fsWebUsesWebclaw = env => Boolean(env?.WEBCLAW_API_KEY);
 const fsWebCountryName = market => { try { return new Intl.DisplayNames(["en"], { type: "region" }).of(market) || market; } catch { return market; } };
 
+const FS_WEB_KNOWN_DOMAINS = {
+  "galaxias.shop": "GR",
+  "tesco.com": "GB",
+  "asda.com": "GB",
+  "waitrose.com": "GB",
+  "ocado.com": "GB",
+  "morrisons.com": "GB",
+};
 /** A foreign country domain is not a local shop just because search returned it. */
 function fsWebDomainCountry(url) {
-  const suffix = new URL(url).hostname.split(".").pop()?.toUpperCase();
+  const host = new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+  for (const [dom, cc] of Object.entries(FS_WEB_KNOWN_DOMAINS)) {
+    if (host === dom || host.endsWith("." + dom)) return cc;
+  }
+  const suffix = host.split(".").pop()?.toUpperCase();
   if (suffix === "UK") return "GB";
   return suffix?.length === 2 ? suffix : null;
 }
@@ -393,7 +405,287 @@ async function fsWebclawSearch(env, q, signal, meter) {
   return pages;
 }
 /* 113.1: how each currency is printed. Before, only euro amounts were read, so a paid search in Britain or Poland could never give a price. */
-const FS_WEB_MONEY = { EUR: "€|EUR", GBP: "£|GBP", PLN: "zł|PLN", SEK: "kr|SEK", NOK: "kr|NOK", DKK: "kr|DKK", CHF: "CHF|Fr\\.", CZK: "Kč|CZK", RON: "lei|RON", USD: "\\$|USD", CAD: "\\$|CAD", AUD: "\\$|AUD" };
+const FS_WEB_MONEY = { EUR: "€|EUR", GBP: "£|GBP", PLN: "zł|PLN", SEK: "kr|SEK", NOK: "kr|NOK", DKK: "kr|DKK", CHF: "CHF|Fr\\.", CZK: "Kč|CZK", RON: "lei|RON", HUF: "Ft|HUF", BGN: "лв\\.?|BGN", USD: "\\$|USD", CAD: "\\$|CAD", AUD: "\\$|AUD", NZD: "\\$|NZD", TRY: "TL|₺|TRY", BRL: "R\\$|BRL", JPY: "¥|円|JPY" };
+const FS_WEB_HIGH_DENOM = new Set(["HUF", "JPY", "KRW", "IDR", "VND", "CLP", "COP", "ISK", "CZK"]);
+const fsWebPriceMax = cur => (FS_WEB_HIGH_DENOM.has(cur) ? 500000 : 500);
+
+/* ===== 116+: Zero-credit direct HTML structured-data reader (JSON-LD -> Microdata/OpenGraph -> clean text) =====
+ * Most local grocery e-shops publish exact Schema.org Product JSON-LD, Microdata or OpenGraph tags in plain HTML.
+ * Reading a known or search-discovered shop page directly via HTTP GET costs ZERO Webclaw credits, preserves machine-readable
+ * gtin13/offers/availability (which markdown scrapers strip out), and live-confirms prices at scan time. Never bypasses captchas
+ * or bot walls: any 403/captcha/empty page returns unavailable so Webclaw fallback or "last seen" handles it cleanly. */
+const FS_WEB_BOT_WALL = /(?:g-recaptcha|h-captcha|cf-browser-verification|just a moment|attention required|bot verification|access denied|checking your browser|enable javascript and cookies)/i;
+function fsWebHtmlDecode(s) {
+  return String(s || "")
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&quot;/gi, '"')
+    .replace(/&apos;|&#39;/gi, "'")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&#(\d+);/g, (_, d) => { const n = Number(d); return n >= 32 && n <= 0x10ffff ? String.fromCodePoint(n) : " "; })
+    .replace(/&#x([0-9a-f]+);/gi, (_, x) => { const n = parseInt(x, 16); return n >= 32 && n <= 0x10ffff ? String.fromCodePoint(n) : " "; });
+}
+function fsWebHtmlToText(html) {
+  const s = String(html || "")
+    .replace(/<script\b[\s\S]*?<\/script>/gi, " ")
+    .replace(/<style\b[\s\S]*?<\/style>/gi, " ")
+    .replace(/<noscript\b[\s\S]*?<\/noscript>/gi, " ")
+    .replace(/<svg\b[\s\S]*?<\/svg>/gi, " ")
+    .replace(/<(?:nav|footer|header)\b[\s\S]*?<\/(?:nav|footer|header)>/gi, " ")
+    .replace(/<(?:s|del)\b[^>]*>([\s\S]*?)<\/(?:s|del)>/gi, " ~~$1~~ ")
+    .replace(/<h[12]\b[^>]*>([\s\S]*?)<\/h[12]>/gi, "\n# $1\n")
+    .replace(/<(?:br|p|div|li|tr|h[3-6]|section|article)\b[^>]*>/gi, "\n")
+    .replace(/<[^>]+>/g, " ");
+  return fsWebHtmlDecode(s).replace(/[ \t]+/g, " ").replace(/\n[ \t]+/g, "\n").replace(/\n{3,}/g, "\n\n").trim();
+}
+function fsWebNumPrice(v) {
+  if (typeof v === "number" && Number.isFinite(v)) return v;
+  const s = String(v ?? "").trim().replace(/\s+/g, "");
+  if (!/^\d{1,6}(?:[.,]\d{1,3})?$/.test(s)) return null;
+  const n = Number(s.replace(",", "."));
+  return Number.isFinite(n) ? n : null;
+}
+function fsWebSameCode(a, b) {
+  const x = String(a || "").replace(/\D/g, ""), y = String(b || "").replace(/\D/g, "");
+  return x.length >= 8 && y.length >= 8 && x.padStart(14, "0") === y.padStart(14, "0");
+}
+function fsWebPackFromText(text) {
+  const m = String(text || "").match(/(\d+(?:[.,]\d+)?\s*(?:x|×|\*)\s*\d+(?:[.,]\d+)?\s*(?:kg|gr|g|ml|cl|lt|l|γρ|κιλ[άό]|λίτρ[αο])(?![\p{L}\d])|\d+(?:[.,]\d+)?\s*(?:kg|gr|g|ml|cl|lt|l|γρ|κιλ[άό]|λίτρ[αο])(?![\p{L}\d]))/iu);
+  return m ? m[1] : "";
+}
+function fsWebOfferListFromLd(raw) {
+  const out = [];
+  for (const o of [].concat(raw || [])) {
+    if (!o || typeof o !== "object") continue;
+    const t = [].concat(o["@type"] || []).map(String);
+    if (t.some(x => /AggregateOffer/i.test(x))) {
+      if (Array.isArray(o.offers) && o.offers.length) { out.push(...fsWebOfferListFromLd(o.offers)); continue; }
+      const lo = fsWebNumPrice(o.lowPrice), hi = fsWebNumPrice(o.highPrice);
+      if (/OutOfStock|Discontinued|SoldOut|BackOrder|PreOrder/i.test(String(o.availability || ""))) { out.push({ ...o, price: lo || 1 }); continue; }
+      if (lo && (Number(o.offerCount) === 1 || (hi && Math.abs(hi - lo) < 0.005))) out.push({ ...o, price: lo });
+      continue;
+    }
+    let price = fsWebNumPrice(o.price);
+    if (price === null && o.priceSpecification) {
+      const specs = [].concat(o.priceSpecification).filter(ps => ps && typeof ps === "object" && !ps.referenceQuantity);
+      const sale = specs.find(ps => /SalePrice|Discount/i.test(String(ps.priceType || ""))) || specs[0];
+      if (sale) price = fsWebNumPrice(sale.price);
+    }
+    if (price !== null) out.push({ ...o, price });
+  }
+  return out;
+}
+/** Extracts a verified offer from raw shop HTML (JSON-LD -> Microdata/OpenGraph -> clean text). Returns {status:'ok',offer}|{status:'out_of_stock'}|{status:'none',reason}. */
+function fsWebFromHtml(q, url, html, now = new Date()) {
+  if (!html || typeof html !== "string") return { status: "none", reason: "empty" };
+  if (html.length < 25000 && FS_WEB_BOT_WALL.test(html)) return { status: "none", reason: "bot_wall" };
+  let host = "";
+  try {
+    const u = new URL(url);
+    if (u.protocol !== "https:" || FS_WEB_BLOCK.test(url) || FS_WEBCLAW_BLOCK.test(url) || fsWebDomainCountry(url) !== q.market) return { status: "none", reason: "domain" };
+    host = u.hostname.replace(/^www\./, "");
+  } catch { return { status: "none", reason: "bad_url" }; }
+  const digits = String(q.code || "").replace(/^0+/, "");
+  if (digits.length < 8) return { status: "none", reason: "bad_code" };
+  const currencies = q.currencies?.length ? q.currencies : ["EUR"];
+  const codeRe = new RegExp(`(?<!\\d)0*${digits}(?!\\d)`);
+  const plainText = fsWebHtmlToText(html).slice(0, 24000);
+  if (FS_WEB_INJECTION.test(plainText)) return { status: "none", reason: "injection" };
+  const relAt = plainText.search(FS_WEB_RELATED), mainText = relAt >= 0 ? plainText.slice(0, relAt) : plainText;
+  const codeInMain = codeRe.test(mainText);
+  const codeInPath = fsWebCodeInPath(url, q.code);
+  const siteMatch = html.match(/<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']{1,80})["']|<meta[^>]+content=["']([^"']{1,80})["'][^>]+property=["']og:site_name["']/i);
+  const retailer = fsWebHtmlDecode(siteMatch ? (siteMatch[1] || siteMatch[2]) : "").trim() || host;
+  const pageH1 = (plainText.match(/^#\s+(.{3,160})$/m)?.[1] || "").trim();
+
+  // Tier 1: Schema.org JSON-LD Product
+  const prods = [];
+  const walk = x => {
+    if (!x || typeof x !== "object") return;
+    if (Array.isArray(x)) { x.forEach(walk); return; }
+    const t = [].concat(x["@type"] || []).map(String);
+    if (t.some(v => /(?:^|:|\/)Product$/i.test(v))) { prods.push(x); return; }
+    if (x["@graph"]) walk(x["@graph"]);
+    if (x.mainEntity) walk(x.mainEntity);
+  };
+  for (const m of html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+    try { walk(JSON.parse(m[1])); } catch {}
+  }
+  const prodCodes = p => ["gtin13", "gtin", "gtin14", "gtin12", "gtin8", "sku", "mpn", "productID"].flatMap(k => [].concat(p?.[k] ?? [])).map(String);
+  const exactNode = prods.find(p => prodCodes(p).some(c => fsWebSameCode(c, q.code)));
+  const primaryNode = exactNode || (prods.length === 1 ? prods[0] : prods.length === 2 && pageH1 ? prods.find(p => p?.name && fsWebFold(fsWebHtmlDecode(p.name)).slice(0, 20) === fsWebFold(pageH1).slice(0, 20)) || prods[0] : null);
+  const ldHasCode = Boolean(exactNode) || (Boolean(primaryNode) && (codeInMain || (codeInPath && (!pageH1 || (fsWebLatin(pageH1).match(/\p{L}{4,}/gu) || []).some(w => fsWebLatin(decodeURIComponent(new URL(url).pathname)).includes(w))))));
+  if (primaryNode && ldHasCode) {
+    const ldTitle = fsWebHtmlDecode(primaryNode.name || pageH1 || "").replace(/\s+/g, " ").trim().slice(0, 140);
+    if (ldTitle && !FS_WEB_CARTON.test(fsWebFold(ldTitle))) {
+      const ldOffers = fsWebOfferListFromLd(primaryNode.offers);
+      const valid = [];
+      let sawOut = false;
+      for (const o of ldOffers) {
+        const cur = String(o.priceCurrency || currencies[0] || "EUR").toUpperCase();
+        if (!currencies.includes(cur)) continue;
+        if (!(o.price > 0.05 && o.price < fsWebPriceMax(cur))) continue;
+        const av = String(o.availability || "");
+        if (/OutOfStock|Discontinued|SoldOut|BackOrder|PreOrder/i.test(av)) { sawOut = true; continue; }
+        const inStock = /InStock|LimitedAvailability|OnlineOnly|InStoreOnly/i.test(av) ? true : null;
+        valid.push({ price: Math.round(o.price * 100) / 100, currency: cur, inStock });
+      }
+      if (!valid.length && sawOut) return { status: "out_of_stock" };
+      if (valid.length) {
+        valid.sort((a, b) => a.price - b.price);
+        const pick = valid[0];
+        const packFromTitle = fsWebPackFromText(ldTitle) || fsWebPackFromText(typeof primaryNode.weight === "string" ? primaryNode.weight : primaryNode.weight?.value ? `${primaryNode.weight.value}${primaryNode.weight.unitCode || ""}` : "") || fsWebPackFromText(pageH1);
+        const packNear = !packFromTitle && q.quantity ? fsWebPackFromText(mainText.slice(0, 600)) : "";
+        const chosenPack = packFromTitle || (packNear && fsWebPackKey(packNear) === fsWebPackKey(q.quantity) ? packNear : "") || (exactNode && q.quantity ? q.quantity : "");
+        const qKey = q.quantity ? fsWebPackKey(q.quantity) : null;
+        const pKey = chosenPack ? fsWebPackKey(chosenPack) : null;
+        const packOk = qKey ? (pKey ? pKey === qKey : Boolean(exactNode)) : Boolean(pKey || exactNode);
+        const stockText = fsWebStock(mainText.slice(0, 1800));
+        if (stockText === "out_of_stock" && pick.inStock !== true) return { status: "out_of_stock" };
+        if (packOk) {
+          const availability = pick.inStock === true || stockText === "in_stock" ? "in_stock" : "unknown";
+          const promo = FS_WEB_PROMO_TITLE.test(fsWebFold(ldTitle)) || FS_WEB_PROMO_NEAR.test(fsWebFold(mainText.slice(0, 900)));
+          return {
+            status: "ok",
+            offer: {
+              retailer: retailer.slice(0, 80), price: pick.price, currency: pick.currency, url,
+              inStock: availability === "in_stock" ? true : null, availability, match: "barcode",
+              productTitle: ldTitle, packSize: String(chosenPack || q.quantity || "").slice(0, 40),
+              checkedAt: now.toISOString(), countryCode: q.market, countryEvidence: "", evidenceVersion: 3, direct: true,
+              ...(promo ? { promo: true } : {}),
+            },
+          };
+        }
+      }
+    }
+  }
+
+  // Tier 2: Schema.org Microdata / OpenGraph meta tags
+  const metaOf = re => { const m = html.match(re); return m ? fsWebHtmlDecode(m[1] || m[2] || "").trim() : ""; };
+  const ogPriceRaw = metaOf(/<meta[^>]+property=["'](?:product|og):price:amount["'][^>]+content=["']([^"']+)["']|<meta[^>]+content=["']([^"']+)["'][^>]+property=["'](?:product|og):price:amount["']/i);
+  const ogCur = metaOf(/<meta[^>]+property=["'](?:product|og):price:currency["'][^>]+content=["']([A-Z]{3})["']|<meta[^>]+content=["']([A-Z]{3})["'][^>]+property=["'](?:product|og):price:currency["']/i).toUpperCase();
+  const microPrices = [...html.matchAll(/itemprop=["']price["'][^>]+content=["'](\d{1,6}(?:[.,]\d{1,2})?)["']|content=["'](\d{1,6}(?:[.,]\d{1,2})?)["'][^>]+itemprop=["']price["']/gi)].map(m => fsWebNumPrice(m[1] || m[2])).filter(n => n !== null);
+  const microCur = metaOf(/itemprop=["']priceCurrency["'][^>]+content=["']([A-Z]{3})["']|content=["']([A-Z]{3})["'][^>]+itemprop=["']priceCurrency["']/i).toUpperCase();
+  const microCodes = [...html.matchAll(/itemprop=["'](?:gtin13|gtin|gtin14|gtin12|gtin8|model|sku)["'][^>]+content=["'](\d{8,14})["']/gi)].map(m => m[1]);
+  const metaExactCode = microCodes.some(c => fsWebSameCode(c, q.code));
+  const structPrice = fsWebNumPrice(ogPriceRaw) ?? (new Set(microPrices.map(v => Math.round(v * 100))).size === 1 ? microPrices[0] : null);
+  const structCur = (ogCur || microCur || currencies[0] || "EUR").toUpperCase();
+  const ogTitle = metaOf(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']+)["']|<meta[^>]+content=["']([^"']+)["'][^>]+property=["']og:title["']/i) || pageH1;
+  if (structPrice && currencies.includes(structCur) && structPrice > 0.05 && structPrice < fsWebPriceMax(structCur) && (metaExactCode || codeInMain || codeInPath) && ogTitle && !FS_WEB_CARTON.test(fsWebFold(ogTitle))) {
+    const outMeta = /itemprop=["']availability["'][^>]+(?:href|content)=["'][^"']*(?:OutOfStock|Discontinued|SoldOut)|property=["'](?:product|og):availability["'][^>]+content=["'][^"']*(?:out of stock|oos)/i.test(html);
+    const stockText = fsWebStock(mainText.slice(0, 1800));
+    if (outMeta || stockText === "out_of_stock") return { status: "out_of_stock" };
+    const packFromTitle = fsWebPackFromText(ogTitle) || fsWebPackFromText(pageH1);
+    const packNear = !packFromTitle && q.quantity ? fsWebPackFromText(mainText.slice(0, 600)) : "";
+    const chosenPack = packFromTitle || (packNear && fsWebPackKey(packNear) === fsWebPackKey(q.quantity) ? packNear : "") || (metaExactCode && q.quantity ? q.quantity : "");
+    const qKey = q.quantity ? fsWebPackKey(q.quantity) : null, pKey = chosenPack ? fsWebPackKey(chosenPack) : null;
+    if (qKey ? (pKey ? pKey === qKey : metaExactCode) : Boolean(pKey || metaExactCode)) {
+      const inMeta = /itemprop=["']availability["'][^>]+(?:href|content)=["'][^"']*InStock|property=["'](?:product|og):availability["'][^>]+content=["'][^"']*instock/i.test(html);
+      const availability = inMeta || stockText === "in_stock" ? "in_stock" : "unknown";
+      return {
+        status: "ok",
+        offer: {
+          retailer: retailer.slice(0, 80), price: Math.round(structPrice * 100) / 100, currency: structCur, url,
+          inStock: availability === "in_stock" ? true : null, availability, match: "barcode",
+          productTitle: ogTitle.slice(0, 140), packSize: String(chosenPack || q.quantity || "").slice(0, 40),
+          checkedAt: now.toISOString(), countryCode: q.market, countryEvidence: "", evidenceVersion: 3, direct: true,
+        },
+      };
+    }
+  }
+
+  // Tier 3: Clean stripped HTML text -> existing battle-tested fsWebFromPage + fsWebVerifyOffers
+  const page = { url, title: ogTitle || pageH1, site: retailer, text: plainText };
+  const rawOffer = fsWebFromPage(q, page);
+  if (rawOffer) {
+    if (rawOffer.inStock === false) return { status: "out_of_stock" };
+    const verified = fsWebVerifyOffers([rawOffer], [page], q, now);
+    if (verified.length) return { status: "ok", offer: { ...verified[0], direct: true } };
+  }
+  return { status: "none", reason: "no_structured_price" };
+}
+/** Direct polite GET of one product page (0 Webclaw credits). Never bypasses captchas/403s. */
+async function fsWebDirectRead(q, url, signal, now = new Date(), timeoutMs = 3500) {
+  try {
+    const u0 = new URL(url);
+    if (u0.protocol !== "https:" || FS_WEB_BLOCK.test(url) || FS_WEBCLAW_BLOCK.test(url) || fsWebDomainCountry(url) !== q.market) return { status: "unavailable", url };
+    const own = AbortSignal.timeout(timeoutMs), both = signal && typeof AbortSignal.any === "function" ? AbortSignal.any([signal, own]) : signal || own;
+    const res = await fetch(url, {
+      method: "GET", signal: both, redirect: "follow",
+      headers: { Accept: "text/html,application/xhtml+xml", "User-Agent": "FoodScan/116 (+https://food-scan.gearuptofit.com/how/; one product page per scan)" },
+    });
+    if (res.status === 404 || res.status === 410) { try { await res.body?.cancel(); } catch {} return { status: "gone", url }; }
+    if (!res.ok) { try { await res.body?.cancel(); } catch {} return { status: "unavailable", url, http: res.status }; }
+    const ct = String(res.headers.get("content-type") || "");
+    if (ct && !/html|xml|text/i.test(ct)) { try { await res.body?.cancel(); } catch {} return { status: "unavailable", url }; }
+    const finalUrl = res.url && /^https:\/\//.test(res.url) ? res.url : url;
+    if (fsWebDomainCountry(finalUrl) !== q.market || FS_WEB_BLOCK.test(finalUrl) || FS_WEBCLAW_BLOCK.test(finalUrl)) { try { await res.body?.cancel(); } catch {} return { status: "unavailable", url }; }
+    const html = typeof limitedText === "function" ? await limitedText(res, 3e6) : (await res.text()).slice(0, 3e6);
+    const parsed = fsWebFromHtml(q, finalUrl, html, now);
+    if (parsed.status === "ok") return { status: "ok", offer: parsed.offer, url: finalUrl };
+    if (parsed.status === "out_of_stock") return { status: "out_of_stock", url: finalUrl };
+    return { status: "unavailable", url, reason: parsed.reason };
+  } catch { return { status: "unavailable", url }; }
+}
+/** Checks up to 2 known shop URLs directly (0 credits). Returns { offers, failedUrls, goneUrls, outOfStockUrls, checked }. */
+async function fsWebDirectKnown(q, urls, signal, now = new Date(), timeoutMs = 3500) {
+  const ok = [...new Set(urls || [])].filter(url => { try { return /^https:\/\//.test(url) && !FS_WEB_BLOCK.test(url) && !FS_WEBCLAW_BLOCK.test(url) && fsWebDomainCountry(url) === q.market; } catch { return false; } }).slice(0, 2);
+  if (!ok.length) return { offers: [], failedUrls: [], goneUrls: [], outOfStockUrls: [], checked: 0 };
+  const results = await Promise.all(ok.map(url => fsWebDirectRead(q, url, signal, now, timeoutMs)));
+  const byHost = new Map(), failedUrls = [], goneUrls = [], outOfStockUrls = [];
+  for (const r of results) {
+    if (r.status === "ok" && r.offer) {
+      const h = new URL(r.offer.url).hostname.replace(/^www\./, "");
+      if (!byHost.has(h) || r.offer.price < byHost.get(h).price) byHost.set(h, r.offer);
+    } else if (r.status === "out_of_stock") { outOfStockUrls.push(r.url); goneUrls.push(r.url); }
+    else if (r.status === "gone") goneUrls.push(r.url);
+    else failedUrls.push(r.url);
+  }
+  return { offers: [...byHost.values()].sort((a, b) => a.price - b.price), failedUrls, goneUrls, outOfStockUrls, checked: ok.length };
+}
+/** Hybrid search: 1 Webclaw /search credit -> tries free direct HTML structured-data reads FIRST on exact + top local shop URLs -> falls back to Webclaw /scrape ONLY if direct reads found 0 offers. */
+async function fsWebclawSearchSmart(env, q, signal, meter) {
+  const lang = FS_WEB_LANG[q.market] || "en", code = q.code.replace(/^0+/, ""), has = new RegExp(`(^|\\D)0*${code}(\\D|$)`);
+  const data = await fsWebclaw(env, "/search", { query: code, country: q.market.toLowerCase(), lang, num_results: Math.max(3, Math.min(10, Number(env.FS_WEBCLAW_RESULTS) || 10)), scrape: false }, signal, meter);
+  const exactPicks = [], extraPicks = [];
+  for (const it of Array.isArray(data?.results) ? data.results : []) {
+    let url = String(it?.url || ""); try { const u = new URL(url); for (const k of [...u.searchParams.keys()]) if (/^(srsltid|utm_|gclid|fbclid)/.test(k)) u.searchParams.delete(k); url = u.toString(); } catch { continue; }
+    if (!/^https:\/\//.test(url) || FS_WEB_BLOCK.test(url) || FS_WEBCLAW_BLOCK.test(url) || fsWebDomainCountry(url) !== q.market) continue;
+    const item = { url, title: String(it.title || "") };
+    if (has.test(`${it.snippet || ""} ${it.title || ""} ${url}`)) {
+      if (!exactPicks.some(p => p.url === url)) exactPicks.push(item);
+    } else if (!extraPicks.some(p => p.url === url) && !exactPicks.some(p => p.url === url)) {
+      extraPicks.push(item);
+    }
+  }
+  // Free direct HTML read on up to 4 candidate pages (exact snippet matches first, plus up to 2 extra local shop URLs where JSON-LD may hold the GTIN)
+  const directCandidates = [...exactPicks.slice(0, 3), ...extraPicks.slice(0, 2)].slice(0, 4);
+  const directOffers = new Map(), directFailedExact = [];
+  if (directCandidates.length && env.FS_WEB_DIRECT !== "0") {
+    const checkOne = async p => {
+      const r = await fsWebDirectRead(q, p.url, signal, new Date(), 3500);
+      if (r.status === "ok" && r.offer) {
+        const h = new URL(r.offer.url).hostname.replace(/^www\./, "");
+        if (!directOffers.has(h) || r.offer.price < directOffers.get(h).price) directOffers.set(h, r.offer);
+      } else if (r.status === "unavailable" && exactPicks.some(e => e.url === p.url)) {
+        directFailedExact.push(p);
+      }
+    };
+    if (env.FS_WEBCLAW_SERIAL) for (const p of directCandidates) await checkOne(p);
+    else await Promise.all(directCandidates.map(checkOne));
+  } else {
+    directFailedExact.push(...exactPicks);
+  }
+  if (directOffers.size) return { offers: [...directOffers.values()].sort((a, b) => a.price - b.price), pages: [] };
+  // Fall back to Webclaw /scrape ONLY for exact snippet-verified URLs that failed direct HTML reading
+  const pages = [];
+  const chosen = directFailedExact.slice(0, Math.max(1, Math.min(5, Number(env.FS_WEBCLAW_SCRAPES) || 3)));
+  const scrape = async p => { try { const page = await fsWebclawRead(env, p, signal, meter); if (page) pages.push(page); } catch {} };
+  if (env.FS_WEBCLAW_SERIAL) for (const p of chosen) await scrape(p);
+  else await Promise.all(chosen.map(scrape));
+  return { offers: [], pages };
+}
 /* 113.1: countries where a paid barcode search can pay off, tried with real barcodes on 31 December 2026 (3 to 8 each): local shops print the barcode,
  * under an address of that country, in a currency that is read here. Not the US (its shops are .com, which proves no country), the Netherlands or Austria (no hits). */
 const FS_WEBCLAW_MARKETS = "GR CY FR IT ES DE BE PT IE GB PL";
@@ -514,34 +806,60 @@ function fsWebNoteFailure(now = Date.now()) {
   FS_WEB_BREAKER.fails = FS_WEB_BREAKER.fails.filter(t => t > now - 5 * 60e3); FS_WEB_BREAKER.fails.push(now);
   if (FS_WEB_BREAKER.fails.length >= 3) { FS_WEB_BREAKER.until = now + 10 * 60e3; FS_WEB_BREAKER.fails = []; }
 }
-/** 108.6: one address may start at most FS_WEB_IP_HOUR paid lookups an hour on this server (kept in memory only, never stored). */
-function fsWebIpAllowed(ip, now = Date.now()) {
+/** 108.6: one address may start at most FS_WEB_IP_HOUR paid lookups an hour on this server (kept in memory only, never stored).
+ *  116+: cheap code-only webclaw lookups default to 20/hour (Firecrawl+AI stays 5/hour) so shoppers scanning a full basket are not cut off mid-aisle. */
+function fsWebIpLimit(env) {
+  const raw = env?.FS_WEB_IP_HOUR;
+  if (raw !== undefined && raw !== null && /^\s*\d+\s*$/.test(String(raw))) return Math.max(1, Number(raw));
+  return fsWebUsesWebclaw(env) ? 20 : FS_WEB_IP_HOUR;
+}
+function fsWebIpAllowed(ip, now = Date.now(), limit = FS_WEB_IP_HOUR) {
   if (!ip) return true;
   const recent = (fsWebIpLog.get(ip) || []).filter(t => t > now - 3600e3);
   if (fsWebIpLog.size > 4096) for (const [k, v] of fsWebIpLog) if (!v.length || v.at(-1) <= now - 3600e3) fsWebIpLog.delete(k);
   fsWebIpLog.set(ip, recent);
-  return recent.length < FS_WEB_IP_HOUR;
+  return recent.length < limit;
 }
 function fsWebIpNote(ip, now = Date.now()) { if (ip) fsWebIpLog.set(ip, [...(fsWebIpLog.get(ip) || []), now]); }
-async function fsWebRun(env, q, known = null) {
+async function fsWebRun(env, q, known = null, ip = "") {
   const db = env.FOODSCAN_PRICES_DB, ctl = new AbortController(), timer = setTimeout(() => ctl.abort(), 45000);
   let result, ttl, searched = known?.searched || 0; const meter = { credits: 0 };
   let reserved = false;
   try {
-    if (fsWebBreakerOpen()) return { status: "unavailable", items: [], reason: "provider_paused", checkedAt: new Date().toISOString() }; // not cached, nothing spent
+    let offers = [], directFailed = known?.urls || [];
+    const canReuseKnown = Boolean(known?.urls?.length && Date.now() - searched < 45 * 24 * 3600e3);
+    // 116+: zero-credit direct HTML check of known shop URLs FIRST (before spending any credits or IP budget)
+    if (fsWebUsesWebclaw(env) && canReuseKnown && env.FS_WEB_DIRECT !== "0") {
+      const d = await fsWebDirectKnown(q, known.urls, ctl.signal);
+      if (d.offers.length) {
+        offers = d.offers;
+        result = { status: "ok_with_data", items: offers, checkedAt: new Date().toISOString(), direct: true };
+        ttl = 24 * 3600e3;
+        const now0 = Date.now();
+        await db.prepare("INSERT INTO foodscan_web_prices(barcode,market,status,payload,checked_at,expires_at) VALUES(?,?,?,?,?,?) ON CONFLICT(barcode,market) DO UPDATE SET status=excluded.status,payload=excluded.payload,checked_at=excluded.checked_at,expires_at=excluded.expires_at")
+          .bind(q.code, q.market, result.status, JSON.stringify({ version: 2, items: result.items, ...(searched ? { searched } : {}) }), now0, now0 + ttl).run().catch(() => {});
+        return result;
+      }
+      directFailed = d.failedUrls;
+    }
+    if (fsWebBreakerOpen()) return { status: "unavailable", items: [], reason: "provider_paused", checkedAt: new Date().toISOString() };
+    if (!fsWebIpAllowed(ip, Date.now(), fsWebIpLimit(env))) return { status: "unavailable", items: [], reason: "rate_limited", checkedAt: new Date().toISOString() };
     const refused = await fsWebSpend(env);
-    if (refused) return { status: "unavailable", items: [], reason: refused, checkedAt: new Date().toISOString() }; // not cached: tomorrow's budget answers
-    let offers = [];
-    if (fsWebUsesWebclaw(env)) { // 92: no model
+    if (refused) return { status: "unavailable", items: [], reason: refused, checkedAt: new Date().toISOString() };
+    fsWebIpNote(ip);
+    if (fsWebUsesWebclaw(env)) {
       reserved = true;
       const read = pages => fsWebVerifyOffers(pages.map(p => fsWebFromPage(q, p)).filter(Boolean), pages, q);
-      // 113.1: the pages where it was found before come first; the whole web is searched again only when they no longer answer, or every 45 days (new shops)
-      if (known?.urls?.length && Date.now() - searched < 45 * 24 * 3600e3) offers = read(await fsWebclawKnown(env, q, known.urls, ctl.signal, meter));
-      if (!offers.length) { offers = read(await fsWebclawSearch(env, q, ctl.signal, meter)); searched = Date.now(); }
+      if (canReuseKnown && directFailed.length) offers = read(await fsWebclawKnown(env, q, directFailed, ctl.signal, meter));
+      if (!offers.length) {
+        const found = await fsWebclawSearchSmart(env, q, ctl.signal, meter);
+        offers = found.offers.length ? found.offers : read(found.pages);
+        searched = Date.now();
+      }
     }
     else { const pages = await fsWebSearch(env, q, ctl.signal); offers = pages.length ? fsWebVerifyOffers(await fsWebExtract(env, q, pages, ctl.signal), pages, q) : []; }
     result = { status: offers.length ? "ok_with_data" : "ok_empty", items: offers, checkedAt: new Date().toISOString() };
-    ttl = fsWebUsesWebclaw(env) ? (offers.length ? 3 * 24 * 3600e3 : 7 * 24 * 3600e3) : offers.length ? FS_WEB_TTL_OK : FS_WEB_TTL_EMPTY; // 92: shop prices change slowly; credits are scarce
+    ttl = fsWebUsesWebclaw(env) ? (offers.length ? 3 * 24 * 3600e3 : 7 * 24 * 3600e3) : offers.length ? FS_WEB_TTL_OK : FS_WEB_TTL_EMPTY;
     FS_WEB_BREAKER.fails = [];
   } catch (e) {
     console.error(JSON.stringify({ app: "FoodScan", error: "web_price_lookup_failed", code: q.code, market: q.market, message: String(e?.message || e).slice(0, 120) }));
@@ -550,9 +868,25 @@ async function fsWebRun(env, q, known = null) {
     ttl = FS_WEB_TTL_FAIL;
   } finally { clearTimeout(timer); if (reserved) await fsWebSettle(env, meter.credits); }
   const now = Date.now();
-  await db.prepare("INSERT INTO foodscan_web_prices(barcode,market,status,payload,checked_at,expires_at) VALUES(?,?,?,?,?,?) ON CONFLICT(barcode,market) DO UPDATE SET status=excluded.status,payload=excluded.payload,checked_at=excluded.checked_at,expires_at=excluded.expires_at")
-    .bind(q.code, q.market, result.status, JSON.stringify({ version: 2, items: result.items, ...(searched ? { searched } : {}) }), now, now + ttl).run().catch(() => {});
+  await fsWebSave(db, q, result, ttl, searched, now);
   return result;
+}
+/** Persist verified web-shop offers in D1 foodscan_web_prices (used by fsWebRun and zero-credit live confirmation). */
+async function fsWebSave(db, q, result, ttl = 24 * 3600e3, searched = 0, now = Date.now()) {
+  if (!db || !q?.code || !q?.market) return;
+  await db.prepare("INSERT INTO foodscan_web_prices(barcode,market,status,payload,checked_at,expires_at) VALUES(?,?,?,?,?,?) ON CONFLICT(barcode,market) DO UPDATE SET status=excluded.status,payload=excluded.payload,checked_at=excluded.checked_at,expires_at=excluded.expires_at")
+    .bind(String(q.code).padStart(14, "0"), q.market, result.status || "ok_with_data", JSON.stringify({ version: 2, items: result.items || [], ...(searched ? { searched } : {}) }), now, now + ttl).run().catch(() => {});
+}
+/** 116+: batched read of fresh cached D1 web prices for /api/prices/peek (one fast SQL query, zero credits, works worldwide). */
+async function fsWebStoredBatch(env, codes, market) {
+  const db = env?.FOODSCAN_PRICES_DB, out = new Map();
+  if (!db || !codes.length || !/^[A-Z]{2}$/.test(String(market || ""))) return out;
+  const keys = [...new Set(codes.map(c => String(c).padStart(14, "0")))], now = Date.now();
+  try {
+    const r = await db.prepare(`SELECT barcode, status, payload, checked_at, expires_at FROM foodscan_web_prices WHERE market=? AND status='ok_with_data' AND expires_at > ? AND barcode IN (${keys.map(() => "?").join(",")})`).bind(market, now, ...keys).all();
+    for (const row of r?.results || []) out.set(String(row.barcode), row);
+  } catch {}
+  return out;
 }
 /** A stored answer in the shape the price route expects, or null when it holds nothing usable for this query. */
 function fsWebFromRow(row, q) {
@@ -579,7 +913,9 @@ async function fsWebLookup(env, ctx, q, opts) {
   const key = `${q.code}|${q.market}`;
   let p = fsWebInflight.get(key);
   if (!p) {
-    if (!fsWebIpAllowed(opts.ip)) return { status: "unavailable", items: [], reason: "rate_limited" };
+    const known = fsWebKnownPages(row, opts.known);
+    const hasFreeDirect = Boolean(fsWebUsesWebclaw(env) && known?.urls?.length && Date.now() - (known.searched || 0) < 45 * 24 * 3600e3 && env.FS_WEB_DIRECT !== "0");
+    if (!hasFreeDirect && !fsWebIpAllowed(opts.ip, Date.now(), fsWebIpLimit(env))) return { status: "unavailable", items: [], reason: "rate_limited" };
     const started = Date.now();
     let claimed = false;
     try {
@@ -587,9 +923,9 @@ async function fsWebLookup(env, ctx, q, opts) {
         .bind(q.code, q.market, started + FS_WEB_CLAIM_MS, started).first());
     } catch (e) {
       console.error(JSON.stringify({ app: "FoodScan", error: "web_price_claim", message: String(e?.message || e).slice(0, 120) }));
-      return { status: "unavailable", items: [], reason: "database" }; // no claim, no paid search
+      return { status: "unavailable", items: [], reason: "database" };
     }
-    if (!claimed) { // another server is searching this product now: wait for its answer instead of paying for a second search
+    if (!claimed) {
       const until = started + opts.waitMs;
       while (Date.now() < until) {
         await new Promise(r => setTimeout(r, Math.max(0, Math.min(1000, until - Date.now()))));
@@ -598,8 +934,7 @@ async function fsWebLookup(env, ctx, q, opts) {
       }
       return { status: "pending", items: [] };
     }
-    fsWebIpNote(opts.ip, started);
-    p = fsWebRun(env, q, fsWebKnownPages(row, opts.known)).finally(() => { fsWebInflight.delete(key); return db.prepare("DELETE FROM foodscan_web_claims WHERE barcode=? AND market=?").bind(q.code, q.market).run().catch(() => {}); });
+    p = fsWebRun(env, q, known, opts.ip).finally(() => { fsWebInflight.delete(key); return db.prepare("DELETE FROM foodscan_web_claims WHERE barcode=? AND market=?").bind(q.code, q.market).run().catch(() => {}); });
     fsWebInflight.set(key, p);
     try { ctx?.waitUntil?.(p.catch(() => {})); } catch {}
   }

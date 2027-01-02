@@ -396,6 +396,9 @@ cheese τυρι tiri tyri fromage
 !thyme θυμαρ
 !olive ελια ελιες elies kalamon καλαμων
 !oliveoil ελαιολαδο elaiolado
+!cornoil αραβοσιτελ καλαμποκελ
+!condensed ζαχαρουχ
+!evaporated εβαπορ
 !sunflower ηλιελαιο ηλιοσπορ 
 !salted αλατισμεν alatismen αλατι salt
 !unsalted αναλατ
@@ -653,7 +656,40 @@ function near1(a, b) { if (a === b) return true; let i = 0, j = 0, e = 0; while 
 
 const strip = e => String(e).replace(/^0+(?=\d{8,})/, '');
 const company = e => { const c = strip(e); return c.length === 13 ? c.slice(0, 7) : ''; };
-const ALIAS = { 'abbasilopulos': ['ab'], 'sklabenitis': ['marata'] };
+const ALIAS = {
+  'abbasilopulos': ['ab', 'ab365', 'alfabita'],
+  'abepilogi': ['ab', 'abbasilopulos'],
+  'abkodagi': ['ab', 'abbasilopulos'],
+  'abfreshgo': ['ab', 'abbasilopulos'],
+  'sklabenitis': ['marata'],
+  'marata': ['sklabenitis'],
+  'mikresfarmesbunu': ['mikresfarmes'],
+  'mrgrand': ['masutis', 'masutismrgrand'],
+  'topomas': ['masutis', 'apototopomas'],
+  'mikuzina': ['mimarket'],
+  'migusto': ['mimarket'],
+  'mifresko': ['mimarket'],
+  'farmakukaki': ['kukaki', 'kukakis'],
+  'ikogeniastergiu': ['stergiu'],
+  'ikogeniahristodulu': ['hristodulu'],
+  'ikogeniahalbatzi': ['halbatzi', 'halbatzis'],
+  'afihetoglu': ['hetoglu', 'haitoglu'],
+  'makedonikotahini': ['makedoniko', 'makedonikos', 'hetoglu'],
+  'bensoriginal': ['bens', 'uklebens', 'unclebens'],
+  'beselproaktib': ['besel'],
+  'blahas': ['blaha'],
+  'digestibe': ['papadopulu'],
+  'kaprise': ['papadopulu'],
+  'krispies': ['papadopulu'],
+  'papadopulu': ['digestibe', 'kaprise', 'mirada', 'ptiber', 'papadopulos'],
+  'bitaline': ['delta'],
+  'milko': ['delta'],
+  'delta': ['bitaline', 'milko'],
+  'miplanet': ['planet'],
+  'miliagiugeorgiu': ['agiugeorgiu', 'miliaggeorgiu'],
+  'barila': ['mparila'],
+  'nunu': ['friesladkabina', 'frieslad'],
+};
 
 /** How many packs: "6x330ml", and also "330ml x6". */
 const countOf = name => { const m = /\d\s*(?:ML|CL|LT|L|GR|G|KG|ΓΡ|Γ|ΜΛ|ΛΤ)\.?\s*[XΧ×]\s*(\d{1,2})(?!\d|\s*(?:ML|G|ΓΡ|Γ))/u.exec(canon(name)); return m ? Number(m[1]) : packCount(name); };
@@ -762,5 +798,5 @@ function grade(r) {
   return '';
 }
 
-return { link, brandsIn, fromRows, firmsOf, nameShard };
+return { link, brandsIn, fromRows, firmsOf, nameShard, read, idea };
 })();

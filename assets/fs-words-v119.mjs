@@ -7,6 +7,7 @@ export const WORDS = {
   "Is it this one?": ["C’est celui-ci ?","Ist es dieses?","¿Es este?","È questo?"],
   "Yes, this one": ["Oui, celui-ci","Ja, dieses","Sí, este","Sì, questo"],
   "No": ["Non","Nein","No","No"],
+  "No price here · seen in {cc}: {p}": ["Pas de prix ici · vu ({cc}) : {p}","Kein Preis hier · gesehen ({cc}): {p}","Sin precio aquí · visto ({cc}): {p}","Nessun prezzo qui · visto ({cc}): {p}"],
   /* 115 */
   "Scan the barcode.": ["Scanne le code-barres.","Barcode scannen.","Escanea el código.","Scansiona il codice."],
   "See which one to buy.": ["Vois lequel prendre.","Sehen, was besser ist.","Mira cuál llevarte.","Scopri quale prendere."],

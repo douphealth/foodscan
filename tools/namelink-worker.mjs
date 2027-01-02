@@ -10,7 +10,7 @@ const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'), S
 export function workerSource(root = ROOT) {
   const plain = f => fs.readFileSync(path.join(root, SRC + f), 'utf8').replace(/\r\n/g, '\n').replace(/^import [^\n]*\n/gm, '').replace(/^export (?=(?:const|function|async) )/gm, '');
   const body = plain('matcher.mjs') + '\n' + plain('namelink.mjs'); if (/^(?:import|export)\b/m.test(body)) throw new Error('namelink: an import or export is left');
-  return `\n// price-refresh/refresh/src/namelink.mjs (written by tools/namelink-worker.mjs: do not edit here)\nconst fsNames = /* @__PURE__ */ (() => {\n${body}\nreturn { link, brandsIn, fromRows, firmsOf, nameShard };\n})();\n`;
+  return `\n// price-refresh/refresh/src/namelink.mjs (written by tools/namelink-worker.mjs: do not edit here)\nconst fsNames = /* @__PURE__ */ (() => {\n${body}\nreturn { link, brandsIn, fromRows, firmsOf, nameShard, read, idea };\n})();\n`;
 }
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   const want = workerSource(), file = path.join(ROOT, OUT);

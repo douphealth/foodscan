@@ -31,7 +31,7 @@ export function loadRules(file = path.join(here, '../../src/worker/webprices.js'
   // Since 108.6 webprices.js reads answers with limitedText, which lives in core.js. Without it every lookup failed AFTER its paid search.
   const helper = /^async function limitedText\([\s\S]*?^}/m.exec(fs.readFileSync(path.join(path.dirname(file), 'core.js'), 'utf8'))?.[0];
   if (!helper) throw new Error('limitedText not found in core.js');
-  return new Function('const MAX_BODY = 8e6;\n' + helper + '\n' + fs.readFileSync(file, 'utf8') + '\nreturn { fsWebclawSearch, fsWebclawKnown, fsWebFromPage, fsWebVerifyOffers };')();
+  return new Function('const MAX_BODY = 8e6;\n' + helper + '\n' + fs.readFileSync(file, 'utf8') + '\nreturn { fsWebclawSearch, fsWebclawSearchSmart, fsWebclawKnown, fsWebDirectKnown, fsWebFromPage, fsWebFromHtml, fsWebVerifyOffers };')();
 }
 /** Barcodes that already have a CURRENT price in FoodScan's own Greek sources (observatory links, Bazaar, Lidl; e-katanalotis is only history). */
 export function pricedFrom(seedsDir, now = Date.now(), known = new Set()) {
@@ -127,14 +127,41 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
   const catalogue = []; for (const f of fs.readdirSync(catDir).filter(f => f.startsWith('part-')).sort()) catalogue.push(...JSON.parse(fs.readFileSync(path.join(catDir, f), 'utf8')).products);
   const known = new Set(), priced = pricedFrom(seeds, Date.now(), known), demand = key && max ? await readDemand(arg('--demand', null)) : new Map(), due = plan(catalogue, priced, state, Date.now(), { known, demand });
   const budget = allowance(manifest(out)?.spend || (prevDir && manifest(prevDir)?.spend), monthly), meter = { credits: 0 };
-  const count = { ran: 0, found: 0, pages: 0, searches: 0, failed: 0, busy: 0 };
+  const count = { ran: 0, found: 0, pages: 0, directPages: 0, searches: 0, failed: 0, busy: 0 };
   const finish = (extra = {}) => { const withPrice = [...state.values()].filter(v => v.o?.length).length; writeShards(out, state, { built: new Date().toISOString(), source: 'webclaw + FoodScan price rules (src/worker/webprices.js)', catalogue: catalogue.length, pricedElsewhere: priced.size, tracked: state.size, withPrice, due: due.length, opened: demand.size, ...count, credits: meter.credits,
     spend: { month: budget.month, credits: budget.credits + meter.credits, day: budget.day, today: budget.today + meter.credits, limit: monthly }, ...extra }); console.error(`web prefill: ${withPrice} products with a web-shop price, ${state.size} tracked, ${due.length} due, ${JSON.stringify({ ...count, credits: meter.credits, ...extra })}`); };
-  if (!key || !max || !budget.room) { finish({ reason: !key ? 'no_key' : !max ? 'paused' : 'budget' }); process.exit(0); }
+  const directEnabled = process.env.FS_WEB_DIRECT !== '0';
+  if (!max) { finish({ reason: 'paused' }); process.exit(0); }
+  const R = loadRules();
+  // 116+: refresh known shop URLs directly via free HTTP structured-data reads FIRST (0 credits, works even without WEBCLAW_API_KEY or when monthly budget is spent).
+  const again = due.filter(d => d.again), fresh = due.filter(d => !d.again);
+  const directRetry = [];
+  if (directEnabled && again.length) {
+    const qAgain = again.slice();
+    await Promise.all(Array.from({ length: Math.min(parallel, 4) }, async () => {
+      while (qAgain.length && Date.now() < until && count.ran + count.failed < max) {
+        const item = qAgain.shift(), old = state.get(item.k);
+        if (item.kind !== 'page' || !old?.o?.length) { directRetry.push(item); continue; }
+        const q = { code: item.k, market: 'GR', currencies: ['EUR'], name: String(item.p.product_name || ''), brand: String(item.p.brands || '').split(',')[0], quantity: String(item.p.quantity || '') };
+        try {
+          const d = await R.fsWebDirectKnown(q, old.o.map(o => o.u), AbortSignal.timeout(12000));
+          if (d.offers.length) {
+            count.directPages++; count.ran++; count.found++;
+            state.set(item.k, record(old, d.offers, { searched: false }));
+            continue;
+          }
+        } catch {}
+        directRetry.push(item);
+      }
+    }));
+  } else {
+    directRetry.push(...again);
+  }
+  if (!key || !budget.room) { finish({ reason: !key ? 'no_key' : 'budget' }); process.exit(0); }
   const before = await usage(key), room = Math.min(budget.room, before ? Math.max(0, Number(before.credits_remaining) - RESERVE) : budget.room);
-  const R = loadRules(), env = { WEBCLAW_API_KEY: key, FS_WEBCLAW_RESULTS: process.env.FS_WEBCLAW_RESULTS || '10', FS_WEBCLAW_SERIAL: '1' };
+  const env = { WEBCLAW_API_KEY: key, FS_WEBCLAW_RESULTS: process.env.FS_WEBCLAW_RESULTS || '10', FS_WEBCLAW_SERIAL: '1', ...(directEnabled ? {} : { FS_WEB_DIRECT: '0' }) };
   // A quarter of the day is kept for new products, so that re-reading what is known never takes everything; what either side leaves, the other may use.
-  const again = due.filter(d => d.again), fresh = due.filter(d => !d.again), share = Math.floor(room / 4);
+  const share = Math.floor(room / 4);
   let stop = '', held = 0, refused = 0; const pace = pacer(whole(process.env.WEBCLAW_SEARCHES_PER_MINUTE, 16) || 16); const started = Date.now(), left = () => room - meter.credits - held;
   const work = async item => {
     const old = state.get(item.k), most = item.kind === 'page' ? 6 : 4; held += most;
@@ -144,12 +171,12 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
       let offers = [], searched = false;
       if (item.kind === 'page') { count.pages++; offers = read(await R.fsWebclawKnown(env, q, old.o.map(o => o.u), AbortSignal.timeout(60000), meter)); }
       if (!offers.length) {
-        searched = true; count.searches++; let pages = null;
+        searched = true; count.searches++; let found = null;
         for (const wait of [3000, 10000, 30000, 0]) { // webclaw answers 503/429 when busy: everybody waits (after 429 at least half a minute), then again
           await pace.turn();
-          try { pages = await R.fsWebclawSearch(env, q, AbortSignal.timeout(90000), meter); break; } catch (e) { count.busy++; if (!/webclaw_(5\d\d|429)|aborted|timeout|fetch failed/i.test(String(e.message || e)) || !wait) throw e; pace.hold(/webclaw_429/.test(String(e.message || e)) ? Math.max(30000, wait) : wait); }
+          try { found = await R.fsWebclawSearchSmart(env, q, AbortSignal.timeout(90000), meter); break; } catch (e) { count.busy++; if (!/webclaw_(5\d\d|429)|aborted|timeout|fetch failed/i.test(String(e.message || e)) || !wait) throw e; pace.hold(/webclaw_429/.test(String(e.message || e)) ? Math.max(30000, wait) : wait); }
         }
-        offers = read(pages);
+        offers = found?.offers?.length ? found.offers : read(found?.pages || []);
       }
       state.set(item.k, record(old, offers, { searched })); count.ran++; refused = 0; if (offers.length) count.found++;
     } catch (e) { count.failed++; const m = String(e.message || e); if (count.failed <= 3) console.error(`web prefill: ${item.k} failed: ${m.slice(0, 160)}`); if (/webclaw_429/.test(m)) refused++; if (/webclaw_(401|402|403)/.test(m) || refused >= 3 || (!count.ran && count.failed >= 10)) stop = m; } // ten failures and no success: something is broken, stop paying
@@ -159,7 +186,7 @@ if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.me
     if (done % 50 === 0) finish({ partial: true });
   };
   const run = async (list, keep) => { await Promise.all(Array.from({ length: parallel }, async () => { while (list.length && !stop && Date.now() < until && count.ran + count.failed < max && left() - keep >= 6) await work(list.shift()); })); };
-  await run(again, fresh.length ? share : 0); await run(fresh, 0); await run(again, 0);
+  await run(directRetry, fresh.length ? share : 0); await run(fresh, 0); await run(directRetry, 0);
   const after = await usage(key);
   finish({ stoppedBy: stop || (Date.now() >= until ? 'time' : left() < 6 ? 'budget' : null), creditsRemaining: after?.credits_remaining ?? null });
 }

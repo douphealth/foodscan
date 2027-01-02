@@ -223,7 +223,7 @@ let nameIndex = null;
 const nameFile = /^(?:n-\d\d|b-\d{3}|b-index)\.json$/, keepNames = why => { const old = prev && fs.existsSync(prev) ? fs.readdirSync(prev).filter(f => nameFile.test(f)) : []; if (old.length === 193) for (const f of old) fs.copyFileSync(path.join(prev, f), path.join(stage, f));
   nameIndex = { carried: old.length === 193, files: old.length === 193 ? 193 : 0, reason: why }; log('name links carried forward:', JSON.stringify(nameIndex)); };
 if (!snap) keepNames('no observatory snapshot');
-else try { run('node', [path.join(repo, 'tools/build-name-index.mjs'), '--pk', pkFile, '--off', offJson, '--seeds', seeds, '--out', stage, '--now', today]); nameIndex = { built: today, files: fs.readdirSync(stage).filter(f => nameFile.test(f)).length }; }
+else try { const webPrev = prev && fs.existsSync(path.join(prev, 'web')) ? ['--web', path.join(prev, 'web')] : []; run('node', [path.join(repo, 'tools/build-name-index.mjs'), '--pk', pkFile, '--off', offJson, '--seeds', seeds, '--out', stage, '--now', today, ...webPrev]); nameIndex = { built: today, files: fs.readdirSync(stage).filter(f => nameFile.test(f)).length }; }
 catch (e) { for (const f of fs.readdirSync(stage)) if (nameFile.test(f)) fs.rmSync(path.join(stage, f)); console.log(`::warning title=Name links not rebuilt::${String(e.message).slice(0, 200)}. The previous ones are kept.`); keepNames(String(e.message).slice(0, 200)); }
 
 /* 5. gate */

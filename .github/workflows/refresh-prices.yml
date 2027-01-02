@@ -89,6 +89,11 @@ jobs:
         # the Greek data above must publish even if Open Prices is unreachable on the first run (no previous snapshot to keep)
         continue-on-error: true
 
+      - name: International daily price feeds (Croatia mandated Konzum CSVs + Eurozone observatory chains; keeps previous on error)
+        run: node tools/build-intl-prices.mjs --out out/intl --pk work/pk.json --seeds out/seeds --links-dir out --prev prev/intl
+        continue-on-error: true
+        timeout-minutes: 15
+
       # 113.1: price files that shops give us with their permission (price-refresh/shop-feeds.json); no credits. Does nothing while the list is empty.
       - name: Shops' own price files
         env:

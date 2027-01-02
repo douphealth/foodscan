@@ -7,10 +7,10 @@ import { detectMarket, setMarket, marketName, marketFlag, marketsSorted } from '
 const I18N = {
   el: {
     skip:'Μετάβαση στις συγκρίσεις',navHome:'Αρχική',navDay:'Η μέρα μου',navSearch:'Αναζήτηση',navChoices:'Λίστα',navPrices:'Τιμές',navMe:'Εγώ',logoSuffix:'/ Τιμές',brandFoot:'FoodScan Τιμές',nutrition:'Διατροφή',scan:'Σάρωση',saved:'Αποθηκευμένα',scanFood:'Σάρωση',eyebrow:'ΠΡΑΓΜΑΤΙΚΑ ΔΕΔΟΜΕΝΑ · ΗΜΕΡΟΜΗΝΙΕΣ · ΕΛΛΑΔΑ',
-    hero:'Τιμές ανά<br><em>κατάστημα.</em>',intro:'Γράψε το barcode για να δεις τιμές στην Ελλάδα, με πηγή και ημερομηνία.',
+    hero:'Τιμές ανά<br><em>κατάστημα.</em>',intro:'Γράψε barcode ή όνομα προϊόντος για να δεις τιμές στην Ελλάδα, με πηγή και ημερομηνία.',
     barcode:'Ταύτιση barcode',verified:'Πηγές και ημερομηνίες',basket:'Έξυπνο καλάθι',clarity:'Κάθε τιμή έχει ιστορία.',claritySub:'Πού · Πότε · Με ποιους όρους',
     compare:'Σύγκριση τιμών',myBasket:'Το καλάθι μου',private:'Το καλάθι και οι σημειώσεις μένουν στη συσκευή σας',
-    findCode:'Barcode προϊόντος',search:'Εύρεση τιμών',searchHelp:'Γράψε τους αριθμούς της συσκευασίας ή',openScanner:'σκάναρε το προϊόν',
+    findCode:'Barcode ή όνομα προϊόντος',search:'Εύρεση τιμών',searchHelp:'Γράψε τους αριθμούς της συσκευασίας, ένα όνομα προϊόντος (π.χ. Barilla 500g) ή',openScanner:'σκάναρε το προϊόν',
     scope:'Περιοχή αναζήτησης',scopeHelp:'Αρχικά όλη η Ελλάδα· κοντινά καταστήματα μόνο με άδειά σας.',nearby:'Κοντά μου',allGreece:'Όλη η Ελλάδα',
     ready:'Η επόμενη σάρωση μπορεί να σας εξοικονομήσει χρήματα.',readySub:'Εισαγάγετε έγκυρο barcode για διαθέσιμες καταγραφές τιμών και σύγκριση καταστημάτων.',
     notes:'Οι δικές μου τιμές',notesCaveat:'Ιδιωτικές καταγραφές που εισάγατε εσείς, όχι επαληθευμένες τιμές καταστημάτων.',noteEntry:'Αποθήκευση τιμής που είδα σε κατάστημα',notePrivacy:'Αποθηκεύεται μόνο στη συσκευή σας και δεν παρουσιάζεται ως επαληθευμένη τιμή.',
@@ -104,7 +104,7 @@ try {
   if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme;
   if (JSON.parse(localStorage.getItem('foodscan:me:v1') || '{}').big) document.documentElement.dataset.big = '1';
 } catch {}
-const state={lang:(()=>{try{const v=JSON.parse(localStorage.getItem('fs13:settings')||'{}').language;if(['en','el','fr','de','es','it'].includes(v))return v;}catch{}const c=String(navigator.language||'').slice(0,2).toLowerCase();return ['el','fr','de','es','it'].includes(c)?c:'en';})(),code:'',name:'',data:null,near:null,basket:loadStorage(BASKET_STORAGE).filter(x=>safeCode(x.barcode)&&Number.isInteger(x.quantity)&&x.quantity>=1&&x.quantity<=99).slice(0,20),notes:loadStorage(NOTES_STORAGE).filter(x=>safeCode(x.barcode)&&Object.hasOwn(STORES,x.store)&&typeof x.price==='number'&&x.price>0).slice(-300),pricing:new Map(),loading:false,basketLoading:false};
+const state={lang:(()=>{try{const v=JSON.parse(localStorage.getItem('fs13:settings')||'{}').language;if(['en','el','fr','de','es','it'].includes(v))return v;}catch{}const c=String(navigator.language||'').slice(0,2).toLowerCase();return ['el','fr','de','es','it'].includes(c)?c:'en';})(),code:'',query:'',searchData:null,name:'',data:null,near:null,basket:loadStorage(BASKET_STORAGE).filter(x=>safeCode(x.barcode)&&Number.isInteger(x.quantity)&&x.quantity>=1&&x.quantity<=99).slice(0,20),notes:loadStorage(NOTES_STORAGE).filter(x=>safeCode(x.barcode)&&Object.hasOwn(STORES,x.store)&&typeof x.price==='number'&&x.price>0).slice(-300),pricing:new Map(),loading:false,basketLoading:false};
 Object.assign(EN,{webWait:'Checking shops online… this can take up to a minute; the prices appear here by themselves.',suspectTag:'Unusual price',suspectHelp:m=>m?`Far from what other stores recorded (typical ${m}). Shown, never ranked or counted.`:'Far from what other stores recorded. Shown, never ranked or counted.',otherCurrencyTag:'Other currency',addPriceExt:'Add or see prices on Open Prices',
   marketLabel:'Country for prices',marketAuto:'Automatic (where you are)',typicalTitle:'Typical price',typicalSub:(n,m)=>`Median of ${n} stores' recorded prices${m>1?` at ${m} chains`:''} · last 90 days`});
 Object.assign(I18N.el,{webWait:'Έλεγχος καταστημάτων online… μπορεί να πάρει έως ένα λεπτό· οι τιμές εμφανίζονται μόνες τους.',suspectTag:'Ασυνήθιστη τιμή',suspectHelp:m=>m?`Μακριά από όσα κατέγραψαν άλλα καταστήματα (τυπική ${m}). Εμφανίζεται, δεν κατατάσσεται ούτε μετράει.`:'Μακριά από όσα κατέγραψαν άλλα καταστήματα. Εμφανίζεται, δεν κατατάσσεται ούτε μετράει.',otherCurrencyTag:'Άλλο νόμισμα',addPriceExt:'Προσθέστε ή δείτε τιμές στο Open Prices',
@@ -123,13 +123,25 @@ for(const [l,d] of Object.entries({"fr":{"expiredTag":"Expiré","cheapestTag":"L
 Object.assign(I18N.de,{packResolved:(x,n,y)=>'Größe '+x+': '+n+' unabhängige Quellen stimmen für diesen Barcode überein (Geschäfte oder Preisbeobachtungsstelle)'+(y?' (Open Food Facts nennt '+y+')':'')+'. Grundpreise verwenden '+x+'.',otherSizeTag:x=>'Andere Größe: '+x,changedTag:(a,b)=>'Geändert von '+a+' auf '+b,shopperOn:d=>'Von einem Käufer gemeldet am '+d,agePill:a=>`Erfasst ${a}`,staleNote:a=>`Erfasst ${a}: Er kann sich geändert haben. Prüfen Sie das Regal.`,candChains:n=>`Preise in ${n} ${pl(n,'Kette','Ketten')}`,suspectHelp:m=>m?`Weit entfernt von dem, was andere Geschäfte erfasst haben (üblich ${m}). Gezeigt, nie gewertet oder gezählt.`:'Weit entfernt von dem, was andere Geschäfte erfasst haben. Gezeigt, nie gewertet oder gezählt.',typicalSub:(n,m)=>`Median der erfassten Preise von ${n} Geschäften${m>1?` in ${m} Ketten`:''} · letzte 90 Tage`});
 Object.assign(I18N.es,{packResolved:(x,n,y)=>'Tamaño '+x+': '+n+' fuentes independientes coinciden para este código de barras (tiendas u observatorio de precios)'+(y?' (Open Food Facts indica '+y+')':'')+'. Los precios por unidad usan '+x+'.',otherSizeTag:x=>'Otro tamaño: '+x,changedTag:(a,b)=>'Cambió de '+a+' a '+b,shopperOn:d=>'Indicado por un comprador el '+d,agePill:a=>`Registrado ${a}`,staleNote:a=>`Registrado ${a}: puede haber cambiado. Compruébelo en el lineal.`,candChains:n=>`precios en ${n} ${pl(n,'cadena','cadenas')}`,suspectHelp:m=>m?`Muy lejos de lo que registraron otras tiendas (habitual ${m}). Se muestra, nunca se clasifica ni se cuenta.`:'Muy lejos de lo que registraron otras tiendas. Se muestra, nunca se clasifica ni se cuenta.',typicalSub:(n,m)=>`Mediana de los precios registrados en ${n} tiendas${m>1?` de ${m} cadenas`:''} · últimos 90 días`});
 Object.assign(I18N.it,{packResolved:(x,n,y)=>'Formato '+x+': '+n+' fonti indipendenti concordano per questo codice a barre (negozi o osservatorio dei prezzi)'+(y?' (Open Food Facts indica '+y+')':'')+'. I prezzi unitari usano '+x+'.',otherSizeTag:x=>'Altro formato: '+x,changedTag:(a,b)=>'Cambiato da '+a+' a '+b,shopperOn:d=>'Segnalato da un acquirente il '+d,agePill:a=>`Rilevato ${a}`,staleNote:a=>`Rilevato ${a}: potrebbe essere cambiato. Verifichi sullo scaffale.`,candChains:n=>`prezzi in ${n} ${pl(n,'catena','catene')}`,suspectHelp:m=>m?`Molto lontano da quanto rilevato da altri negozi (tipico ${m}). Mostrato, mai classificato né contato.`:'Molto lontano da quanto rilevato da altri negozi. Mostrato, mai classificato né contato.',typicalSub:(n,m)=>`Mediana dei prezzi rilevati in ${n} negozi${m>1?` di ${m} catene`:''} · ultimi 90 giorni`});}
-/* 116: prices tied to the barcode by the product's own name */
-Object.assign(EN,{nameMatch:'matched by name',nameLine:'Prices recorded for',nameNo:'Not this product',candLikely:'Most likely this one',candFrom:(p,r)=>'from '+p+(r?' at '+r:'')});
-Object.assign(I18N.el,{nameMatch:'ταίριασμα με το όνομα',nameLine:'Τιμές για το προϊόν',nameNo:'Δεν είναι αυτό',candLikely:'Το πιο πιθανό',candFrom:(p,r)=>'από '+p+(r?' · '+r:'')});
-Object.assign(I18N.fr,{nameMatch:'associé par le nom',nameLine:'Prix relevés pour',nameNo:'Pas ce produit',candLikely:'Le plus probable',candFrom:(p,r)=>'dès '+p+(r?' · '+r:'')});
-Object.assign(I18N.de,{nameMatch:'über den Namen zugeordnet',nameLine:'Erfasste Preise für',nameNo:'Nicht dieses Produkt',candLikely:'Am wahrscheinlichsten',candFrom:(p,r)=>'ab '+p+(r?' · '+r:'')});
-Object.assign(I18N.es,{nameMatch:'asociado por el nombre',nameLine:'Precios registrados de',nameNo:'No es este producto',candLikely:'El más probable',candFrom:(p,r)=>'desde '+p+(r?' · '+r:'')});
-Object.assign(I18N.it,{nameMatch:'abbinato dal nome',nameLine:'Prezzi registrati per',nameNo:'Non è questo prodotto',candLikely:'Il più probabile',candFrom:(p,r)=>'da '+p+(r?' · '+r:'')});
+/* 116: prices tied to the barcode by the product's own name + observatory name search */
+Object.assign(EN,{nameMatch:'matched by name',nameLine:'Prices recorded for',nameNo:'Not this product',candLikely:'Most likely this one',candFrom:(p,r)=>'from '+p+(r?' at '+r:''),
+  searchPlaceholder:'3017624010701 or Barilla 500g',liveWait:'Confirming live prices on shop pages…',invalidOrShort:'Enter a valid 8–14 digit barcode or at least 2 letters of a product name.',
+  nsTitle:'Observatory prices by name',nsSub:(n,t)=>`Showing ${n}${t>n?' of '+t:''} products · daily national chain prices (posokanei.gov.gr)`,nsEmpty:'No observatory products matched this search. Try a brand name or shorter words.',nsGrOnly:'Search by product name uses the Greek price observatory (10 chains). For other countries, enter a barcode.',nsBtn:'Search observatory by name',nsChains:n=>`${n} ${n===1?'chain':'chains'}`,nsAll:'All chains',nsFallbackHead:'Matching products in the Greek price observatory'});
+Object.assign(I18N.el,{nameMatch:'ταίριασμα με το όνομα',nameLine:'Τιμές για το προϊόν',nameNo:'Δεν είναι αυτό',candLikely:'Το πιο πιθανό',candFrom:(p,r)=>'από '+p+(r?' · '+r:''),
+  searchPlaceholder:'3017624010701 ή Barilla 500g',liveWait:'Επιβεβαίωση τρέχουσας τιμής στα e-shop…',invalidOrShort:'Γράψτε έγκυρο barcode (8–14 ψηφία) ή τουλάχιστον 2 γράμματα από το όνομα προϊόντος.',
+  nsTitle:'Τιμές Παρατηρητηρίου με όνομα',nsSub:(n,t)=>`Εμφανίζονται ${n}${t>n?' από '+t:''} προϊόντα · καθημερινές τιμές σε 10 αλυσίδες (posokanei.gov.gr)`,nsEmpty:'Δεν βρέθηκαν προϊόντα στο Παρατηρητήριο για αυτή την αναζήτηση. Δοκιμάστε μάρκα ή λιγότερες λέξεις.',nsGrOnly:'Η αναζήτηση με όνομα βασίζεται στο ελληνικό Παρατηρητήριο Τιμών (10 αλυσίδες). Για άλλες χώρες, πληκτρολογήστε barcode.',nsBtn:'Αναζήτηση με όνομα στο Παρατηρητήριο',nsChains:n=>`${n} ${n===1?'αλυσίδα':'αλυσίδες'}`,nsAll:'Όλες οι αλυσίδες',nsFallbackHead:'Σχετικά προϊόντα στο Παρατηρητήριο Τιμών'});
+Object.assign(I18N.fr,{nameMatch:'associé par le nom',nameLine:'Prix relevés pour',nameNo:'Pas ce produit',candLikely:'Le plus probable',candFrom:(p,r)=>'dès '+p+(r?' · '+r:''),
+  searchPlaceholder:'3017624010701 ou Barilla 500g',liveWait:'Vérification des prix en direct sur les boutiques…',invalidOrShort:'Saisissez un code-barres valide (8–14 chiffres) ou au moins 2 lettres du nom.',
+  nsTitle:'Prix de l’observatoire par nom',nsSub:(n,t)=>`${n}${t>n?' sur '+t:''} produits · prix nationaux par enseigne (posokanei.gov.gr)`,nsEmpty:'Aucun produit trouvé dans l’observatoire pour cette recherche.',nsGrOnly:'La recherche par nom utilise l’observatoire grec des prix. Pour d’autres pays, saisissez le code-barres.',nsBtn:'Chercher par nom',nsChains:n=>`${n} ${n===1?'enseigne':'enseignes'}`,nsAll:'Toutes les enseignes',nsFallbackHead:'Produits correspondants dans l’observatoire'});
+Object.assign(I18N.de,{nameMatch:'über den Namen zugeordnet',nameLine:'Erfasste Preise für',nameNo:'Nicht dieses Produkt',candLikely:'Am wahrscheinlichsten',candFrom:(p,r)=>'ab '+p+(r?' · '+r:''),
+  searchPlaceholder:'3017624010701 oder Barilla 500g',liveWait:'Aktuelle Preise werden live im Shop geprüft…',invalidOrShort:'Geben Sie einen gültigen Barcode (8–14 Ziffern) oder mindestens 2 Buchstaben ein.',
+  nsTitle:'Preise nach Produktname',nsSub:(n,t)=>`${n}${t>n?' von '+t:''} Produkte · tägliche Kettenpreise (posokanei.gov.gr)`,nsEmpty:'Keine passenden Produkte in der Preisbeobachtungsstelle gefunden.',nsGrOnly:'Die Namenssuche nutzt die griechische Preisbeobachtungsstelle. Für andere Länder bitte Barcode eingeben.',nsBtn:'Nach Namen suchen',nsChains:n=>`${n} ${n===1?'Kette':'Ketten'}`,nsAll:'Alle Ketten',nsFallbackHead:'Passende Produkte in der Preisbeobachtungsstelle'});
+Object.assign(I18N.es,{nameMatch:'asociado por el nombre',nameLine:'Precios registrados de',nameNo:'No es este producto',candLikely:'El más probable',candFrom:(p,r)=>'desde '+p+(r?' · '+r:''),
+  searchPlaceholder:'3017624010701 o Barilla 500g',liveWait:'Confirmando precios en directo en tiendas…',invalidOrShort:'Introduzca un código de barras válido (8–14 dígitos) o al menos 2 letras del producto.',
+  nsTitle:'Precios del observatorio por nombre',nsSub:(n,t)=>`${n}${t>n?' de '+t:''} productos · precios diarios por cadena (posokanei.gov.gr)`,nsEmpty:'No se encontraron productos en el observatorio para esta búsqueda.',nsGrOnly:'La búsqueda por nombre usa el observatorio griego de precios. Para otros países, introduzca el código de barras.',nsBtn:'Buscar por nombre',nsChains:n=>`${n} ${n===1?'cadena':'cadenas'}`,nsAll:'Todas las cadenas',nsFallbackHead:'Productos coincidentes en el observatorio'});
+Object.assign(I18N.it,{nameMatch:'abbinato dal nome',nameLine:'Prezzi registrati per',nameNo:'Non è questo prodotto',candLikely:'Il più probabile',candFrom:(p,r)=>'da '+p+(r?' · '+r:''),
+  searchPlaceholder:'3017624010701 o Barilla 500g',liveWait:'Verifica dei prezzi dal vivo sui negozi…',invalidOrShort:'Inserisca un codice a barre valido (8–14 cifre) o almeno 2 lettere del nome.',
+  nsTitle:'Prezzi dell’osservatorio per nome',nsSub:(n,t)=>`${n}${t>n?' su '+t:''} prodotti · prezzi giornalieri per catena (posokanei.gov.gr)`,nsEmpty:'Nessun prodotto trovato nell’osservatorio per questa ricerca.',nsGrOnly:'La ricerca per nome usa l’osservatorio greco dei prezzi. Per altri paesi, inserisca il codice a barre.',nsBtn:'Cerca per nome',nsChains:n=>`${n} ${n===1?'catena':'catene'}`,nsAll:'Tutte le catene',nsFallbackHead:'Prodotti corrispondenti nell’osservatorio'});
 /* 102: the page when nobody can tell which country this is (hand-written; a native speaker should still read fr, de, es, it). */
 Object.assign(EN,{whereTitle:'Which country are you in?',whereSubPage:'FoodScan could not tell where you are, so it shows no prices rather than another country\'s. Choose your country in the selector above to see local, dated prices.'});
 Object.assign(I18N.el,{whereTitle:'Σε ποια χώρα βρίσκεστε;',whereSubPage:'Το FoodScan δεν μπόρεσε να καταλάβει πού βρίσκεστε, γι’ αυτό δεν δείχνει τιμές από άλλη χώρα. Επιλέξτε χώρα από το πεδίο παραπάνω για να δείτε τοπικές τιμές με ημερομηνία.'});
@@ -205,8 +217,9 @@ function setLang(lang){
   });
   $('fpLang').value=lang;
   $('fpLang').setAttribute('aria-label',I18N[lang]?.language || (lang==='el'?'Γλώσσα':'Language'));
-  $('fpLocationLabel').textContent=state.near?T('nearScope'):T('all');document.title=lang==='el'?'FoodScan Τιμές · Σύγκριση σούπερ μάρκετ':'FoodScan Prices · Greek supermarket comparison';document.body.classList.toggle('fp-has-code',Boolean(state.code));
-  if(state.data)renderResult();renderNotes();renderBasket();if(state.pricing.size)renderBasketResults();applyMarket();}
+  if($('fpCode'))$('fpCode').placeholder=T('searchPlaceholder');
+  $('fpLocationLabel').textContent=state.near?T('nearScope'):T('all');document.title=lang==='el'?'FoodScan Τιμές · Σύγκριση σούπερ μάρκετ':'FoodScan Prices · Greek supermarket comparison';document.body.classList.toggle('fp-has-code',Boolean(state.code||state.query));
+  if(state.data)renderResult();else if(state.searchData)renderSearchResults();renderNotes();renderBasket();if(state.pricing.size)renderBasketResults();applyMarket();}
 /** 83: the static parts of the page follow the market: headline words, scope pill, title, a country picker, and no Greek-only forms elsewhere. */
 function applyMarket(){
   const known=marketKnown(),home=homeOf(state.data),greek=home==='GR',name=marketName(home,state.lang),en=state.lang!=='el';
@@ -267,13 +280,58 @@ let searchRevision=0;
 async function lookup(code,{refresh=false}={}){
   if(!safeCode(code)){toast(T('invalid'));return;}
   const revision=++searchRevision;
-  if(state.code!==code)state.name=state.basket.find(x=>x.barcode===code)?.name||'';
-  state.code=code;document.body.classList.add('fp-has-code');$('fpCode').value=code;state.data=null;$('fpResult').innerHTML=`<div class="fp-loading"><span class="fp-spinner"></span>${h(T('searching'))}</div>`;
-  const u=new URL(location.href);u.searchParams.set('barcode',code);history.replaceState({},'',u.pathname+u.search);
+  if(state.code&&state.code!==code)state.name=state.basket.find(x=>x.barcode===code)?.name||'';
+  else if(!state.name)state.name=state.basket.find(x=>x.barcode===code)?.name||'';
+  state.code=code;state.query='';state.searchData=null;document.body.classList.add('fp-has-code');$('fpCode').value=code;state.data=null;$('fpResult').innerHTML=`<div class="fp-loading"><span class="fp-spinner"></span>${h(T('searching'))}</div>`;
+  const u=new URL(location.href);u.searchParams.set('barcode',code);u.searchParams.delete('q');history.replaceState({},'',u.pathname+u.search);
   $('fpSubmit').disabled=true;state.loading=true;
   try{const result=await getPrices(code,{refresh});if(revision!==searchRevision)return;state.data=result;if(!state.name&&(result.product?.name||result.productName))state.name=String(result.product?.name||result.productName).slice(0,120);renderResult();void enrichProductName(code);}
   catch(err){if(revision!==searchRevision)return;state.data={status:'temporarily_unavailable',offers:[],elsewhere:[],providers:{}};renderResult();void enrichProductName(code);}
   finally{if(revision===searchRevision){state.loading=false;$('fpSubmit').disabled=false;renderNotes();}}
+}
+function nsCardHTML(item){
+  const cur=item.currency||'EUR';
+  const unit=item.unitPrice!=null&&item.unitBasis?`<span class="fp-ns-unit">${h(money(item.unitPrice,state.lang,cur,'GR'))}${h(coreT(state.lang,item.unitBasis))}</span>`:'';
+  const top3=(item.prices||[]).slice(0,3), rest=(item.prices||[]).slice(3);
+  const chip=p=>`<span class="fp-ns-chip${p.price===item.lowestPrice?' is-best':''}"><b>${h(p.retailer)}</b> <span>${h(money(p.price,state.lang,cur,'GR'))}</span>${p.sale?`<em>${h(T('promo'))}</em>`:''}</span>`;
+  const row=p=>`<li><span>${h(p.retailer)}${p.sale?` <small class="fp-tag fp-tag--promo">${h(T('promo'))}</small>`:''}</span><b>${h(money(p.price,state.lang,cur,'GR'))}</b><small>${h(day(p.date))}</small></li>`;
+  return `<article class="fp-ns-card"><div class="fp-ns-head"><div><h3 class="fp-ns-name">${h(item.name)}</h3><div class="fp-ns-meta">${item.pack?`<span>${h(packText(item.pack))}</span> · `:''}<span>${h(T('nsChains')(item.chains))}</span> · <span>${h(day(item.date))}</span></div></div><div class="fp-ns-price"><strong>${h(money(item.lowestPrice,state.lang,cur,'GR'))}</strong><small>${h(item.lowestRetailer)}</small>${unit}</div></div><div class="fp-ns-chains">${top3.map(chip).join('')}</div>${rest.length?`<details class="fp-ns-more"><summary>${h(T('nsAll'))} (${item.prices.length})</summary><ul class="fp-ns-rows">${item.prices.map(row).join('')}</ul></details>`:''}</article>`;
+}
+async function searchByName(query){
+  const q=String(query||'').trim().slice(0,80);
+  if(q.length<2){toast(T('invalidOrShort'));return;}
+  const revision=++searchRevision;
+  state.code='';state.data=null;state.query=q;state.searchData=null;
+  document.body.classList.add('fp-has-code');$('fpCode').value=q;
+  $('fpResult').innerHTML=`<div class="fp-loading"><span class="fp-spinner"></span>${h(T('searching'))}</div>`;
+  const u=new URL(location.href);u.searchParams.delete('barcode');u.searchParams.set('q',q);history.replaceState({},'',u.pathname+u.search);
+  $('fpSubmit').disabled=true;state.loading=true;
+  try{
+    const m=detectMarket().code||'GR';
+    const data=await jsonFetch(`/api/prices/search?q=${encodeURIComponent(q)}&market=${encodeURIComponent(m)}&limit=24`,7000);
+    if(revision!==searchRevision)return;
+    state.searchData=data;renderSearchResults();
+  }catch{
+    if(revision!==searchRevision)return;
+    state.searchData={status:'temporarily_unavailable',query:q,results:[],total:0};renderSearchResults();
+  }finally{if(revision===searchRevision){state.loading=false;$('fpSubmit').disabled=false;renderNotes();}}
+}
+function renderSearchResults(){
+  const out=$('fpResult'),d=state.searchData;if(!d)return;
+  if(d.status==='temporarily_unavailable'){out.innerHTML=`<div class="fp-empty"><span class="fp-empty__mark">↻</span><h2>${h(T('serviceDown'))}</h2><p>${h(T('serviceDownSub'))}</p></div>`;return;}
+  if(d.note==='name_search_gr_only'){out.innerHTML=`<div class="fp-empty"><span class="fp-empty__mark">▥</span><h2>${h(T('nsTitle'))}</h2><p>${h(T('nsGrOnly'))}</p></div>`;return;}
+  const list=d.results||[];
+  if(!list.length){out.innerHTML=`<div class="fp-empty"><span class="fp-empty__mark">?</span><h2>${h(T('nsTitle'))}</h2><p>${h(T('nsEmpty'))}</p></div>`;return;}
+  out.innerHTML=`<div class="fp-section-head"><div><div class="fp-eyebrow">${h(T('obsShort'))}${d.snapshot?' · '+h(day(d.snapshot)):''}</div><h2>${h(T('nsTitle'))}: “${h(d.query||state.query)}”</h2><p>${h(T('nsSub')(list.length,d.total||list.length))}</p></div></div><div class="fp-ns-list">${list.map(nsCardHTML).join('')}</div>`;
+}
+async function fillNameFallback(code, name){
+  const box=document.querySelector('[data-fp-name-fallback]'); if(!box||!name||state.code!==code)return;
+  const q=String(name).replace(/·/g,' ').trim().slice(0,60); if(q.length<3)return;
+  try{
+    const d=await jsonFetch(`/api/prices/search?q=${encodeURIComponent(q)}&market=GR&limit=5`,4500);
+    if(state.code!==code||!document.body.contains(box)||!d?.results?.length)return;
+    box.innerHTML=`<section class="fp-note-card fp-ns-fallback"><div class="fp-section-head"><div><h3>${h(T('nsFallbackHead'))}</h3><p>${h(T('nsSub')(d.results.length,d.total||d.results.length))}</p></div><button type="button" class="fp-btn fp-btn--outline fp-btn--sm" data-search-name="${h(q)}">${h(T('nsBtn'))}</button></div><div class="fp-ns-list">${d.results.slice(0,4).map(nsCardHTML).join('')}</div></section>`;
+  }catch{}
 }
 
 function packText(p){const a=Number(p?.amount);if(!(a>0))return '';const u=p.unit==='l'?(a<1?[Math.round(a*1000),'ml']:[a,'L']):(a<1?[Math.round(a*1000),'g']:[a,'kg']);return String(u[0]).replace('.',state.lang==='el'?',':'.')+' '+u[1];}
@@ -315,7 +373,9 @@ function renderResult(){const out=$('fpResult'),data=state.data;if(!data)return;
   const name=state.name||data.product?.name||data.productName||'Product '+state.code;
   let html=`<div class="fp-section-head"><div><div class="fp-eyebrow">GTIN ${h(state.code)}${data.product?.quantity?' · '+h(data.product.quantity):''}</div><h2>${h(name)}</h2><div data-fp-must="live" data-code="${h(state.code)}"></div><p>${h(T('offerDetails'))}</p></div><div class="fp-actions"><a class="fp-btn fp-btn--outline fp-btn--sm" href="/#/p/${encodeURIComponent(state.code)}">${h(T('openReport'))}</a>${homeOf(data)==='GR'?`<button type="button" class="fp-btn fp-btn--outline fp-btn--sm" data-addprice>${h(T('addPrice'))}</button>`:`<a class="fp-btn fp-btn--outline fp-btn--sm" href="https://prices.openfoodfacts.org/products/${encodeURIComponent(state.code)}" target="_blank" rel="noopener noreferrer">${h(T('addPriceExt'))} ↗</a>`}<button type="button" class="fp-btn fp-btn--primary fp-btn--sm" data-add="${h(state.code)}">${h(state.basket.some(x=>x.barcode===state.code)?T('inBasket'):T('add'))}</button></div></div>`;
   if(data.webPending)html+=`<div class="fp-alert fp-alert--grey" role="status">${h(T('webWait'))}</div>`;
+  else if(data.livePending?.length)html+=`<div class="fp-alert fp-alert--grey" role="status">${h(T('liveWait'))}</div>`;
   html+=heroCard(data);
+  if(!eligible.length&&!others.length&&homeOf(data)==='GR'&&!data.candidates?.length&&(state.name||data.product?.name)){html+=`<div data-fp-name-fallback></div>`;}
   if(data.typical)html+=`<div class="fp83-ptyp"><span><b>${h(T('typicalTitle'))}</b> ${h(money(data.typical.price,state.lang,data.typical.currency,data.home))}</span><small>${h(money(data.typical.low,state.lang,data.typical.currency,data.home))} – ${h(money(data.typical.high,state.lang,data.typical.currency,data.home))} · ${h(T('typicalSub')(data.typical.n,data.typical.retailers))}</small></div>`;
   if(data.packCheck?.resolvedBy&&data.pack)html+=`<div class="fp-alert fp-alert--grey">${h(T('packResolved')(packText(data.pack),data.packCheck.resolvedBy.length,data.packCheck.label?packText(data.packCheck.label):''))}</div>`;
   if(eligible.length){const branches=new Set(eligible.filter(o=>o.storeScope!=='national').map(o=>o.storeId)).size;html+=`<div class="fp-stats"><div class="fp-stat"><b>${eligible.length}</b><small>${h(T('recent'))}</small></div><div class="fp-stat"><b>${data.retailerCount||0}</b><small>${h(T('retailers'))}</small></div>${branches?`<div class="fp-stat"><b>${branches}</b><small>${h(T('locations'))}</small></div>`:''}</div>`;}
@@ -348,9 +408,10 @@ function renderResult(){const out=$('fpResult'),data=state.data;if(!data)return;
   if(data.elsewhere?.length)html+=`<details class="fp-note-card"><summary>${h(T('elsewhereTitle'))} (${data.elsewhere.length})</summary><p class="fp-muted">${h(T('elsewhereSub'))}</p><div class="fp-offers" style="margin-top:12px">${data.elsewhere.map(o=>offerHTML(o,false)).join('')}</div></details>`;
   html+=`<p class="fp-muted" style="margin-top:17px">${h(T('notCheckout'))} <a href="https://prices.openfoodfacts.org/products/${encodeURIComponent(state.code)}" target="_blank" rel="noopener noreferrer">Open Prices ↗</a> · <a href="https://world.openfoodfacts.org/product/${encodeURIComponent(state.code)}" target="_blank" rel="noopener noreferrer">Open Food Facts ↗</a> · <a href="https://opendatacommons.org/licenses/odbl/1.0/" target="_blank" rel="noopener noreferrer license">ODbL</a> · <a href="https://creativecommons.org/licenses/by-sa/3.0/" target="_blank" rel="noopener noreferrer license">CC BY-SA</a> ${homeOf(data)==='GR'?` · <a href="https://posokanei.gov.gr/" target="_blank" rel="noopener noreferrer">${h(T('findOfficial'))} ↗</a>`:''}</p>`;
   out.innerHTML=html;applyMarket();
+  if(!eligible.length&&!others.length&&homeOf(data)==='GR'&&!data.candidates?.length&&(state.name||data.product?.name))void fillNameFallback(state.code,state.name||data.product?.name);
 }
 // 78: what each source answered for this barcode, truthfully: answered with prices, answered empty, did not answer, not enabled.
-const SOURCE_NAMES={openPrices:'Open Prices',observatory:'posokanei.gov.gr',ekatanalotis:'e-katanalotis',bazaar:'bazaar-online.gr',lidl:'lidl.gr',kritikos:'kritikos-sm.gr',liveDatabase:'FoodScan D1',webSearch:'Web search (shops)'};
+const SOURCE_NAMES={openPrices:'Open Prices',observatory:'posokanei.gov.gr',ekatanalotis:'e-katanalotis',bazaar:'bazaar-online.gr',lidl:'lidl.gr',kritikos:'kritikos-sm.gr',arfigyelo:'arfigyelo.gvh.hu (GVH)',intlFeed:'National daily feed',liveDatabase:'FoodScan D1',webSearch:'Web search (shops)'};
 function sourcesHTML(data){const list=Object.entries(data.providers||{}).filter(([id,p])=>p&&SOURCE_NAMES[id]&&typeof p.status==='string'&&p.status!=='disabled'); // 83.2: a source that is switched off is not a source the shopper needs to read aboutif(!list.length)return '';
   const st=s=>['ok_with_data','ok_empty','unavailable','disabled'].includes(s)?s:'unavailable';
   return `<details class="fp-note-card fp-sources"><summary>${h(T('sourcesTitle'))} (${list.filter(([,p])=>st(p.status)==='ok_with_data').length}/${list.filter(([,p])=>st(p.status)!=='disabled').length})</summary><ul class="fp-sources__list">${list.map(([id,p])=>`<li class="fp-sources__item is-${st(p.status)}"><span class="fp-sources__dot" aria-hidden="true"></span><b>${h(SOURCE_NAMES[id])}</b><span>${h(T('st_'+st(p.status)))}${p.snapshot?' · '+h(day(p.snapshot)):''}</span>${p.license?`<small>${h(p.license)}</small>`:''}</li>`).join('')}</ul></details>`;}
@@ -451,8 +512,8 @@ function init(){new MutationObserver(l=>{if(l.some(m=>[...m.addedNodes].some(n=>
   };
   $('fpLang').addEventListener('change', e => chooseLang(e.target.value));
   $('fpTabCompare').addEventListener('click',()=>setTab('compare'));$('fpTabBasket').addEventListener('click',()=>setTab('basket'));
-  $('fpLookup').addEventListener('submit',event=>{event.preventDefault();const c=$('fpCode').value.trim();void lookup(c,{refresh:c===state.code});}); // 78: looking up the same barcode again is a rescan: ask every source again
-  $('fpResult').addEventListener('click',event=>{const cf=event.target.closest('[data-fs-confirm]');if(cf){setConfirmed(cf.dataset.fsConfirm,{id:cf.dataset.id,name:cf.dataset.name});void lookup(state.code,{refresh:true});return;}const uc=event.target.closest('[data-fs-unconfirm]');if(uc){setConfirmed(uc.dataset.fsUnconfirm,null);void lookup(state.code,{refresh:true});return;}const rf=event.target.closest('[data-fs-refuse]');if(rf){setRefused(rf.dataset.fsRefuse,rf.dataset.id);void shareConfirmation(rf.dataset.fsRefuse,rf.dataset.id,-1);void lookup(state.code,{refresh:true});return;}if(event.target.closest('#fpRetry'))void lookup(state.code,{refresh:true});const add=event.target.closest('[data-add]');if(add)addToBasket(add.dataset.add);if(event.target.closest('[data-addprice]'))void openAdd();});
+  $('fpLookup').addEventListener('submit',event=>{event.preventDefault();const raw=$('fpCode').value.trim();if(/^\d+$/.test(raw)){void lookup(raw,{refresh:raw===state.code});}else if(raw.length>=2){void searchByName(raw);}else{toast(T('invalidOrShort'));}});
+  $('fpResult').addEventListener('click',event=>{const sn=event.target.closest('[data-search-name]');if(sn){void searchByName(sn.dataset.searchName);return;}const cf=event.target.closest('[data-fs-confirm]');if(cf){setConfirmed(cf.dataset.fsConfirm,{id:cf.dataset.id,name:cf.dataset.name});void lookup(state.code,{refresh:true});return;}const uc=event.target.closest('[data-fs-unconfirm]');if(uc){setConfirmed(uc.dataset.fsUnconfirm,null);void lookup(state.code,{refresh:true});return;}const rf=event.target.closest('[data-fs-refuse]');if(rf){setRefused(rf.dataset.fsRefuse,rf.dataset.id);void shareConfirmation(rf.dataset.fsRefuse,rf.dataset.id,-1);void lookup(state.code,{refresh:true});return;}if(event.target.closest('#fpRetry'))void lookup(state.code,{refresh:true});const add=event.target.closest('[data-add]');if(add)addToBasket(add.dataset.add);if(event.target.closest('[data-addprice]'))void openAdd();});
   {const row=document.querySelector('.fp-region__actions');if(row&&!$('fpMarket')){const sel=document.createElement('select');sel.id='fpMarket';sel.className='fp-market-select';row.prepend(sel);
     sel.addEventListener('change',()=>{state.near=null;state.pricing.clear();setMarket(sel.value);applyMarket();if(state.code)void lookup(state.code,{refresh:true});});}}
   $('fpNear').addEventListener('click',()=>{if(!navigator.geolocation){toast(T('permissionDenied'));return;}$('fpNear').disabled=true;
@@ -478,9 +539,9 @@ function init(){new MutationObserver(l=>{if(l.some(m=>[...m.addedNodes].some(n=>
   // The page starts with English selected. Anything else here was chosen while this file was still loading.
   const early = $('fpLang').value;
   if (early && early !== 'en') chooseLang(early); else setLang(state.lang);
-  renderBasket();const code=query.get('barcode')||'';
+  renderBasket();const code=query.get('barcode')||'',qParam=query.get('q')||'';
   const name=query.get('name');if(name&&typeof name==='string')state.name=name.trim().slice(0,120);
-  if(safeCode(code)){void lookup(code);}
+  if(safeCode(code)){void lookup(code);}else if(qParam.trim().length>=2){void searchByName(qParam.trim());}
   if(query.get('tab')==='basket')setTab('basket');
 }
 // 84: a finished web price search (the service answered 'pending' first) fills in the page without a reload.

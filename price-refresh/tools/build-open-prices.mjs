@@ -42,13 +42,33 @@ async function download(dir) {
   return meta;
 }
 
+const GENERIC_TLD = new Set(['COM','ORG','NET','EDU','GOV','INT','IO','EU','CO','AI','ME','TV','GG','CC','LY','TO','IS','NU','FM','SH','SO','ST','TK','WS','APP','DEV','INFO','BIZ','XYZ']);
+function onlineLocation(url) {
+  const raw = txt(url, 160); if (!raw) return { country: '', host: '' };
+  try {
+    const u = new URL(/^https?:\/\//i.test(raw) ? raw : 'https://' + raw);
+    const host = u.hostname.toLowerCase().replace(/^www\./, '');
+    if (!host.includes('.')) return { country: '', host: '' };
+    const tld = host.split('.').at(-1).toUpperCase();
+    const country = /^[A-Z]{2}$/.test(tld) && !GENERIC_TLD.has(tld) ? (tld === 'UK' ? 'GB' : tld === 'EL' ? 'GR' : tld) : '';
+    return { country, host };
+  } catch { return { country: '', host: '' }; }
+}
+
 /** The snapshot itself, from the four dump files in `dir`. Pure apart from reading the files; `now` fixes "today" for tests. */
 export async function build(dir, { days = 120, now = Date.now(), perBarcode = 40 } = {}) {
   const since = new Date(now - days * 864e5).toISOString().slice(0, 10), today = new Date(now + 864e5).toISOString().slice(0, 10);
   const proofs = new Map(), locations = new Map(), products = new Map();
   for await (const p of rows(path.join(dir, 'proofs.jsonl.gz'))) proofs.set(p.id, [p.draft === true ? 1 : 0, txt(p.type, 30).toUpperCase(), /^(?:[a-z0-9_-]+\/)*[a-z0-9_-]+\.(?:jpe?g|png|webp)$/i.test(p.file_path || '') ? p.file_path : '']);
-  for await (const l of rows(path.join(dir, 'locations.jsonl.gz')))
-    locations.set(l.id, [txt(l.type, 10), txt(l.osm_address_country_code, 4).toUpperCase(), txt(l.osm_address_country, 40), txt(l.osm_brand, 80), txt(l.osm_name, 100), txt(l.osm_address_city, 60), num(l.osm_lat), num(l.osm_lon)]);
+  for await (const l of rows(path.join(dir, 'locations.jsonl.gz'))) {
+    const type = txt(l.type, 10), webUrl = txt(l.website_url, 140);
+    const online = type === 'ONLINE' ? onlineLocation(webUrl) : { country: '', host: '' };
+    const cc = txt(l.osm_address_country_code, 4).toUpperCase() || online.country;
+    const name = txt(l.osm_name, 100) || (cc ? online.host : '');
+    const row = [type, cc, txt(l.osm_address_country, 40), txt(l.osm_brand, 80), name, txt(l.osm_address_city, 60), num(l.osm_lat), num(l.osm_lon)];
+    if (webUrl) row.push(webUrl);
+    locations.set(l.id, row);
+  }
   const keep = new Map(); let cutoff = '', total = 0, kept = 0;
   const skip = {}; const no = r => { skip[r] = (skip[r] || 0) + 1; };
   for await (const p of rows(path.join(dir, 'prices.jsonl.gz'))) {
